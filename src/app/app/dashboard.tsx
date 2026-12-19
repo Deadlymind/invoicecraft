@@ -178,14 +178,14 @@ export function Dashboard() {
       </div>
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex gap-1 rounded-lg bg-muted p-1">
+        <div className="flex max-w-full gap-1 overflow-x-auto rounded-lg bg-muted p-1">
           {(["all", "invoice", "quote", "proforma"] as Filter[]).map((f) => (
             <button
               key={f}
               type="button"
               onClick={() => setFilter(f)}
               className={cn(
-                "rounded-md px-3 py-1 text-sm font-medium transition-colors",
+                "shrink-0 rounded-md px-1 py-1 text-sm font-medium transition-colors min-[360px]:px-2 sm:px-3",
                 filter === f ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground",
               )}
             >
