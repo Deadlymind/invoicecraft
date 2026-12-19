@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
+    "postbuild": "node scripts/fix-export.mjs",
+    "start": "npx serve@latest out",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "tsx scripts/self-test.ts",
