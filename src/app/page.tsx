@@ -258,6 +258,9 @@ export default function Home() {
             <Link href="/app" className="hover:text-foreground">
               My documents
             </Link>
+            <a href="https://deadlymind.com/loadout" className="hover:text-foreground">
+              More free tools
+            </a>
           </nav>
         </div>
       </footer>
