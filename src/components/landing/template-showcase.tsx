@@ -14,7 +14,7 @@ export function TemplateShowcase() {
   const view = useMemo(() => buildDocView(sampleDocument(template, accent)), [template, accent]);
 
   return (
-    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,20rem)_1fr]">
+    <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,20rem)_1fr]">
       <div className="space-y-6 lg:sticky lg:top-24">
         <div className="grid gap-2" role="radiogroup" aria-label="Template">
           {TEMPLATES.map((t) => (
