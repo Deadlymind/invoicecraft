@@ -245,7 +245,7 @@ export default function Home() {
               compliance with the invoicing rules of any particular country.
             </p>
           </div>
-          <nav className="flex gap-6" aria-label="Footer">
+          <nav className="flex flex-wrap gap-x-6 gap-y-2" aria-label="Footer">
             <Link href="/editor?new=invoice" className="hover:text-foreground">
               Invoice
             </Link>
