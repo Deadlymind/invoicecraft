@@ -13,12 +13,15 @@ export type Dec = InstanceType<typeof D>;
 export const ZERO = new D(0);
 
 /** Parse user input like "1,234.5", "1.234,5", "12,5" or "  7 " into a decimal. */
-export function parseDecimal(input: string | number | null | undefined): Dec | null {
+export function parseDecimal(input: string | number | null | undefined, format?: NumberFormat): Dec | null {
   if (input === null || input === undefined) return null;
   let s = String(input).trim().replace(/[\s  ']/g, "");
   if (s === "") return null;
   const hasComma = s.includes(",");
   const hasDot = s.includes(".");
+  // With the document's number format known, "1,200" in a 1,234.56 document (or "1.200" in a 1.234,56 one)
+  // is one thousand two hundred, not 1.2.
+  const grouped = (a: string, b: string) => /^[-+]?[1-9]\d{0,2}$/.test(a) && /^\d{3}$/.test(b);
   if (hasComma && hasDot) {
     // Whichever separator comes last is the decimal mark.
     if (s.lastIndexOf(",") > s.lastIndexOf(".")) s = s.replace(/\./g, "").replace(",", ".");
@@ -26,10 +29,10 @@ export function parseDecimal(input: string | number | null | undefined): Dec | n
   } else if (hasComma) {
     const parts = s.split(",");
     // "1,234,567" (multiple commas) is grouping; a single comma is a decimal mark.
-    s = parts.length > 2 ? parts.join("") : parts.join(".");
+    s = parts.length > 2 || (format === "comma-dot" && grouped(parts[0], parts[1])) ? parts.join("") : parts.join(".");
   } else if (hasDot) {
     const parts = s.split(".");
-    if (parts.length > 2) s = parts.join("");
+    if (parts.length > 2 || (format === "dot-comma" && grouped(parts[0], parts[1]))) s = parts.join("");
   }
   if (!/^[-+]?(\d+\.?\d*|\.\d+)$/.test(s)) return null;
   try {
@@ -43,8 +46,8 @@ export function isValidDecimal(input: string): boolean {
   return input.trim() === "" || parseDecimal(input) !== null;
 }
 
-function num(input: string | null | undefined): Dec {
-  return parseDecimal(input) ?? ZERO;
+function num(input: string | null | undefined, format?: NumberFormat): Dec {
+  return parseDecimal(input, format) ?? ZERO;
 }
 
 export function roundTo(value: Dec, decimals: number): Dec {
@@ -101,10 +104,12 @@ export function computeTotals(
   doc: Pick<InvoiceDocument, "items" | "taxes" | "discount" | "shipping" | "amountPaid" | "currency">,
 ): Totals {
   const dp = clampDecimals(doc.currency.decimals);
+  // Amounts and quantities are read in the document's number format; percentages are not (7,125% is 7.125%).
+  const nf = doc.currency.numberFormat;
 
   const lines: LineTotals[] = doc.items.map((item) => {
-    const quantity = num(item.quantity);
-    const unitPrice = num(item.unitPrice);
+    const quantity = num(item.quantity, nf);
+    const unitPrice = num(item.unitPrice, nf);
     const gross = roundTo(quantity.times(unitPrice), dp);
     const discountPercent = clampPercent(num(item.discount));
     const discountAmount = roundTo(gross.times(discountPercent).dividedBy(100), dp);
@@ -126,7 +131,7 @@ export function computeTotals(
 
   // Document-level discount, never larger than the (positive) subtotal.
   let documentDiscount = ZERO;
-  const discountValue = num(doc.discount.value);
+  const discountValue = num(doc.discount.value, doc.discount.type === "fixed" ? nf : undefined);
   if (subtotal.greaterThan(0) && discountValue.greaterThan(0)) {
     documentDiscount =
       doc.discount.type === "percent"
@@ -149,9 +154,9 @@ export function computeTotals(
   });
   const usedTaxes = taxes.filter((t) => !t.base.isZero());
   const taxTotal = sum(usedTaxes.map((t) => t.amount));
-  const shipping = roundTo(num(doc.shipping), dp);
+  const shipping = roundTo(num(doc.shipping, nf), dp);
   const total = taxableAmount.plus(taxTotal).plus(shipping);
-  const amountPaid = roundTo(num(doc.amountPaid), dp);
+  const amountPaid = roundTo(num(doc.amountPaid, nf), dp);
 
   return {
     lines,

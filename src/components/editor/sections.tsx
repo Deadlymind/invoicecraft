@@ -33,11 +33,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { CURRENCIES, NUMBER_FORMATS, currencySettingsFor, findCurrency } from "@/lib/currencies";
 import { DATE_FORMATS, addDaysIso } from "@/lib/dates";
-import { ACCENT_PRESETS, DOC_TYPES, STATUSES, TEMPLATES, typeLabels } from "@/lib/defaults";
+import { ACCENT_PRESETS, DOC_TYPES, STATUSES, TEMPLATES, docTypePrefix, nextDocumentNumber, typeLabels } from "@/lib/defaults";
 import { newId } from "@/lib/ids";
 import { processLogo } from "@/lib/image";
 import { ZERO, formatMoney, parseDecimal, type Totals } from "@/lib/money";
-import { useDocuments } from "@/lib/store";
+import { getDocuments, useDocuments } from "@/lib/store";
 import type {
   BusinessInfo,
   DateFormat,
@@ -70,7 +70,16 @@ export function DocumentSection({ doc, update }: { doc: InvoiceDocument; update:
               type="button"
               role="radio"
               aria-checked={doc.type === t.value}
-              onClick={() => set({ type: t.value as DocumentType })}
+              onClick={() =>
+                update((d) => {
+                  const type = t.value as DocumentType;
+                  if (d.type === type) return d;
+                  // A number still in the automatic style (INV-0003) follows the type; a number the user wrote stays.
+                  const automatic = d.number.startsWith(docTypePrefix(d.type));
+                  const number = automatic ? nextDocumentNumber(type, getDocuments().filter((x) => x.id !== d.id)) : d.number;
+                  return { ...d, type, number };
+                })
+              }
               className={cn(
                 "rounded-md px-2 py-1.5 text-xs font-medium transition-colors sm:text-sm",
                 doc.type === t.value ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",

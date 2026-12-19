@@ -280,6 +280,8 @@ function ModernBody({ view, logo }: { view: DocView; logo: LogoSize | null }) {
   const accent = view.accent;
   const card: Style = { flex: 1, backgroundColor: tint(accent, 0.06), borderRadius: 4, padding: 10 };
   const size = fitLogo(logo, 170, 52);
+  // The balance card shows the due date; with no due date it shows nothing, never the next line of details.
+  const due = view.meta.find((m) => m.label === view.labels.dueDate);
   return (
     <>
       <View style={{ flexDirection: "row", justifyContent: "space-between", columnGap: 24 }}>
@@ -322,7 +324,7 @@ function ModernBody({ view, logo }: { view: DocView; logo: LogoSize | null }) {
             {view.labels.balance}
           </Text>
           <Text style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.2 }}>{view.balanceDue}</Text>
-          {view.meta[1] ? <Text style={{ fontSize: 8, opacity: 0.85, marginTop: 4 }}>{`${view.meta[1].label}: ${view.meta[1].value}`}</Text> : null}
+          {due ? <Text style={{ fontSize: 8, opacity: 0.85, marginTop: 4 }}>{`${due.label}: ${due.value}`}</Text> : null}
         </View>
       </View>
     </>

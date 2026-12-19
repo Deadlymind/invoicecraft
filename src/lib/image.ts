@@ -37,5 +37,6 @@ export async function processLogo(file: File): Promise<string> {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Your browser could not process the image.");
   ctx.drawImage(img, 0, 0, w, h);
-  return canvas.toDataURL("image/png");
+  // A photo kept as JPEG is many times smaller than the same photo as PNG, and every document stores its own copy.
+  return file.type === "image/jpeg" ? canvas.toDataURL("image/jpeg", 0.85) : canvas.toDataURL("image/png");
 }

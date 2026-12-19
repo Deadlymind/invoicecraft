@@ -107,17 +107,24 @@ export function newLineItem(taxIds: string[] = []): LineItem {
   return { id: newId(), description: "", details: "", quantity: "1", unit: "", unitPrice: "", discount: "", taxIds };
 }
 
+export const QUOTE_TERMS = "This quotation is valid until the date shown above.";
+
 /** Next sequential number for a prefix, based on documents already saved. */
 export function nextDocumentNumber(type: DocumentType, existing: Pick<InvoiceDocument, "type" | "number">[]): string {
-  const prefix = docTypePrefix(type);
+  // Follows the numbering of the highest number so far, so "2026-015" is followed by "2026-016", not "INV-0016".
+  let prefix = docTypePrefix(type);
   let max = 0;
   let width = 4;
   for (const d of existing) {
     if (d.type !== type) continue;
     const m = /(\d+)\s*$/.exec(d.number);
     if (!m) continue;
-    max = Math.max(max, Number(m[1]));
-    width = Math.max(width, m[1].length);
+    const n = Number(m[1]);
+    if (n >= max) {
+      max = n;
+      width = m[1].length;
+      prefix = d.number.slice(0, m.index);
+    }
   }
   return `${prefix}${String(max + 1).padStart(width, "0")}`;
 }
@@ -150,7 +157,7 @@ export function createDocument(
     currency: { ...profile.currency },
     payment: { ...profile.payment },
     notes: profile.notes,
-    terms: type === "quote" ? "This quotation is valid until the date shown above." : profile.terms,
+    terms: type === "quote" ? QUOTE_TERMS : profile.terms,
     template: profile.template,
     accentColor: profile.accentColor,
     options: { ...profile.options },

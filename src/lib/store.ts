@@ -1,7 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { createDocument, defaultProfile, nextDocumentNumber, normalizeDocument, normalizeProfile } from "./defaults";
+import { addDaysIso, daysBetween, todayIso } from "./dates";
+import { QUOTE_TERMS, createDocument, defaultProfile, nextDocumentNumber, normalizeDocument, normalizeProfile } from "./defaults";
 import { newId } from "./ids";
 import type { DocumentType, InvoiceDocument, Profile } from "./types";
 
@@ -55,16 +56,19 @@ function write(key: string, value: unknown) {
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === DOCS_KEY) docsCache = null;
-    if (e.key === PROFILE_KEY) profileCache = null;
-    if (e.key === DOCS_KEY || e.key === PROFILE_KEY || e.key === null) listener();
-  };
-  window.addEventListener("storage", onStorage);
   return () => {
     listeners.delete(listener);
-    window.removeEventListener("storage", onStorage);
   };
+}
+
+// Always listening, also on pages that show no document list: a change made in another tab must clear
+// the cache, or the next save here would write an old list over that tab's work.
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (e) => {
+    if (e.key === DOCS_KEY || e.key === null) docsCache = null;
+    if (e.key === PROFILE_KEY || e.key === null) profileCache = null;
+    if (e.key === DOCS_KEY || e.key === PROFILE_KEY || e.key === null) emit();
+  });
 }
 
 export function getDocuments(): InvoiceDocument[] {
@@ -102,6 +106,10 @@ export function duplicateDocument(id: string, asType?: DocumentType): InvoiceDoc
   if (!src) return null;
   const type = asType ?? src.type;
   const now = new Date().toISOString();
+  const converted = type !== src.type;
+  // A copy is a new, unpaid document dated today; the due date keeps the same distance from the issue date.
+  const today = todayIso();
+  const span = converted ? null : daysBetween(src.issueDate, src.dueDate);
   const copy: InvoiceDocument = {
     ...structuredClone(src),
     id: newId(),
@@ -109,6 +117,10 @@ export function duplicateDocument(id: string, asType?: DocumentType): InvoiceDoc
     status: "draft",
     number: nextDocumentNumber(type, docs),
     reference: asType && asType !== src.type ? src.number : src.reference,
+    issueDate: today,
+    dueDate: !converted && !src.dueDate ? "" : addDaysIso(today, span !== null && span >= 0 ? span : type === "quote" ? 30 : 14),
+    amountPaid: "",
+    terms: converted && src.type === "quote" && src.terms === QUOTE_TERMS ? getProfile().terms : src.terms,
     createdAt: now,
     updatedAt: now,
   };
@@ -146,7 +158,8 @@ export function saveProfileFromDocument(doc: InvoiceDocument) {
     currency: { ...doc.currency },
     taxes: doc.taxes.map((t) => ({ ...t })),
     notes: doc.notes,
-    terms: doc.terms,
+    // A quote's terms ("valid until…") must not become the default terms of every new invoice.
+    terms: doc.type === "quote" ? getProfile().terms : doc.terms,
     template: doc.template,
     accentColor: doc.accentColor,
     options: { ...doc.options },

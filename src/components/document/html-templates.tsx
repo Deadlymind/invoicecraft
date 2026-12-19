@@ -232,6 +232,8 @@ function Logo({ src, maxHeight, maxWidth }: { src: string; maxHeight: number; ma
 export function ModernTemplate({ view }: { view: DocView }) {
   const accent = view.accent;
   const card: CSSProperties = { flex: 1, minWidth: 0, background: tint(accent, 0.06), borderRadius: pt(4), padding: pt(10) };
+  // The balance card shows the due date; with no due date it shows nothing, never the next line of details.
+  const due = view.meta.find((m) => m.label === view.labels.dueDate);
   return (
     <Sheet variant="modern" fontFamily={FONT_SANS}>
       <div className="doc-strip" style={{ position: "absolute", top: 0, left: 0, right: 0, height: pt(6), background: accent }} />
@@ -275,7 +277,7 @@ export function ModernTemplate({ view }: { view: DocView }) {
             {view.labels.balance}
           </div>
           <div style={{ fontSize: pt(16), fontWeight: 700, lineHeight: 1.2, overflowWrap: "anywhere" }}>{view.balanceDue}</div>
-          {view.meta[1] && <div style={{ fontSize: pt(8), opacity: 0.85, marginTop: pt(4) }}>{`${view.meta[1].label}: ${view.meta[1].value}`}</div>}
+          {due && <div style={{ fontSize: pt(8), opacity: 0.85, marginTop: pt(4) }}>{`${due.label}: ${due.value}`}</div>}
         </div>
       </div>
 
