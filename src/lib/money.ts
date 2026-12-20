@@ -42,6 +42,17 @@ export function parseDecimal(input: string | number | null | undefined, format?:
   }
 }
 
+/** Rewrites a typed amount so it keeps its value when the document's number format changes. */
+export function reformatAmount(input: string, from: NumberFormat, to: NumberFormat): string {
+  if (from === to || !/[.,]/.test(input)) return input;
+  const v = parseDecimal(input, from);
+  if (v === null) return input;
+  const same = parseDecimal(input, to);
+  if (same !== null && same.equals(v)) return input;
+  const s = v.toFixed();
+  return to === "dot-comma" || to === "space-comma" ? s.replace(".", ",") : s;
+}
+
 export function isValidDecimal(input: string): boolean {
   return input.trim() === "" || parseDecimal(input) !== null;
 }
@@ -132,11 +143,10 @@ export function computeTotals(
   // Document-level discount, never larger than the (positive) subtotal.
   let documentDiscount = ZERO;
   const discountValue = num(doc.discount.value, doc.discount.type === "fixed" ? nf : undefined);
-  if (subtotal.greaterThan(0) && discountValue.greaterThan(0)) {
-    documentDiscount =
-      doc.discount.type === "percent"
-        ? roundTo(subtotal.times(clampPercent(discountValue)).dividedBy(100), dp)
-        : roundTo(Decimal.min(discountValue, subtotal) as Dec, dp);
+  if (discountValue.greaterThan(0)) {
+    // A percentage also applies to a credit note (negative subtotal); a fixed amount only reduces a positive one.
+    if (doc.discount.type === "percent") documentDiscount = roundTo(subtotal.times(clampPercent(discountValue)).dividedBy(100), dp);
+    else if (subtotal.greaterThan(0)) documentDiscount = roundTo(Decimal.min(discountValue, subtotal) as Dec, dp);
   }
   const taxableAmount = subtotal.minus(documentDiscount);
 

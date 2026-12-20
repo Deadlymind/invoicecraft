@@ -130,7 +130,8 @@ export function LineItemsSection({ doc, totals, update }: { doc: InvoiceDocument
               <div className="mt-2 flex items-center justify-end gap-2 border-t pt-2 text-sm">
                 {line && !line.discountAmount.isZero() && (
                   <span className="text-xs text-muted-foreground">
-                    −{formatMoney(line.discountAmount, doc.currency)} discount
+                    {line.discountAmount.isNegative() ? "" : "−"}
+                    {formatMoney(line.discountAmount.abs(), doc.currency)} discount
                   </span>
                 )}
                 <span className="text-muted-foreground">Amount</span>

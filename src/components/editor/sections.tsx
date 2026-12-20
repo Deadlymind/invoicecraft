@@ -33,11 +33,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { CURRENCIES, NUMBER_FORMATS, currencySettingsFor, findCurrency } from "@/lib/currencies";
 import { DATE_FORMATS, addDaysIso } from "@/lib/dates";
-import { ACCENT_PRESETS, DOC_TYPES, STATUSES, TEMPLATES, docTypePrefix, nextDocumentNumber, typeLabels } from "@/lib/defaults";
+import { ACCENT_PRESETS, DOC_TYPES, QUOTE_TERMS, STATUSES, TEMPLATES, docTypePrefix, nextDocumentNumber, typeLabels } from "@/lib/defaults";
 import { newId } from "@/lib/ids";
 import { processLogo } from "@/lib/image";
-import { ZERO, formatMoney, parseDecimal, type Totals } from "@/lib/money";
-import { getDocuments, useDocuments } from "@/lib/store";
+import { ZERO, formatMoney, parseDecimal, reformatAmount, type Totals } from "@/lib/money";
+import { getDocuments, getProfile, useDocuments } from "@/lib/store";
 import type {
   BusinessInfo,
   DateFormat,
@@ -71,13 +71,17 @@ export function DocumentSection({ doc, update }: { doc: InvoiceDocument; update:
               role="radio"
               aria-checked={doc.type === t.value}
               onClick={() =>
+                doc.type !== t.value &&
                 update((d) => {
                   const type = t.value as DocumentType;
                   if (d.type === type) return d;
                   // A number still in the automatic style (INV-0003) follows the type; a number the user wrote stays.
                   const automatic = d.number.startsWith(docTypePrefix(d.type));
                   const number = automatic ? nextDocumentNumber(type, getDocuments().filter((x) => x.id !== d.id)) : d.number;
-                  return { ...d, type, number };
+                  // Terms still at their default follow the type, as they do on create and convert.
+                  const defaults = getProfile().terms;
+                  const terms = d.type === "quote" && d.terms === QUOTE_TERMS ? defaults : type === "quote" && d.terms === defaults ? QUOTE_TERMS : d.terms;
+                  return { ...d, type, number, terms };
                 })
               }
               className={cn(
@@ -294,7 +298,7 @@ export function TotalsSection({ doc, totals, update }: { doc: InvoiceDocument; t
   const rows: { label: string; value: string; strong?: boolean }[] = [
     { label: "Subtotal", value: formatMoney(totals.subtotal, cur) },
   ];
-  if (!totals.documentDiscount.isZero()) rows.push({ label: "Discount", value: `−${formatMoney(totals.documentDiscount, cur)}` });
+  if (!totals.documentDiscount.isZero()) rows.push({ label: "Discount", value: totals.documentDiscount.isNegative() ? formatMoney(totals.documentDiscount.negated(), cur) : `−${formatMoney(totals.documentDiscount, cur)}` });
   for (const t of totals.taxes) rows.push({ label: `${t.name || "Tax"} (${t.rate.toString()}%)`, value: formatMoney(t.amount, cur) });
   if (!totals.shipping.isZero()) rows.push({ label: "Shipping & fees", value: formatMoney(totals.shipping, cur) });
   rows.push({ label: labels.total, value: formatMoney(totals.total, cur), strong: true });
@@ -404,15 +408,31 @@ export function NotesSection({ doc, update }: { doc: InvoiceDocument; update: Up
 /* Currency & formatting                                               */
 /* ------------------------------------------------------------------ */
 
+/** Sets the currency settings; when the number format changes, typed amounts are rewritten so they keep their value. */
+function withCurrency(d: InvoiceDocument, currency: InvoiceDocument["currency"]): InvoiceDocument {
+  const from = d.currency.numberFormat;
+  const to = currency.numberFormat;
+  if (from === to) return { ...d, currency };
+  const r = (s: string) => reformatAmount(s, from, to);
+  return {
+    ...d,
+    currency,
+    items: d.items.map((it) => ({ ...it, quantity: r(it.quantity), unitPrice: r(it.unitPrice) })),
+    discount: d.discount.type === "fixed" ? { ...d.discount, value: r(d.discount.value) } : d.discount,
+    shipping: r(d.shipping),
+    amountPaid: r(d.amountPaid),
+  };
+}
+
 export function FormatSection({ doc, update }: { doc: InvoiceDocument; update: Updater }) {
   const cur = doc.currency;
-  const setCur = (patch: Partial<InvoiceDocument["currency"]>) => update((d) => ({ ...d, currency: { ...d.currency, ...patch } }));
+  const setCur = (patch: Partial<InvoiceDocument["currency"]>) => update((d) => withCurrency(d, { ...d.currency, ...patch }));
   const known = findCurrency(cur.code);
   return (
     <Section id="format" icon={<Coins />} title="Currency & formatting" description="Precision applies to every amount and to rounding.">
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Currency" className="sm:col-span-2">
-          <Select value={known ? cur.code : "__custom"} onValueChange={(v) => (v === "__custom" ? setCur({ code: "XXX", symbol: "" }) : update((d) => ({ ...d, currency: currencySettingsFor(v) })))}>
+          <Select value={known ? cur.code : "__custom"} onValueChange={(v) => (v === "__custom" ? setCur({ code: "XXX", symbol: "" }) : update((d) => withCurrency(d, currencySettingsFor(v))))}>
             <SelectTrigger className="w-full">
               <SelectValue />
             </SelectTrigger>

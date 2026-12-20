@@ -94,7 +94,7 @@ export function buildDocView(doc: InvoiceDocument): DocView {
   if (!t.documentDiscount.isZero()) {
     const v = parseDecimal(doc.discount.value);
     const pct = doc.discount.type === "percent" && v ? ` (${formatPercent(v, fmt)})` : "";
-    summary.push({ label: `Discount${pct}`, value: `-${formatMoney(t.documentDiscount, cur)}` });
+    summary.push({ label: `Discount${pct}`, value: t.documentDiscount.isNegative() ? formatMoney(t.documentDiscount.negated(), cur) : `-${formatMoney(t.documentDiscount, cur)}` });
   }
   for (const tx of t.taxes) {
     const name = tx.name.trim() || "Tax";

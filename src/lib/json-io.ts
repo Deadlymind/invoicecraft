@@ -1,3 +1,4 @@
+import { todayIso } from "./dates";
 import { normalizeDocument } from "./defaults";
 import type { InvoiceDocument } from "./types";
 
@@ -20,7 +21,7 @@ export function exportFileName(documents: InvoiceDocument[]): string {
     const name = `${d.type}-${d.number || "document"}`.replace(/[^\w.-]+/g, "-");
     return `${name}.json`;
   }
-  return `invoicecraft-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  return `invoicecraft-backup-${todayIso()}.json`;
 }
 
 /**

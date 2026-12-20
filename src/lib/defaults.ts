@@ -111,22 +111,25 @@ export const QUOTE_TERMS = "This quotation is valid until the date shown above."
 
 /** Next sequential number for a prefix, based on documents already saved. */
 export function nextDocumentNumber(type: DocumentType, existing: Pick<InvoiceDocument, "type" | "number">[]): string {
-  // Follows the numbering of the highest number so far, so "2026-015" is followed by "2026-016", not "INV-0016".
-  let prefix = docTypePrefix(type);
+  // Follows the newest document of this type (the list is newest first) and the highest number with its prefix,
+  // so "2026-015" is followed by "2026-016", and "2026-001" after "2025-120" by "2026-002", not "2025-121".
+  let prefix: string | null = null;
   let max = 0;
   let width = 4;
   for (const d of existing) {
     if (d.type !== type) continue;
     const m = /(\d+)\s*$/.exec(d.number);
     if (!m) continue;
+    const p = d.number.slice(0, m.index);
+    if (prefix === null) prefix = p;
+    if (p !== prefix) continue;
     const n = Number(m[1]);
     if (n >= max) {
       max = n;
       width = m[1].length;
-      prefix = d.number.slice(0, m.index);
     }
   }
-  return `${prefix}${String(max + 1).padStart(width, "0")}`;
+  return `${prefix ?? docTypePrefix(type)}${String(max + 1).padStart(width, "0")}`;
 }
 
 export function createDocument(

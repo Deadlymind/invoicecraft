@@ -133,7 +133,12 @@ export function duplicateDocument(id: string, asType?: DocumentType): InvoiceDoc
 export function importDocuments(incoming: InvoiceDocument[]): number {
   const docs = getDocuments();
   const ids = new Set(docs.map((d) => d.id));
-  const fresh = incoming.map((d) => (ids.has(d.id) ? { ...d, id: newId() } : d));
+  // Also two documents with the same id inside one file: each keeps or gets an id of its own.
+  const fresh = incoming.map((d) => {
+    const doc = ids.has(d.id) ? { ...d, id: newId() } : d;
+    ids.add(doc.id);
+    return doc;
+  });
   commitDocs([...fresh, ...docs]);
   return fresh.length;
 }
