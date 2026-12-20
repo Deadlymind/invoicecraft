@@ -1,5 +1,7 @@
 # InvoiceCraft
 
+**Live site: [invoicecraft.deadlymind.com](https://invoicecraft.deadlymind.com)**
+
 A free, private invoice and quotation generator for freelancers and small businesses.
 Create **invoices, quotations and proforma invoices** with a live A4 preview, then download a
 professional PDF or print it. No sign-up, no backend, no watermark. Everything stays in the browser.
