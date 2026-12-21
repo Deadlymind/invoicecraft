@@ -199,7 +199,7 @@ function Sheet({ variant, children, fontFamily }: { variant: Variant; children: 
   const m = MARGIN[variant];
   return (
     <div
-      className="doc-sheet"
+      translate="no" dir="ltr" className="doc-sheet"
       style={{
         position: "relative",
         width: "210mm",

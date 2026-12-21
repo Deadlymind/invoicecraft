@@ -264,7 +264,7 @@ export function ClientSection({ doc, update }: { doc: InvoiceDocument; update: U
               <DropdownMenuSeparator />
               {pastClients.map((c) => (
                 <DropdownMenuItem key={c.name} onSelect={() => update((d) => ({ ...d, client: { ...c } }))}>
-                  <span className="truncate">{c.name}</span>
+                  <span translate="no" className="truncate">{c.name}</span>
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
@@ -651,4 +651,3 @@ export function AccentPicker({ value, onChange, compact }: { value: string; onCh
     </div>
   );
 }
-

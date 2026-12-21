@@ -1,3 +1,4 @@
+import { LanguageMenu } from "../app/language";
 import Link from "next/link";
 import { Brand } from "@/components/brand";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -25,6 +26,8 @@ export function SiteHeader({ variant = "marketing" }: { variant?: "marketing" | 
           </nav>
         )}
         <div className="ml-auto flex items-center gap-1.5">
+          <LanguageMenu />
+
           <ThemeToggle />
           {variant === "marketing" ? (
             <>

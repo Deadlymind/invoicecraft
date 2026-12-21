@@ -1,5 +1,6 @@
 "use client";
 
+import { LanguageMenu } from "../../app/language";
 import {
   ArrowLeft,
   Check,
@@ -225,13 +226,15 @@ function EditorInner({ initial }: { initial: InvoiceDocument }) {
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <div className="min-w-0">
             <div className="truncate text-sm font-semibold leading-tight">
-              {docTypeLabel(doc.type)} {doc.number}
+              {docTypeLabel(doc.type)} <bdi translate="no">{doc.number}</bdi>
             </div>
-            <div className="truncate text-xs text-muted-foreground">{doc.client.name || "No client yet"}</div>
+            <div className="truncate text-xs text-muted-foreground">{doc.client.name ? <bdi translate="no">{doc.client.name}</bdi> : "No client yet"}</div>
           </div>
           <SaveIndicator state={saveState} />
         </div>
         <div className="flex items-center gap-1">
+          <LanguageMenu />
+
           <ThemeToggle />
           <Button variant="outline" size="sm" onClick={onPrint} className="hidden sm:inline-flex">
             <Printer /> Print
@@ -345,7 +348,7 @@ function EditorInner({ initial }: { initial: InvoiceDocument }) {
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete {docTypeLabel(doc.type).toLowerCase()} {doc.number}?</AlertDialogTitle>
+            <AlertDialogTitle>Delete {docTypeLabel(doc.type).toLowerCase()} <bdi translate="no">{doc.number}</bdi>?</AlertDialogTitle>
             <AlertDialogDescription>
               This removes it from this browser permanently. Export it as JSON first if you might need it later.
             </AlertDialogDescription>
@@ -360,7 +363,7 @@ function EditorInner({ initial }: { initial: InvoiceDocument }) {
       </AlertDialog>
 
       {createPortal(
-        <div id="print-portal">
+        <div id="print-portal" translate="no" dir="ltr">
           <div id="print-area">
             <DocumentHtml view={printView} />
           </div>
@@ -407,4 +410,3 @@ function SaveIndicator({ state }: { state: SaveState }) {
     </span>
   );
 }
-

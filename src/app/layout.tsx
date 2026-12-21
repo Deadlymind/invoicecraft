@@ -1,3 +1,4 @@
+import { LanguageRuntime } from "./language";
 import type { Metadata, Viewport } from "next";
 import { Providers } from "@/components/providers";
 import { SITE } from "@/lib/site";
@@ -49,6 +50,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" suppressHydrationWarning className="h-full antialiased">
       <body className="flex min-h-full flex-col font-sans">
         <Providers>{children}</Providers>
+        <LanguageRuntime />
+
       </body>
     </html>
   );
