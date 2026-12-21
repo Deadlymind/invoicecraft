@@ -40,7 +40,8 @@ function ItemsTable({ view, variant }: { view: DocView; variant: Variant }) {
   const cell = (w: number | undefined, align: "left" | "right" = "right"): CSSProperties => ({
     width: w ? pt(w) : undefined,
     flex: w ? "none" : 1,
-    textAlign: align,
+    textAlign: view.rtl && align === "left" ? "right" : align,
+    direction: align === "right" ? "ltr" : undefined,
     paddingLeft: pt(6),
     paddingRight: pt(6),
     minWidth: 0,
@@ -54,13 +55,13 @@ function ItemsTable({ view, variant }: { view: DocView; variant: Variant }) {
   return (
     <div className="doc-table" style={{ marginTop: pt(22) }}>
       <div style={{ display: "flex", padding: `${pt(7)} 0`, ...headerStyle, ...headCellText }}>
-        <div style={cell(undefined, "left")}>Description</div>
-        <div style={cell(COLS.qty)}>Qty</div>
-        {columns.unit && <div style={cell(COLS.unit, "left")}>Unit</div>}
-        <div style={cell(COLS.price)}>Price</div>
-        {columns.discount && <div style={cell(COLS.discount)}>Disc.</div>}
-        {columns.tax && <div style={cell(COLS.tax)}>Tax</div>}
-        <div style={cell(COLS.amount)}>Amount</div>
+        <div style={cell(undefined, "left")}>{view.copy.description}</div>
+        <div style={cell(COLS.qty)}>{view.copy.quantity}</div>
+        {columns.unit && <div style={cell(COLS.unit, "left")}>{view.copy.unit}</div>}
+        <div style={cell(COLS.price)}>{view.copy.price}</div>
+        {columns.discount && <div style={cell(COLS.discount)}>{view.copy.discount}</div>}
+        {columns.tax && <div style={cell(COLS.tax)}>{view.copy.tax}</div>}
+        <div style={cell(COLS.amount)}>{view.copy.amount}</div>
       </div>
       {view.items.map((it, i) => (
         <div
@@ -90,7 +91,7 @@ function ItemsTable({ view, variant }: { view: DocView; variant: Variant }) {
         </div>
       ))}
       {view.items.length === 0 && (
-        <div style={{ padding: `${pt(14)} ${pt(6)}`, color: SUBTLE, fontSize: pt(9) }}>No line items yet.</div>
+        <div style={{ padding: `${pt(14)} ${pt(6)}`, color: SUBTLE, fontSize: pt(9) }}>{view.copy.empty}</div>
       )}
     </div>
   );
@@ -125,7 +126,7 @@ function Summary({ view, variant }: { view: DocView; variant: Variant }) {
             <div key={i} style={style}>
               <span>{row.label}</span>
               <span style={isTotal && variant === "minimal" ? { color: accent, fontSize: pt(15), fontWeight: 600 } : undefined}>
-                {row.value}
+                <bdi dir="ltr">{row.value}</bdi>
               </span>
             </div>
           );
@@ -159,13 +160,11 @@ function Footnotes({ view, variant }: { view: DocView; variant: Variant }) {
       <div style={{ display: "flex", gap: pt(28) }}>
         {hasPayment && (
           <div style={{ flex: 1, minWidth: 0 }}>
-            <SectionLabel variant={variant} accent={view.accent}>
-              Payment details
-            </SectionLabel>
+            <SectionLabel variant={variant} accent={view.accent}>{view.copy.payment}</SectionLabel>
             {view.payment.map((p) => (
               <div key={p.label} style={{ display: "flex", ...small }}>
                 <span style={{ width: pt(88), flex: "none", color: MUTED }}>{p.label}</span>
-                <span style={{ overflowWrap: "anywhere" }}>{p.value}</span>
+                <bdi style={{ overflowWrap: "anywhere" }}>{p.value}</bdi>
               </div>
             ))}
             {view.paymentLink && (
@@ -176,18 +175,14 @@ function Footnotes({ view, variant }: { view: DocView; variant: Variant }) {
         )}
         {view.notes && (
           <div style={{ flex: 1, minWidth: 0 }}>
-            <SectionLabel variant={variant} accent={view.accent}>
-              Notes
-            </SectionLabel>
+            <SectionLabel variant={variant} accent={view.accent}>{view.copy.notes}</SectionLabel>
             <MultiLine text={view.notes} style={small} />
           </div>
         )}
       </div>
       {view.terms && (
         <div style={{ marginTop: pt(18) }}>
-          <SectionLabel variant={variant} accent={view.accent}>
-            Terms &amp; conditions
-          </SectionLabel>
+          <SectionLabel variant={variant} accent={view.accent}>{view.copy.terms}</SectionLabel>
           <MultiLine text={view.terms} style={{ ...small, color: MUTED }} />
         </div>
       )}
@@ -195,11 +190,11 @@ function Footnotes({ view, variant }: { view: DocView; variant: Variant }) {
   );
 }
 
-function Sheet({ variant, children, fontFamily }: { variant: Variant; children: ReactNode; fontFamily: string }) {
+function Sheet({ view, variant, children, fontFamily }: { view: DocView; variant: Variant; children: ReactNode; fontFamily: string }) {
   const m = MARGIN[variant];
   return (
     <div
-      translate="no" dir="ltr" className="doc-sheet"
+      translate="no" lang={view.lang} dir={view.rtl ? "rtl" : "ltr"} className="doc-sheet"
       style={{
         position: "relative",
         width: "210mm",
@@ -207,9 +202,10 @@ function Sheet({ variant, children, fontFamily }: { variant: Variant; children: 
         padding: `${pt(m.top)} ${pt(m.x)} ${pt(m.bottom)}`,
         background: "#ffffff",
         color: TEXT,
-        fontFamily: fontStack(fontFamily),
+        fontFamily: `"Loadout Script", ${fontStack(fontFamily)}`,
+        overflowWrap: "anywhere",
         fontSize: pt(9),
-        lineHeight: 1.3,
+        lineHeight: /^(ar|ur|hi|bn)$/.test(view.lang) ? 1.65 : 1.3,
         boxSizing: "border-box",
         WebkitPrintColorAdjust: "exact",
         printColorAdjust: "exact",
@@ -235,7 +231,7 @@ export function ModernTemplate({ view }: { view: DocView }) {
   // The balance card shows the due date; with no due date it shows nothing, never the next line of details.
   const due = view.meta.find((m) => m.label === view.labels.dueDate);
   return (
-    <Sheet variant="modern" fontFamily={FONT_SANS}>
+    <Sheet view={view} variant="modern" fontFamily={FONT_SANS}>
       <div className="doc-strip" style={{ position: "absolute", top: 0, left: 0, right: 0, height: pt(6), background: accent }} />
       <div style={{ display: "flex", justifyContent: "space-between", gap: pt(24) }}>
         <div style={{ minWidth: 0 }}>
@@ -245,11 +241,11 @@ export function ModernTemplate({ view }: { view: DocView }) {
           )}
           <Lines lines={view.business.lines} style={{ fontSize: pt(8.5), color: MUTED }} />
         </div>
-        <div style={{ textAlign: "right", flex: "none" }}>
+        <div style={{ textAlign: "end", flex: "none", maxWidth: "58%" }}>
           <div style={{ fontSize: pt(24), fontWeight: 700, color: accent, letterSpacing: pt(1), textTransform: "uppercase", lineHeight: 1.1 }}>
             {view.title}
           </div>
-          {view.number && <div style={{ fontSize: pt(10), color: MUTED, marginTop: pt(4) }}># {view.number}</div>}
+          {view.number && <div style={{ fontSize: pt(10), color: MUTED, marginTop: pt(4) }}><bdi dir="ltr"># {view.number}</bdi></div>}
         </div>
       </div>
 
@@ -262,9 +258,7 @@ export function ModernTemplate({ view }: { view: DocView }) {
           <Lines lines={view.client.lines} style={{ fontSize: pt(8.5), color: MUTED }} />
         </div>
         <div style={card}>
-          <SectionLabel variant="modern" accent={accent}>
-            Details
-          </SectionLabel>
+          <SectionLabel variant="modern" accent={accent}>{view.copy.details}</SectionLabel>
           {view.meta.map((m) => (
             <div key={m.label} style={{ display: "flex", justifyContent: "space-between", gap: pt(8), fontSize: pt(8.5) }}>
               <span style={{ color: MUTED }}>{m.label}</span>
@@ -276,7 +270,7 @@ export function ModernTemplate({ view }: { view: DocView }) {
           <div style={{ fontSize: pt(7), fontWeight: 600, textTransform: "uppercase", letterSpacing: pt(1), opacity: 0.85, marginBottom: pt(5) }}>
             {view.labels.balance}
           </div>
-          <div style={{ fontSize: pt(16), fontWeight: 700, lineHeight: 1.2, overflowWrap: "anywhere" }}>{view.balanceDue}</div>
+          <div style={{ fontSize: pt(16), fontWeight: 700, lineHeight: 1.2, overflowWrap: "anywhere" }}><bdi dir="ltr">{view.balanceDue}</bdi></div>
           {due && <div style={{ fontSize: pt(8), opacity: 0.85, marginTop: pt(4) }}>{`${due.label}: ${due.value}`}</div>}
         </div>
       </div>
@@ -295,7 +289,7 @@ export function ModernTemplate({ view }: { view: DocView }) {
 export function ClassicTemplate({ view }: { view: DocView }) {
   const accent = view.accent;
   return (
-    <Sheet variant="classic" fontFamily={FONT_SERIF}>
+    <Sheet view={view} variant="classic" fontFamily={FONT_SERIF}>
       <div style={{ textAlign: "center" }}>
         {view.logo && (
           <div style={{ display: "flex", justifyContent: "center", marginBottom: pt(8) }}>
@@ -308,7 +302,7 @@ export function ClassicTemplate({ view }: { view: DocView }) {
         {view.business.lines.length > 0 && (
           <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", fontSize: pt(8.5), color: MUTED, marginTop: pt(4), maxWidth: pt(440), marginLeft: "auto", marginRight: "auto" }}>
             {view.business.lines.map((l, i) => (
-              <span key={i} style={{ whiteSpace: "pre" }}>
+              <span key={i} style={{ whiteSpace: "pre-wrap" }}>
                 {i > 0 ? "\u00a0\u00a0·\u00a0\u00a0" : ""}
                 {l}
               </span>
@@ -321,7 +315,7 @@ export function ClassicTemplate({ view }: { view: DocView }) {
 
       <div style={{ textAlign: "center", marginTop: pt(18) }}>
         <div style={{ fontSize: pt(20), letterSpacing: pt(5), color: accent, textTransform: "uppercase" }}>{view.title}</div>
-        {view.number && <div style={{ fontSize: pt(9.5), color: MUTED, marginTop: pt(2), fontStyle: "italic" }}>No. {view.number}</div>}
+        {view.number && <div style={{ fontSize: pt(9.5), color: MUTED, marginTop: pt(2), fontStyle: "italic" }}>{view.copy.number} <bdi>{view.number}</bdi></div>}
       </div>
 
       <div style={{ display: "flex", justifyContent: "space-between", gap: pt(24), marginTop: pt(22) }}>
@@ -357,7 +351,7 @@ export function MinimalTemplate({ view }: { view: DocView }) {
   const accent = view.accent;
   const col: CSSProperties = { flex: 1, minWidth: 0 };
   return (
-    <Sheet variant="minimal" fontFamily={FONT_SANS}>
+    <Sheet view={view} variant="minimal" fontFamily={FONT_SANS}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: pt(24) }}>
         <div>
           <div style={{ fontSize: pt(26), fontWeight: 400, color: INK, letterSpacing: pt(-0.3), lineHeight: 1.1 }}>{view.title}</div>
@@ -369,9 +363,7 @@ export function MinimalTemplate({ view }: { view: DocView }) {
 
       <div style={{ display: "flex", gap: pt(24), marginTop: pt(34) }}>
         <div style={col}>
-          <SectionLabel variant="minimal" accent={accent}>
-            From
-          </SectionLabel>
+          <SectionLabel variant="minimal" accent={accent}>{view.copy.from}</SectionLabel>
           <div style={{ fontWeight: 600, color: INK }}>{view.business.name || "—"}</div>
           <Lines lines={view.business.lines} style={{ fontSize: pt(8.5), color: MUTED }} />
         </div>

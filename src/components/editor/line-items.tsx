@@ -1,5 +1,7 @@
 "use client";
 
+import { t as tr } from "@/i18n";
+import { editFields } from "@/lib/builtins";
 import { ArrowDown, ArrowUp, Check, Copy, ListPlus, MoreHorizontal, Plus, Receipt, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,7 +26,7 @@ export type Updater = (fn: (d: InvoiceDocument) => InvoiceDocument) => void;
 
 export function LineItemsSection({ doc, totals, update }: { doc: InvoiceDocument; totals: Totals; update: Updater }) {
   const setItem = (id: string, patch: Partial<LineItem>) =>
-    update((d) => ({ ...d, items: d.items.map((it) => (it.id === id ? { ...it, ...patch } : it)) }));
+    update((d) => ({ ...d, items: d.items.map((it) => (it.id === id ? editFields(it, patch) : it)) }));
 
   const addItem = () =>
     update((d) => {
@@ -70,14 +72,14 @@ export function LineItemsSection({ doc, totals, update }: { doc: InvoiceDocument
                 <span className="mt-2 w-5 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{index + 1}</span>
                 <div className="min-w-0 flex-1 space-y-2">
                   <Input
-                    aria-label={`Item ${index + 1} description`}
+                    aria-label={tr("Item {index} description", { index: index + 1 })}
                     placeholder="Item or service description"
                     value={item.description}
                     onChange={(e) => setItem(item.id, { description: e.target.value })}
                     className="font-medium"
                   />
                   <Textarea
-                    aria-label={`Item ${index + 1} details`}
+                    aria-label={tr("Item {index} details", { index: index + 1 })}
                     placeholder="Additional details (optional)"
                     value={item.details}
                     rows={1}
@@ -91,7 +93,7 @@ export function LineItemsSection({ doc, totals, update }: { doc: InvoiceDocument
                     <MiniField label="Unit">
                       <Input value={item.unit} onChange={(e) => setItem(item.id, { unit: e.target.value })} placeholder="hrs, pcs…" />
                     </MiniField>
-                    <MiniField label={`Price (${doc.currency.code})`}>
+                    <MiniField label={<span translate="no">{tr("Price")} ({doc.currency.code})</span>}>
                       <DecimalInput value={item.unitPrice} onValueChange={(v) => setItem(item.id, { unitPrice: v })} placeholder="0.00" />
                     </MiniField>
                     <MiniField label="Discount %">
@@ -105,7 +107,7 @@ export function LineItemsSection({ doc, totals, update }: { doc: InvoiceDocument
                 <div className="flex shrink-0 flex-col items-end gap-1">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon-sm" aria-label={`Item ${index + 1} actions`}>
+                      <Button variant="ghost" size="icon-sm" aria-label={tr("Item {index} actions", { index: index + 1 })}>
                         <MoreHorizontal />
                       </Button>
                     </DropdownMenuTrigger>
@@ -127,15 +129,14 @@ export function LineItemsSection({ doc, totals, update }: { doc: InvoiceDocument
                   </DropdownMenu>
                 </div>
               </div>
-              <div className="mt-2 flex items-center justify-end gap-2 border-t pt-2 text-sm">
+              <div className="mt-2 flex flex-wrap items-center justify-end gap-2 border-t pt-2 text-sm">
                 {line && !line.discountAmount.isZero() && (
-                  <span className="text-xs text-muted-foreground">
-                    {line.discountAmount.isNegative() ? "" : "−"}
-                    {formatMoney(line.discountAmount.abs(), doc.currency)} discount
+                  <span translate="no" className="text-xs text-muted-foreground">
+                    {tr("{amount} discount", { amount: (line.discountAmount.isNegative() ? "" : "−") + formatMoney(line.discountAmount.abs(), doc.currency) })}
                   </span>
                 )}
                 <span className="text-muted-foreground">Amount</span>
-                <span className="min-w-24 text-right font-semibold tabular-nums">{line ? formatMoney(line.net, doc.currency) : "—"}</span>
+                <span translate="no" dir="ltr" className="min-w-24 text-right font-semibold wrap-anywhere tabular-nums">{line ? formatMoney(line.net, doc.currency) : "—"}</span>
               </div>
             </div>
           );
@@ -156,7 +157,7 @@ export function LineItemsSection({ doc, totals, update }: { doc: InvoiceDocument
   );
 }
 
-function MiniField({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
+function MiniField({ label, children, className }: { label: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
     <div className={cn("grid gap-1", className)}>
       <Label className="text-[11px] font-normal text-muted-foreground">{label}</Label>
@@ -189,13 +190,13 @@ function TaxPicker({ doc, item, onChange }: { doc: InvoiceDocument; item: LineIt
               key={t.id}
               type="button"
               onClick={() => onChange(on ? item.taxIds.filter((x) => x !== t.id) : [...item.taxIds, t.id])}
-              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent"
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-sm hover:bg-accent"
             >
               <span className={cn("flex size-4 items-center justify-center rounded border", on && "border-primary bg-primary text-primary-foreground")}>
                 {on && <Check className="size-3" />}
               </span>
-              <span className="flex-1 truncate">{t.name || "Tax"}</span>
-              <span className="tabular-nums text-muted-foreground">{t.rate || 0}%</span>
+              <span translate="no" className="flex-1 truncate">{t.name || tr("Tax")}</span>
+              <span translate="no" dir="ltr" className="tabular-nums text-muted-foreground">{t.rate || 0}%</span>
             </button>
           );
         })}

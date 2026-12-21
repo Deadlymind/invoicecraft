@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "@/use-locale";
 import { useMemo, useState } from "react";
 import { DocumentHtml } from "@/components/document/html-templates";
 import { ScaledPreview } from "@/components/document/scaled-preview";
@@ -9,9 +10,10 @@ import { cn } from "@/lib/utils";
 import { buildDocView } from "@/lib/view-model";
 
 export function TemplateShowcase() {
+  const lang = useLocale();
   const [template, setTemplate] = useState<TemplateId>("modern");
   const [accent, setAccent] = useState("#4f46e5");
-  const view = useMemo(() => buildDocView(sampleDocument(template, accent)), [template, accent]);
+  const view = useMemo(() => buildDocView(sampleDocument(template, accent), lang), [template, accent, lang]);
 
   return (
     <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,20rem)_1fr]">
@@ -25,7 +27,7 @@ export function TemplateShowcase() {
               aria-checked={template === t.value}
               onClick={() => setTemplate(t.value)}
               className={cn(
-                "rounded-xl border p-4 text-left transition-all",
+                "rounded-xl border p-4 text-start transition-all",
                 template === t.value ? "border-primary bg-primary/5 ring-2 ring-primary/15" : "hover:bg-muted/60",
               )}
             >
@@ -60,7 +62,8 @@ export function TemplateShowcase() {
 }
 
 export function HeroPreview() {
-  const view = useMemo(() => buildDocView(sampleDocument("modern", "#4f46e5")), []);
+  const lang = useLocale();
+  const view = useMemo(() => buildDocView(sampleDocument("modern", "#4f46e5"), lang), [lang]);
   return (
     <ScaledPreview>
       <DocumentHtml view={view} />

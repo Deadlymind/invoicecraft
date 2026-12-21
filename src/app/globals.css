@@ -160,6 +160,17 @@ html {
   background-size: 32px 32px;
 }
 
+/* The shared UI leaves unlocalized documents LTR. Our sheets carry their own direction. */
+html[dir="rtl"] .doc-sheet[dir="rtl"],
+html[dir="rtl"] #print-portal[dir="rtl"] {
+  direction: rtl;
+  text-align: start;
+}
+
+.doc-sheet:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) * {
+  letter-spacing: normal !important;
+}
+
 #print-area {
   display: none;
 }

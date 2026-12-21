@@ -15,12 +15,14 @@ function measureImage(src: string): Promise<{ width: number; height: number } | 
 
 /** Builds the PDF entirely in the browser. The PDF library is loaded on first use only. */
 export async function generatePdfBlob(doc: InvoiceDocument): Promise<Blob> {
+  const view = buildDocView(doc);
   const [{ pdf }, templates] = await Promise.all([
     import("@react-pdf/renderer"),
     import("@/components/document/pdf-templates"),
+    // A user can enter a different script from the current language.
+    document.fonts.load('16px "Loadout Script"', "عہअক").catch(() => []),
   ]);
   templates.registerPdfFonts(`${window.location.origin}/fonts`);
-  const view = buildDocView(doc);
   const logo = view.logo ? await measureImage(view.logo) : null;
   const element = createElement(templates.DocumentPdf, { view, logo });
   // pdf() is typed for <Document> elements; DocumentPdf renders one.
@@ -39,6 +41,7 @@ export function downloadBlob(blob: Blob, fileName: string) {
 }
 
 export async function downloadPdf(doc: InvoiceDocument) {
+  const filename = pdfFileName(doc);
   const blob = await generatePdfBlob(doc);
-  downloadBlob(blob, pdfFileName(doc));
+  downloadBlob(blob, filename);
 }

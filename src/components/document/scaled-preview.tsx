@@ -38,7 +38,7 @@ export function ScaledPreview({
   }, [maxScale]);
 
   return (
-    <div ref={outer} className={cn("w-full", className)}>
+    <div ref={outer} dir="ltr" className={cn("w-full", className)}>
       <div
         style={{
           height: size ? size.height : undefined,

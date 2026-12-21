@@ -16,6 +16,9 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { t as tr } from "@/i18n";
+import { useLocale } from "@/use-locale";
+import { builtIn, editFields, inheritText, isBuiltIn } from "@/lib/builtins";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -32,7 +35,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { CURRENCIES, NUMBER_FORMATS, currencySettingsFor, findCurrency } from "@/lib/currencies";
-import { DATE_FORMATS, addDaysIso } from "@/lib/dates";
+import { DATE_FORMATS, addDaysIso, formatDate } from "@/lib/dates";
 import { ACCENT_PRESETS, DOC_TYPES, QUOTE_TERMS, STATUSES, TEMPLATES, docTypePrefix, nextDocumentNumber, typeLabels } from "@/lib/defaults";
 import { newId } from "@/lib/ids";
 import { processLogo } from "@/lib/image";
@@ -79,9 +82,11 @@ export function DocumentSection({ doc, update }: { doc: InvoiceDocument; update:
                   const automatic = d.number.startsWith(docTypePrefix(d.type));
                   const number = automatic ? nextDocumentNumber(type, getDocuments().filter((x) => x.id !== d.id)) : d.number;
                   // Terms still at their default follow the type, as they do on create and convert.
-                  const defaults = getProfile().terms;
-                  const terms = d.type === "quote" && d.terms === QUOTE_TERMS ? defaults : type === "quote" && d.terms === defaults ? QUOTE_TERMS : d.terms;
-                  return { ...d, type, number, terms };
+                  const defaults = getProfile();
+                  const next = { ...d, type, number };
+                  if (d.type === "quote" && d.terms === QUOTE_TERMS && isBuiltIn(d, "terms")) return inheritText({ ...next, terms: defaults.terms }, d, defaults);
+                  if (type === "quote" && d.terms === defaults.terms && isBuiltIn(d, "terms")) return inheritText({ ...next, terms: QUOTE_TERMS }, d);
+                  return next;
                 })
               }
               className={cn(
@@ -107,7 +112,7 @@ export function DocumentSection({ doc, update }: { doc: InvoiceDocument; update:
                   onClick={() => set({ dueDate: addDaysIso(doc.issueDate, n) })}
                   className="rounded-md border px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
                 >
-                  +{n} days
+                  {`+${n} days`}
                 </button>
               ))}
             </div>
@@ -143,8 +148,8 @@ export function DocumentSection({ doc, update }: { doc: InvoiceDocument; update:
 /* Parties                                                             */
 /* ------------------------------------------------------------------ */
 
-function PartyFields<T extends Party>({ value, onChange, namePlaceholder }: { value: T; onChange: (p: T) => void; namePlaceholder: string }) {
-  const set = (patch: Partial<Party>) => onChange({ ...value, ...patch });
+function PartyFields<T extends Party>({ value, onChange, namePlaceholder }: { value: T; onChange: (p: Partial<Party>) => void; namePlaceholder: string }) {
+  const set = onChange;
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <TextField label="Name" value={value.name} onValueChange={(v) => set({ name: v })} placeholder={namePlaceholder} fieldClassName="sm:col-span-2" />
@@ -175,7 +180,7 @@ function PartyFields<T extends Party>({ value, onChange, namePlaceholder }: { va
 export function BusinessSection({ doc, update }: { doc: InvoiceDocument; update: Updater }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
-  const setBusiness = (b: BusinessInfo) => update((d) => ({ ...d, business: b }));
+  const setBusiness = (patch: Partial<BusinessInfo>) => update((d) => ({ ...d, business: editFields(d.business, patch) }));
 
   const onFile = async (file: File | undefined) => {
     if (!file) return;
@@ -184,7 +189,7 @@ export function BusinessSection({ doc, update }: { doc: InvoiceDocument; update:
       const logo = await processLogo(file);
       update((d) => ({ ...d, business: { ...d.business, logo }, options: { ...d.options, showLogo: true } }));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not load the image.");
+      toast.error(tr(err instanceof Error ? err.message : "Could not load the image."));
     } finally {
       setBusy(false);
       if (fileRef.current) fileRef.current.value = "";
@@ -219,7 +224,7 @@ export function BusinessSection({ doc, update }: { doc: InvoiceDocument; update:
               <ImagePlus /> {doc.business.logo ? "Replace logo" : "Upload logo"}
             </Button>
             {doc.business.logo && (
-              <Button type="button" size="sm" variant="ghost" onClick={() => setBusiness({ ...doc.business, logo: "" })}>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setBusiness({ logo: "" })}>
                 <X /> Remove
               </Button>
             )}
@@ -272,7 +277,7 @@ export function ClientSection({ doc, update }: { doc: InvoiceDocument; update: U
         ) : null
       }
     >
-      <PartyFields value={doc.client} onChange={(c) => update((d) => ({ ...d, client: c }))} namePlaceholder="Client company or name" />
+      <PartyFields value={doc.client} onChange={(patch) => update((d) => ({ ...d, client: editFields(d.client, patch) }))} namePlaceholder="Client company or name" />
     </Section>
   );
 }
@@ -286,20 +291,20 @@ export function TotalsSection({ doc, totals, update }: { doc: InvoiceDocument; t
   const labels = typeLabels(doc.type);
   const addTax = () =>
     update((d) => {
-      const tax = { id: newId(), name: "Tax", rate: "" };
+      const tax = builtIn({ id: newId(), name: "Tax", rate: "" }, "name");
       // A brand-new rate applies to every line by default; untick lines that are exempt.
       return { ...d, taxes: [...d.taxes, tax], items: d.items.map((it) => ({ ...it, taxIds: [...it.taxIds, tax.id] })) };
     });
   const removeTax = (id: string) =>
     update((d) => ({ ...d, taxes: d.taxes.filter((t) => t.id !== id), items: d.items.map((it) => ({ ...it, taxIds: it.taxIds.filter((x) => x !== id) })) }));
   const setTax = (id: string, patch: { name?: string; rate?: string }) =>
-    update((d) => ({ ...d, taxes: d.taxes.map((t) => (t.id === id ? { ...t, ...patch } : t)) }));
+    update((d) => ({ ...d, taxes: d.taxes.map((t) => (t.id === id ? editFields(t, patch) : t)) }));
 
-  const rows: { label: string; value: string; strong?: boolean }[] = [
+  const rows: { label: string; value: string; strong?: boolean; custom?: boolean }[] = [
     { label: "Subtotal", value: formatMoney(totals.subtotal, cur) },
   ];
   if (!totals.documentDiscount.isZero()) rows.push({ label: "Discount", value: totals.documentDiscount.isNegative() ? formatMoney(totals.documentDiscount.negated(), cur) : `−${formatMoney(totals.documentDiscount, cur)}` });
-  for (const t of totals.taxes) rows.push({ label: `${t.name || "Tax"} (${t.rate.toString()}%)`, value: formatMoney(t.amount, cur) });
+  for (const t of totals.taxes) rows.push({ custom: true, label: `${t.name || tr("Tax")} (${t.rate.toString()}%)`, value: formatMoney(t.amount, cur) });
   if (!totals.shipping.isZero()) rows.push({ label: "Shipping & fees", value: formatMoney(totals.shipping, cur) });
   rows.push({ label: labels.total, value: formatMoney(totals.total, cur), strong: true });
   if (doc.type !== "quote" && !totals.amountPaid.isZero()) {
@@ -319,7 +324,7 @@ export function TotalsSection({ doc, totals, update }: { doc: InvoiceDocument; t
                 <DecimalInput aria-label="Tax rate" value={t.rate} onValueChange={(v) => setTax(t.id, { rate: v })} placeholder="0" className="pr-7" />
                 <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-sm text-muted-foreground">%</span>
               </div>
-              <Button type="button" variant="ghost" size="icon" aria-label={`Remove ${t.name || "tax"}`} onClick={() => removeTax(t.id)}>
+              <Button type="button" variant="ghost" size="icon" translate="no" aria-label={tr("Remove {tax}", { tax: t.name || tr("tax") })} onClick={() => removeTax(t.id)}>
                 <Trash2 />
               </Button>
             </div>
@@ -347,22 +352,22 @@ export function TotalsSection({ doc, totals, update }: { doc: InvoiceDocument; t
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="percent">%</SelectItem>
-                  <SelectItem value="fixed">{cur.code}</SelectItem>
+                  <SelectItem value="fixed"><bdi translate="no">{cur.code}</bdi></SelectItem>
                 </SelectContent>
               </Select>
             </div>
           </Field>
-          <DecimalField label={`Shipping & fees (${cur.code})`} value={doc.shipping} onValueChange={(v) => update((d) => ({ ...d, shipping: v }))} placeholder="0" hint="Not taxed." />
+          <DecimalField label={<span translate="no">{tr("Shipping & fees")} ({cur.code})</span>} value={doc.shipping} onValueChange={(v) => update((d) => ({ ...d, shipping: v }))} placeholder="0" hint="Not taxed." />
           {doc.type !== "quote" && (
-            <DecimalField label={`Amount paid (${cur.code})`} value={doc.amountPaid} onValueChange={(v) => update((d) => ({ ...d, amountPaid: v }))} placeholder="0" hint="Deposits or part payments." />
+            <DecimalField label={<span translate="no">{tr("Amount paid")} ({cur.code})</span>} value={doc.amountPaid} onValueChange={(v) => update((d) => ({ ...d, amountPaid: v }))} placeholder="0" hint="Deposits or part payments." />
           )}
         </div>
 
         <div className="rounded-lg bg-muted/50 p-3 text-sm">
           {rows.map((r, i) => (
             <div key={i} className={cn("flex justify-between gap-4 py-1", r.strong && "mt-1 border-t pt-2 font-semibold")}>
-              <span className={r.strong ? "" : "text-muted-foreground"}>{r.label}</span>
-              <span className="tabular-nums">{r.value}</span>
+              <span translate={r.custom ? "no" : undefined} className={r.strong ? "" : "text-muted-foreground"}>{r.label}</span>
+              <span translate="no" dir="ltr" className="tabular-nums">{r.value}</span>
             </div>
           ))}
         </div>
@@ -376,7 +381,7 @@ export function TotalsSection({ doc, totals, update }: { doc: InvoiceDocument; t
 /* ------------------------------------------------------------------ */
 
 export function PaymentSection({ doc, update }: { doc: InvoiceDocument; update: Updater }) {
-  const set = (patch: Partial<PaymentInfo>) => update((d) => ({ ...d, payment: { ...d.payment, ...patch } }));
+  const set = (patch: Partial<PaymentInfo>) => update((d) => ({ ...d, payment: editFields(d.payment, patch) }));
   const p = doc.payment;
   return (
     <Section id="payment" icon={<Landmark />} title="Payment information" description="Leave blank anything you don’t want printed.">
@@ -397,8 +402,8 @@ export function NotesSection({ doc, update }: { doc: InvoiceDocument; update: Up
   return (
     <Section id="notes" icon={<NotebookPen />} title="Notes & terms">
       <div className="grid gap-3">
-        <TextAreaField label="Notes" value={doc.notes} onValueChange={(v) => update((d) => ({ ...d, notes: v }))} rows={3} placeholder="A thank-you message or extra information for your client." />
-        <TextAreaField label="Terms & conditions" value={doc.terms} onValueChange={(v) => update((d) => ({ ...d, terms: v }))} rows={3} placeholder="Payment terms, late fees, warranty, validity…" />
+        <TextAreaField label="Notes" value={doc.notes} onValueChange={(v) => update((d) => editFields(d, { notes: v }))} rows={3} placeholder="A thank-you message or extra information for your client." />
+        <TextAreaField label="Terms & conditions" value={doc.terms} onValueChange={(v) => update((d) => editFields(d, { terms: v }))} rows={3} placeholder="Payment terms, late fees, warranty, validity…" />
       </div>
     </Section>
   );
@@ -428,6 +433,7 @@ export function FormatSection({ doc, update }: { doc: InvoiceDocument; update: U
   const cur = doc.currency;
   const setCur = (patch: Partial<InvoiceDocument["currency"]>) => update((d) => withCurrency(d, { ...d.currency, ...patch }));
   const known = findCurrency(cur.code);
+  const lang = useLocale();
   return (
     <Section id="format" icon={<Coins />} title="Currency & formatting" description="Precision applies to every amount and to rounding.">
       <div className="grid gap-3 sm:grid-cols-2">
@@ -469,8 +475,8 @@ export function FormatSection({ doc, update }: { doc: InvoiceDocument; update: U
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="before">Before amount ({cur.symbol || cur.code}100)</SelectItem>
-              <SelectItem value="after">After amount (100 {cur.symbol || cur.code})</SelectItem>
+              <SelectItem value="before"><span translate="no">{tr("Before amount")} <bdi dir="ltr">({cur.symbol || cur.code}100)</bdi></span></SelectItem>
+              <SelectItem value="after"><span translate="no">{tr("After amount")} <bdi dir="ltr">(100 {cur.symbol || cur.code})</bdi></span></SelectItem>
             </SelectContent>
           </Select>
         </Field>
@@ -496,7 +502,7 @@ export function FormatSection({ doc, update }: { doc: InvoiceDocument; update: U
             <SelectContent>
               {DATE_FORMATS.map((f) => (
                 <SelectItem key={f.value} value={f.value}>
-                  {f.label}
+                  {formatDate("2026-12-17", f.value, lang)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -515,7 +521,7 @@ export function FormatSection({ doc, update }: { doc: InvoiceDocument; update: U
           <Switch id="opt-logo" checked={doc.options.showLogo} onCheckedChange={(v) => update((d) => ({ ...d, options: { ...d.options, showLogo: v } }))} />
         </div>
         <p className="text-xs text-muted-foreground sm:col-span-2">
-          Example: {formatMoney(parseDecimal("1234567.891") ?? ZERO, cur)}
+          Example: <bdi dir="ltr" translate="no">{formatMoney(parseDecimal("1234567.891") ?? ZERO, cur)}</bdi>
         </p>
       </div>
     </Section>
@@ -548,7 +554,7 @@ export function TemplatePicker({ value, onChange }: { value: TemplateId; onChang
           aria-checked={value === t.value}
           onClick={() => onChange(t.value)}
           className={cn(
-            "group rounded-lg border p-2 text-left transition-colors hover:border-primary/50",
+            "group rounded-lg border p-2 text-start transition-colors hover:border-primary/50",
             value === t.value && "border-primary ring-2 ring-primary/20",
           )}
         >

@@ -39,18 +39,28 @@ export function parseIsoDate(iso: string): { y: number; m: number; d: number } |
   return { y, m, d };
 }
 
-export function formatDate(iso: string, format: DateFormat): string {
+export function formatDate(iso: string, format: DateFormat, lang = "en"): string {
   const p = parseIsoDate(iso);
   if (!p) return iso ?? "";
+  const month = () => {
+    if (lang === "en") return MONTHS[p.m - 1];
+    const formatter = new Intl.DateTimeFormat(lang, {
+      calendar: "gregory", numberingSystem: "latn", month: "short", day: "numeric", timeZone: "UTC",
+    });
+    const parts = formatter.formatToParts(Date.UTC(p.y, p.m - 1, p.d));
+    const name = parts.find((part) => part.type === "month")?.value ?? MONTHS[p.m - 1];
+    if (lang === "ko") return name.replace(/월?$/, "월");
+    return lang === "ja" || lang === "zh" ? name.replace(/月?$/, "月") : name;
+  };
   switch (format) {
     case "DD/MM/YYYY":
       return `${pad(p.d)}/${pad(p.m)}/${p.y}`;
     case "MM/DD/YYYY":
       return `${pad(p.m)}/${pad(p.d)}/${p.y}`;
     case "D MMM YYYY":
-      return `${p.d} ${MONTHS[p.m - 1]} ${p.y}`;
+      return `${p.d} ${month()} ${p.y}`;
     case "MMM D, YYYY":
-      return `${MONTHS[p.m - 1]} ${p.d}, ${p.y}`;
+      return `${month()} ${p.d}, ${p.y}`;
     default:
       return `${p.y}-${pad(p.m)}-${pad(p.d)}`;
   }

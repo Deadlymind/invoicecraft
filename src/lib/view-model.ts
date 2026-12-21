@@ -1,3 +1,5 @@
+import { locale, t as tr } from "@/i18n";
+import { localizedDocument } from "./builtins";
 import { formatDate } from "./dates";
 import { docTypeLabel, typeLabels } from "./defaults";
 import { ZERO, computeTotals, formatMoney, formatNumber, formatPercent, formatUnitPrice, parseDecimal } from "./money";
@@ -7,7 +9,20 @@ import type { InvoiceDocument, Party, TemplateId } from "./types";
  * A fully formatted, render-ready view of a document. Both the on-screen
  * (HTML) templates and the PDF templates consume this, so they always agree.
  */
+function documentCopy() {
+  return {
+    description: tr("Description"), quantity: tr("Qty"), unit: tr("Unit"), price: tr("Price"),
+    discount: tr("Disc."), tax: tr("Tax"), amount: tr("Amount"), empty: tr("No line items yet."),
+    payment: tr("Payment details"), notes: tr("Notes"), terms: tr("Terms & conditions"),
+    from: tr("From"), details: tr("Details"), number: tr("No."), continued: tr("continued"),
+    page: tr("Page {page} of {pages}"),
+  };
+}
+
 export interface DocView {
+  lang: string;
+  rtl: boolean;
+  copy: ReturnType<typeof documentCopy>;
   template: TemplateId;
   accent: string;
   title: string;
@@ -55,12 +70,14 @@ function partyLines(p: Party, extra: { withEmail?: boolean } = {}): string[] {
   return lines;
 }
 
-export function buildDocView(doc: InvoiceDocument): DocView {
+export function buildDocView(original: InvoiceDocument, lang = locale()): DocView {
+  const doc = localizedDocument(original, lang);
   const t = computeTotals(doc);
   const cur = doc.currency;
   const fmt = doc.currency.numberFormat;
   const labels = typeLabels(doc.type);
-  const typeLabel = docTypeLabel(doc.type);
+  for (const key of Object.keys(labels) as (keyof typeof labels)[]) labels[key] = tr(labels[key]);
+  const typeLabel = tr(docTypeLabel(doc.type));
 
   const taxById = new Map(doc.taxes.map((tx) => [tx.id, tx]));
   const taxKey = (ids: string[]) => [...ids].filter((id) => taxById.has(id)).sort().join("|");
@@ -90,42 +107,45 @@ export function buildDocView(doc: InvoiceDocument): DocView {
   });
 
   const summary: DocView["summary"] = [];
-  summary.push({ label: "Subtotal", value: formatMoney(t.subtotal, cur) });
+  summary.push({ label: tr("Subtotal"), value: formatMoney(t.subtotal, cur) });
   if (!t.documentDiscount.isZero()) {
     const v = parseDecimal(doc.discount.value);
     const pct = doc.discount.type === "percent" && v ? ` (${formatPercent(v, fmt)})` : "";
-    summary.push({ label: `Discount${pct}`, value: t.documentDiscount.isNegative() ? formatMoney(t.documentDiscount.negated(), cur) : `-${formatMoney(t.documentDiscount, cur)}` });
+    summary.push({ label: `${tr("Discount")}${pct}`, value: t.documentDiscount.isNegative() ? formatMoney(t.documentDiscount.negated(), cur) : `-${formatMoney(t.documentDiscount, cur)}` });
   }
   for (const tx of t.taxes) {
-    const name = tx.name.trim() || "Tax";
+    const name = tx.name.trim() || tr("Tax");
     summary.push({ label: `${name} ${formatPercent(tx.rate, fmt)}`, value: formatMoney(tx.amount, cur) });
   }
-  if (!t.shipping.isZero()) summary.push({ label: "Shipping & fees", value: formatMoney(t.shipping, cur) });
+  if (!t.shipping.isZero()) summary.push({ label: tr("Shipping & fees"), value: formatMoney(t.shipping, cur) });
   summary.push({ label: labels.total, value: formatMoney(t.total, cur), kind: "total" });
 
   const showBalance = doc.type !== "quote" && !t.amountPaid.isZero();
   if (showBalance) {
-    summary.push({ label: "Amount paid", value: `-${formatMoney(t.amountPaid, cur)}`, kind: "muted" });
+    summary.push({ label: tr("Amount paid"), value: `-${formatMoney(t.amountPaid, cur)}`, kind: "muted" });
     summary.push({ label: labels.balance, value: formatMoney(t.balanceDue, cur), kind: "balance" });
   }
 
   const meta: DocView["meta"] = [];
-  if (doc.issueDate) meta.push({ label: doc.type === "quote" ? "Date" : "Issue date", value: formatDate(doc.issueDate, doc.options.dateFormat) });
-  if (doc.dueDate) meta.push({ label: labels.dueDate, value: formatDate(doc.dueDate, doc.options.dateFormat) });
-  if (doc.reference.trim()) meta.push({ label: "Reference", value: doc.reference.trim() });
+  if (doc.issueDate) meta.push({ label: tr(doc.type === "quote" ? "Date" : "Issue date"), value: formatDate(doc.issueDate, doc.options.dateFormat, lang) });
+  if (doc.dueDate) meta.push({ label: labels.dueDate, value: formatDate(doc.dueDate, doc.options.dateFormat, lang) });
+  if (doc.reference.trim()) meta.push({ label: tr("Reference"), value: doc.reference.trim() });
 
   const p = doc.payment;
   const payment: DocView["payment"] = [];
-  if (p.bankName.trim()) payment.push({ label: "Bank", value: p.bankName.trim() });
-  if (p.accountHolder.trim()) payment.push({ label: "Account name", value: p.accountHolder.trim() });
-  if (p.accountNumber.trim()) payment.push({ label: "Account / IBAN", value: p.accountNumber.trim() });
+  if (p.bankName.trim()) payment.push({ label: tr("Bank"), value: p.bankName.trim() });
+  if (p.accountHolder.trim()) payment.push({ label: tr("Account name"), value: p.accountHolder.trim() });
+  if (p.accountNumber.trim()) payment.push({ label: tr("Account / IBAN"), value: p.accountNumber.trim() });
   if (p.swift.trim()) payment.push({ label: "SWIFT / BIC", value: p.swift.trim() });
-  if (p.routing.trim()) payment.push({ label: "Routing / Sort code", value: p.routing.trim() });
+  if (p.routing.trim()) payment.push({ label: tr("Routing / Sort code"), value: p.routing.trim() });
 
   const title = doc.title.trim() || typeLabel;
   const hasClient = Boolean(doc.client.name.trim() || partyLines(doc.client).length);
 
   return {
+    lang,
+    rtl: lang === "ar" || lang === "ur",
+    copy: documentCopy(),
     template: doc.template,
     accent: /^#[0-9a-f]{6}$/i.test(doc.accentColor) ? doc.accentColor : "#4f46e5",
     title,
@@ -173,7 +193,7 @@ export function tint(hex: string, amount: number): string {
 }
 
 export function pdfFileName(doc: InvoiceDocument): string {
-  const base = `${docTypeLabel(doc.type)} ${doc.number || ""} ${doc.client.name || ""}`
+  const base = `${tr(docTypeLabel(doc.type))} ${doc.number || ""} ${doc.client.name || ""}`
     .trim()
     .replace(/[\\/:*?"<>|]+/g, "")
     .replace(/\s+/g, "-");

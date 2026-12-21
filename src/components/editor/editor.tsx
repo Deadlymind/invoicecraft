@@ -1,5 +1,8 @@
 "use client";
 
+import { useLocale } from "@/use-locale";
+import { t } from "@/i18n";
+import { localizedDocument } from "@/lib/builtins";
 import { LanguageMenu } from "../../app/language";
 import {
   ArrowLeft,
@@ -99,13 +102,15 @@ function MissingDocument() {
 
 function EditorInner({ initial }: { initial: InvoiceDocument }) {
   const router = useRouter();
-  const [doc, setDoc] = useState(initial);
+  const lang = useLocale();
+  const [rawDoc, setDoc] = useState(initial);
+  const doc = useMemo(() => localizedDocument(rawDoc, lang), [rawDoc, lang]);
   const [saveState, setSaveState] = useState<SaveState>("saved");
   const [mobileView, setMobileView] = useState<"edit" | "preview">("edit");
   const [downloading, setDownloading] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const dirty = useRef(false);
-  const latest = useRef(doc);
+  const latest = useRef(rawDoc);
 
   const update = useCallback((fn: (d: InvoiceDocument) => InvoiceDocument) => {
     dirty.current = true;
@@ -122,18 +127,18 @@ function EditorInner({ initial }: { initial: InvoiceDocument }) {
       return true;
     } catch (err) {
       setSaveState("error");
-      toast.error(err instanceof StorageError ? err.message : "Could not save the document.");
+      toast.error(t(err instanceof StorageError ? err.message : "Could not save the document."));
       return false;
     }
   }, []);
 
   // Debounced autosave to localStorage.
   useEffect(() => {
-    latest.current = doc;
+    latest.current = rawDoc;
     if (!dirty.current) return;
     const t = setTimeout(flush, 450);
     return () => clearTimeout(t);
-  }, [doc, flush]);
+  }, [rawDoc, flush]);
 
   // Never lose the last keystrokes when leaving the page.
   useEffect(() => {
@@ -148,19 +153,19 @@ function EditorInner({ initial }: { initial: InvoiceDocument }) {
   }, [flush]);
 
   const totals = useMemo(() => computeTotals(doc), [doc]);
-  const deferredDoc = useDeferredValue(doc);
-  const view = useMemo(() => buildDocView(deferredDoc), [deferredDoc]);
-  const printView = useMemo(() => buildDocView(doc), [doc]);
+  const deferredDoc = useDeferredValue(rawDoc);
+  const view = useMemo(() => buildDocView(deferredDoc, lang), [deferredDoc, lang]);
+  const printView = useMemo(() => buildDocView(rawDoc, lang), [rawDoc, lang]);
 
   const onDownload = async () => {
     setDownloading(true);
     try {
       flush();
-      await downloadPdf(doc);
-      toast.success("PDF downloaded");
+      await downloadPdf(rawDoc);
+      toast.success(t("PDF downloaded"));
     } catch (err) {
       console.error(err);
-      toast.error("Could not generate the PDF. Please try again.");
+      toast.error(t("Could not generate the PDF. Please try again."));
     } finally {
       setDownloading(false);
     }
@@ -176,33 +181,35 @@ function EditorInner({ initial }: { initial: InvoiceDocument }) {
     try {
       const copy = duplicateDocument(doc.id, asType);
       if (!copy) return;
-      toast.success(asType ? `Converted to ${docTypeLabel(asType).toLowerCase()} ${copy.number}` : `Duplicated as ${copy.number}`);
+      toast.success(asType
+        ? t("Converted to invoice {number}", { number: copy.number })
+        : t("Duplicated as {number}", { number: copy.number }));
       router.push(`/editor?id=${encodeURIComponent(copy.id)}`);
     } catch (err) {
-      toast.error(err instanceof StorageError ? err.message : "Could not duplicate the document.");
+      toast.error(t(err instanceof StorageError ? err.message : "Could not duplicate the document."));
     }
   };
 
   const onExport = () => {
     flush();
-    downloadJson(buildExport([doc]), exportFileName([doc]));
+    downloadJson(buildExport([rawDoc]), exportFileName([rawDoc]));
   };
 
   const onSaveDefaults = () => {
     try {
-      saveProfileFromDocument(doc);
-      toast.success("Saved as defaults", {
-        description: "New documents will start with these business, payment, tax, currency and design settings.",
+      saveProfileFromDocument(rawDoc);
+      toast.success(t("Saved as defaults"), {
+        description: t("New documents will start with these business, payment, tax, currency and design settings."),
       });
     } catch (err) {
-      toast.error(err instanceof StorageError ? err.message : "Could not save defaults.");
+      toast.error(t(err instanceof StorageError ? err.message : "Could not save defaults."));
     }
   };
 
   const onDelete = () => {
     dirty.current = false;
     deleteDocument(doc.id);
-    toast.success("Document deleted");
+    toast.success(t("Document deleted"));
     router.push("/app");
   };
 
@@ -348,7 +355,9 @@ function EditorInner({ initial }: { initial: InvoiceDocument }) {
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete {docTypeLabel(doc.type).toLowerCase()} <bdi translate="no">{doc.number}</bdi>?</AlertDialogTitle>
+            <AlertDialogTitle translate="no">
+              {t("Delete {type} {number}?", { type: t(docTypeLabel(doc.type).toLowerCase()), number: doc.number })}
+            </AlertDialogTitle>
             <AlertDialogDescription>
               This removes it from this browser permanently. Export it as JSON first if you might need it later.
             </AlertDialogDescription>
@@ -363,7 +372,7 @@ function EditorInner({ initial }: { initial: InvoiceDocument }) {
       </AlertDialog>
 
       {createPortal(
-        <div id="print-portal" translate="no" dir="ltr">
+        <div id="print-portal" translate="no" dir={printView.rtl ? "rtl" : "ltr"} lang={lang}>
           <div id="print-area">
             <DocumentHtml view={printView} />
           </div>

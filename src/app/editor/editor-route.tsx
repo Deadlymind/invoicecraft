@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
@@ -65,7 +66,7 @@ function CreateDocument({ kind }: { kind: string | null }) {
       const doc = saveDocument(buildNew(kind));
       router.replace(`/editor?id=${encodeURIComponent(doc.id)}`);
     } catch (err) {
-      toast.error(err instanceof StorageError ? err.message : "Could not create the document.");
+      toast.error(t(err instanceof StorageError ? err.message : "Could not create the document."));
       router.replace("/app");
     }
   }, [kind, router]);

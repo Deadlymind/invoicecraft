@@ -1,3 +1,4 @@
+import { builtIn, inheritText, markSample } from "./builtins";
 import { currencySettingsFor } from "./currencies";
 import { addDaysIso, todayIso } from "./dates";
 import { newId } from "./ids";
@@ -90,17 +91,17 @@ export function defaultOptions(): DocumentOptions {
 }
 
 export function defaultProfile(): Profile {
-  return {
+  return builtIn<Profile>({
     business: emptyBusiness(),
     payment: emptyPayment(),
     currency: currencySettingsFor("USD"),
-    taxes: [{ id: "tax-default", name: "Tax", rate: "10" }],
+    taxes: [builtIn({ id: "tax-default", name: "Tax", rate: "10" }, "name")],
     notes: "Thank you for your business!",
     terms: "Payment is due within 14 days of the invoice date.",
     template: "modern",
     accentColor: "#4f46e5",
     options: defaultOptions(),
-  };
+  }, "notes", "terms");
 }
 
 export function newLineItem(taxIds: string[] = []): LineItem {
@@ -140,7 +141,7 @@ export function createDocument(
   const issueDate = todayIso();
   const now = new Date().toISOString();
   const taxes = profile.taxes.map((t) => ({ ...t }));
-  return {
+  return inheritText<InvoiceDocument>({
     id: newId(),
     schemaVersion: 1,
     type,
@@ -166,12 +167,12 @@ export function createDocument(
     options: { ...profile.options },
     createdAt: now,
     updatedAt: now,
-  };
+  }, profile, type === "quote" ? undefined : profile);
 }
 
 /** Deterministic example used by the landing page and "load example". No dates or ids generated at render. */
 export function sampleDocument(template: TemplateId = "modern", accentColor = "#4f46e5"): InvoiceDocument {
-  return {
+  return markSample({
     id: "sample",
     schemaVersion: 1,
     type: "invoice",
@@ -226,7 +227,7 @@ export function sampleDocument(template: TemplateId = "modern", accentColor = "#
     options: defaultOptions(),
     createdAt: "2026-12-01T09:00:00.000Z",
     updatedAt: "2026-12-01T09:00:00.000Z",
-  };
+  });
 }
 
 /* ------------------------------------------------------------------ */

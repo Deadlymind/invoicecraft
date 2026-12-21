@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { isValidDecimal } from "@/lib/money";
+import { t } from "@/i18n";
 
 export function Field({
   label,
@@ -81,9 +82,11 @@ export function DecimalInput({
   return (
     <Input
       inputMode="decimal"
+      dir="ltr"
       autoComplete="off"
       value={value}
       aria-invalid={invalid || undefined}
+      title={invalid ? t("Enter a valid number.") : undefined}
       onChange={(e) => onValueChange(e.target.value)}
       className={cn("tabular-nums", className)}
       {...props}

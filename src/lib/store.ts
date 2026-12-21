@@ -1,5 +1,6 @@
 "use client";
 
+import { inheritText, isBuiltIn, markers, restoreMarkers } from "./builtins";
 import { useSyncExternalStore } from "react";
 import { addDaysIso, daysBetween, todayIso } from "./dates";
 import { QUOTE_TERMS, createDocument, defaultProfile, nextDocumentNumber, normalizeDocument, normalizeProfile } from "./defaults";
@@ -37,7 +38,15 @@ function readDocs(): InvoiceDocument[] {
   if (typeof window === "undefined") return EMPTY;
   const parsed = safeParse(window.localStorage.getItem(DOCS_KEY));
   if (!Array.isArray(parsed)) return [];
-  return parsed.map(normalizeDocument).filter((d): d is InvoiceDocument => d !== null);
+  const docs = parsed.map(normalizeDocument).filter((d): d is InvoiceDocument => d !== null);
+  const saved = safeParse(window.localStorage.getItem(DOCS_KEY + ".builtins"));
+  if (Array.isArray(saved)) {
+    docs.forEach((doc, i) => {
+      const entry = saved[i];
+      if (entry?.id === doc.id && entry.updatedAt === doc.updatedAt) restoreMarkers(doc, entry.fields);
+    });
+  }
+  return docs;
 }
 
 function write(key: string, value: unknown) {
@@ -51,6 +60,15 @@ function write(key: string, value: unknown) {
         ? "Browser storage is full. Try removing old documents or using a smaller logo."
         : "Could not save to browser storage.",
     );
+  }
+}
+
+// A full quota must never cause the auxiliary markers to block a document save.
+function saveMarkers(key: string, value: unknown) {
+  try {
+    window.localStorage.setItem(key + ".builtins", JSON.stringify(value));
+  } catch {
+    window.localStorage.removeItem(key + ".builtins");
   }
 }
 
@@ -83,6 +101,7 @@ export function getDocument(id: string): InvoiceDocument | undefined {
 
 function commitDocs(next: InvoiceDocument[]) {
   write(DOCS_KEY, next);
+  saveMarkers(DOCS_KEY, next.map((doc) => ({ id: doc.id, updatedAt: doc.updatedAt, fields: markers(doc) })));
   docsCache = next;
   emit();
 }
@@ -107,6 +126,7 @@ export function duplicateDocument(id: string, asType?: DocumentType): InvoiceDoc
   const type = asType ?? src.type;
   const now = new Date().toISOString();
   const converted = type !== src.type;
+  const resetTerms = converted && src.type === "quote" && src.terms === QUOTE_TERMS && isBuiltIn(src, "terms");
   // A copy is a new, unpaid document dated today; the due date keeps the same distance from the issue date.
   const today = todayIso();
   const span = converted ? null : daysBetween(src.issueDate, src.dueDate);
@@ -120,10 +140,12 @@ export function duplicateDocument(id: string, asType?: DocumentType): InvoiceDoc
     issueDate: today,
     dueDate: !converted && !src.dueDate ? "" : addDaysIso(today, span !== null && span >= 0 ? span : type === "quote" ? 30 : 14),
     amountPaid: "",
-    terms: converted && src.type === "quote" && src.terms === QUOTE_TERMS ? getProfile().terms : src.terms,
+    terms: resetTerms ? getProfile().terms : src.terms,
     createdAt: now,
     updatedAt: now,
   };
+  restoreMarkers(copy, markers(src));
+  if (resetTerms) Object.assign(copy, inheritText(copy, src, getProfile()));
   copy.items = copy.items.map((it) => ({ ...it, id: newId() }));
   commitDocs([copy, ...docs]);
   return copy;
@@ -152,12 +174,13 @@ export function getProfile(): Profile {
   if (profileCache === null) {
     const raw = safeParse(window.localStorage.getItem(PROFILE_KEY));
     profileCache = raw ? normalizeProfile(raw) : defaultProfile();
+    if (raw) restoreMarkers(profileCache, safeParse(window.localStorage.getItem(PROFILE_KEY + ".builtins")));
   }
   return profileCache;
 }
 
 export function saveProfileFromDocument(doc: InvoiceDocument) {
-  const profile: Profile = {
+  const profile = inheritText<Profile>({
     business: { ...doc.business },
     payment: { ...doc.payment },
     currency: { ...doc.currency },
@@ -168,8 +191,9 @@ export function saveProfileFromDocument(doc: InvoiceDocument) {
     template: doc.template,
     accentColor: doc.accentColor,
     options: { ...doc.options },
-  };
+  }, doc, doc.type === "quote" ? getProfile() : doc);
   write(PROFILE_KEY, profile);
+  saveMarkers(PROFILE_KEY, markers(profile));
   profileCache = profile;
   emit();
 }
@@ -177,6 +201,8 @@ export function saveProfileFromDocument(doc: InvoiceDocument) {
 export function clearAllData() {
   window.localStorage.removeItem(DOCS_KEY);
   window.localStorage.removeItem(PROFILE_KEY);
+  window.localStorage.removeItem(DOCS_KEY + ".builtins");
+  window.localStorage.removeItem(PROFILE_KEY + ".builtins");
   docsCache = null;
   profileCache = null;
   emit();

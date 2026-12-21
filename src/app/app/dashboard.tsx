@@ -1,5 +1,7 @@
 "use client";
 
+import { t, plural } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import {
   ChevronDown,
   Copy,
@@ -68,6 +70,7 @@ const STATUS_STYLES: Record<DocumentStatus, string> = {
 
 export function Dashboard() {
   const router = useRouter();
+  const lang = useLocale();
   const hydrated = useHydrated();
   const documents = useDocuments();
   const [filter, setFilter] = useState<Filter>("all");
@@ -90,7 +93,7 @@ export function Dashboard() {
       const doc = saveDocument(newDocument(type));
       router.push(`/editor?id=${encodeURIComponent(doc.id)}`);
     } catch (err) {
-      toast.error(err instanceof StorageError ? err.message : "Could not create the document.");
+      toast.error(t(err instanceof StorageError ? err.message : "Could not create the document."));
     }
   };
 
@@ -99,11 +102,11 @@ export function Dashboard() {
     try {
       const { documents: docs, skipped } = parseImport(await readFileText(file));
       const n = importDocuments(docs);
-      toast.success(`Imported ${n} document${n === 1 ? "" : "s"}`, {
-        description: skipped ? `${skipped} item${skipped === 1 ? " was" : "s were"} not recognised and skipped.` : undefined,
+      toast.success(plural(n, "Imported {count} document", "Imported {count} documents"), {
+        description: skipped ? plural(skipped, "{count} item was not recognised and skipped.", "{count} items were not recognised and skipped.") : undefined,
       });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Import failed.");
+      toast.error(t(err instanceof Error ? err.message : "Import failed."));
     } finally {
       if (fileRef.current) fileRef.current.value = "";
     }
@@ -112,9 +115,9 @@ export function Dashboard() {
   const onDuplicate = (doc: InvoiceDocument) => {
     try {
       const copy = duplicateDocument(doc.id);
-      if (copy) toast.success(`Duplicated as ${copy.number}`);
+      if (copy) toast.success(t("Duplicated as {number}", { number: copy.number }));
     } catch (err) {
-      toast.error(err instanceof StorageError ? err.message : "Could not duplicate.");
+      toast.error(t(err instanceof StorageError ? err.message : "Could not duplicate."));
     }
   };
 
@@ -123,7 +126,7 @@ export function Dashboard() {
     try {
       await downloadPdf(doc);
     } catch {
-      toast.error("Could not generate the PDF.");
+      toast.error(t("Could not generate the PDF."));
     } finally {
       setBusyId(null);
     }
@@ -168,7 +171,7 @@ export function Dashboard() {
               <DropdownMenuContent align="end">
                 {DOC_TYPES.map((t) => (
                   <DropdownMenuItem key={t.value} onSelect={() => create(t.value)}>
-                    <FileText /> New {t.label.toLowerCase()}
+                    <FileText /> {`New ${t.label.toLowerCase()}`}
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuContent>
@@ -190,13 +193,13 @@ export function Dashboard() {
               )}
             >
               {f === "all" ? "All" : f === "quote" ? "Quotes" : f === "proforma" ? "Proforma" : "Invoices"}
-              <span className="ml-1.5 text-xs text-muted-foreground tabular-nums">{hydrated ? counts[f] : ""}</span>
+              <span className="ms-1.5 text-xs text-muted-foreground tabular-nums">{hydrated ? counts[f] : ""}</span>
             </button>
           ))}
         </div>
         <div className="relative w-full sm:w-64">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search number or client…" className="pl-8" aria-label="Search documents" />
+          <Search className="pointer-events-none absolute top-1/2 start-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search number or client…" className="ps-8" aria-label="Search documents" />
         </div>
       </div>
 
@@ -212,32 +215,32 @@ export function Dashboard() {
         ) : (
           <ul className="divide-y" role="list">
             {rows.map(({ doc, total }) => (
-              <li key={doc.id} className="group relative flex items-center gap-4 px-4 py-3 hover:bg-muted/40">
+              <li key={doc.id} className="group relative flex items-center gap-2 px-2 py-3 hover:bg-muted/40 sm:gap-4 sm:px-4">
                 <div className="hidden size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary sm:flex">
                   <FileText className="size-4" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <Link href={`/editor?id=${encodeURIComponent(doc.id)}`} className="font-medium after:absolute after:inset-0">
-                    {doc.number || "Untitled"}
+                  <Link href={`/editor?id=${encodeURIComponent(doc.id)}`} className="font-medium wrap-anywhere after:absolute after:inset-0">
+                    {doc.number ? <bdi translate="no">{doc.number}</bdi> : "Untitled"}
                   </Link>
-                  <div className="truncate text-sm text-muted-foreground">{doc.client.name || "No client"}</div>
+                  <div className="truncate text-sm text-muted-foreground">{doc.client.name ? <bdi translate="no">{doc.client.name}</bdi> : "No client"}</div>
                 </div>
                 <div className="hidden w-28 md:block">
-                  <Badge variant="outline" className="font-normal">
+                  <Badge variant="outline" className="max-w-full text-center whitespace-normal wrap-anywhere font-normal">
                     {docTypeLabel(doc.type)}
                   </Badge>
                 </div>
                 <div className="hidden w-24 sm:block">
-                  <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", STATUS_STYLES[doc.status])}>
+                  <span className={cn("inline-block max-w-full rounded-xl px-2 py-0.5 text-center text-xs font-medium wrap-anywhere", STATUS_STYLES[doc.status])}>
                     {STATUSES.find((s) => s.value === doc.status)?.label}
                   </span>
                 </div>
-                <div className="hidden w-28 text-sm text-muted-foreground lg:block">{formatDate(doc.issueDate, doc.options.dateFormat)}</div>
-                <div className="w-32 text-right font-medium tabular-nums">{total}</div>
+                <div className="hidden w-28 text-sm text-muted-foreground lg:block">{formatDate(doc.issueDate, doc.options.dateFormat, lang)}</div>
+                <div translate="no" dir="ltr" className="max-w-32 text-right font-medium wrap-anywhere tabular-nums sm:w-32">{total}</div>
                 <div className="relative z-10">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${doc.number}`}>
+                      <Button variant="ghost" size="icon-sm" translate="no" aria-label={t("Actions for {number}", { number: doc.number })}>
                         {busyId === doc.id ? <Loader2 className="animate-spin" /> : <MoreHorizontal />}
                       </Button>
                     </DropdownMenuTrigger>
@@ -267,7 +270,9 @@ export function Dashboard() {
       <AlertDialog open={toDelete !== null} onOpenChange={(o) => !o && setToDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete {toDelete ? `${docTypeLabel(toDelete.type).toLowerCase()} ${toDelete.number}` : "document"}?</AlertDialogTitle>
+            <AlertDialogTitle translate="no">
+              {toDelete && t("Delete {type} {number}?", { type: t(docTypeLabel(toDelete.type).toLowerCase()), number: toDelete.number })}
+            </AlertDialogTitle>
             <AlertDialogDescription>This permanently removes it from this browser.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -277,7 +282,7 @@ export function Dashboard() {
               onClick={() => {
                 if (toDelete) deleteDocument(toDelete.id);
                 setToDelete(null);
-                toast.success("Document deleted");
+                toast.success(t("Document deleted"));
               }}
             >
               Delete

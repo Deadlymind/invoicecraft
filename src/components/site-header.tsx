@@ -7,10 +7,10 @@ import { Button } from "@/components/ui/button";
 export function SiteHeader({ variant = "marketing" }: { variant?: "marketing" | "app" }) {
   return (
     <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4 sm:px-6">
+      <div className="mx-auto flex min-h-14 max-w-6xl flex-wrap items-center gap-2 px-2 py-2 sm:gap-4 sm:px-6">
         <Brand />
         {variant === "marketing" && (
-          <nav className="ml-4 hidden items-center gap-5 text-sm text-muted-foreground md:flex" aria-label="Main">
+          <nav className="ms-4 hidden items-center gap-5 text-sm text-muted-foreground lg:flex" aria-label="Main">
             <Link href="/#features" className="hover:text-foreground">
               Features
             </Link>
@@ -25,7 +25,7 @@ export function SiteHeader({ variant = "marketing" }: { variant?: "marketing" | 
             </Link>
           </nav>
         )}
-        <div className="ml-auto flex items-center gap-1.5">
+        <div className="ms-auto flex min-w-0 max-w-full items-center gap-1.5">
           <LanguageMenu />
 
           <ThemeToggle />
@@ -34,7 +34,7 @@ export function SiteHeader({ variant = "marketing" }: { variant?: "marketing" | 
               <Button variant="ghost" size="sm" asChild className="hidden sm:inline-flex">
                 <Link href="/app">My documents</Link>
               </Button>
-              <Button size="sm" asChild>
+              <Button size="sm" asChild className="h-auto min-h-8 min-w-0 shrink whitespace-normal py-1 text-center">
                 <Link href="/editor?new=invoice">Create invoice</Link>
               </Button>
             </>
