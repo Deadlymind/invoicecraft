@@ -36,6 +36,19 @@ async function readFile(page: Page, file: Download, picture?: string): Promise<A
   return pdf;
 }
 
+/**
+ * A whole page in one picture. On a phone the window grows with it, so that the parts which wait
+ * at the lower edge are drawn in their places on the page and cover nothing.
+ */
+async function whole(page: Page, name: string): Promise<void> {
+  const view = page.viewportSize();
+  const phone = view !== null && view.width <= 640;
+  if (phone) await page.setViewportSize({ width: view.width, height: await page.evaluate(() => document.documentElement.scrollHeight) });
+  await page.waitForTimeout(phone ? 400 : 0);
+  await shoot(page, name, true);
+  if (phone) await page.setViewportSize(view);
+}
+
 // What the page was like when something went wrong, beside the other pictures.
 test.afterEach(async ({ page }, info) => {
   if (info.status === info.expectedStatus) return;
@@ -150,6 +163,7 @@ test("an invoice is written with the keyboard alone", async ({ page }) => {
   await page.keyboard.press("?");
   const keys = page.getByRole("dialog", { name: "Keyboard shortcuts" });
   await expect(keys.getByText("Move the line up or down")).toBeVisible();
+  await page.waitForTimeout(400);
   await shoot(page, "invoicecraft-shortcuts");
   await page.keyboard.press("Escape");
   await expect(keys).toBeHidden();
@@ -456,7 +470,7 @@ test("very long names and sums keep to their places", async ({ page }) => {
   await open(page, "/editor/");
   expect(await overflow(page)).toEqual([]);
   expect(await cut(page, ".flow, .phone-bar")).toEqual([]);
-  await shoot(page, "invoicecraft-small-editor-long", true);
+  await whole(page, "invoicecraft-small-editor-long");
   expect(problems).toEqual([]);
 });
 
@@ -543,6 +557,16 @@ test("the ledger adds up, and a paid invoice moves the sums", async ({ page }) =
   await expect(page.locator(".rows .row")).toHaveCount(1);
   await page.getByRole("button", { name: "Undo" }).last().click();
   await expect(page.locator(".rows .row")).toHaveCount(2);
+
+  // A cancelled invoice is not added up, and nobody is reminded of it.
+  await page.locator(".row.is-late").getByRole("button", { name: /^More actions/ }).click();
+  await page.getByRole("menuitem", { name: "Mark as cancelled" }).click();
+  await expect(sums).toContainText("€694.34");
+  await expect(sums).not.toContainText("€1,388.68");
+  await page.locator(".row.is-cancelled").getByRole("button", { name: /^More actions/ }).click();
+  await expect(page.getByRole("menuitem", { name: "Duplicate" })).toBeVisible();
+  for (const pointless of ["Write a reminder", "Put the due date in your calendar"]) await expect(page.getByRole("menuitem", { name: pointless })).toHaveCount(0);
+  await page.keyboard.press("Escape");
   expect(problems).toEqual([]);
 });
 
@@ -631,7 +655,7 @@ test.describe("on a phone", () => {
   test("an example is changed, undone, downloaded and found again", async ({ page }) => {
     const problems = watch(page);
     await open(page, "/editor/");
-    await shoot(page, "invoicecraft-phone-editor", true);
+    await whole(page, "invoicecraft-phone-editor");
     const flow = page.locator(".flow");
     await flow.getByRole("button", { name: "One more in line 1" }).tap();
     await expect(field(flow, "Quantity of line 1")).toHaveValue("14");
@@ -667,7 +691,7 @@ test.describe("on a phone", () => {
     await page.getByRole("dialog", { name: "Currency, language and formats" }).getByRole("button", { name: "Done" }).tap();
     await page.locator(".segments label", { hasText: "Paper" }).tap();
     await expect(page.locator(".doc-sheet").first()).toBeVisible();
-    await shoot(page, "invoicecraft-phone-paper", true);
+    await whole(page, "invoicecraft-phone-paper");
     const file = await download(page, () => page.getByRole("button", { name: "Download PDF" }).tap());
     expect((await bytes(file)).subarray(0, 5).toString()).toBe("%PDF-");
     expect(await overflow(page)).toEqual([]);
@@ -739,8 +763,9 @@ test("on a phone the total and the download wait at the lower edge until their p
     if (!box) throw new Error("not on the page");
     return { ...box, bottom: box.y + box.height };
   };
-  // What the app has to say stands above them.
-  await download(page, () => save.click());
+  // What the app has to say stands above them. A finger does not move the page before it presses, so this is the bare mouse.
+  const { x, y, width, height } = await boxOf(save);
+  await download(page, () => page.mouse.click(x + width / 2, y + height / 2));
   await expect(page.locator(".k-toast")).toBeVisible();
   await page.waitForTimeout(400);
   expect((await boxOf(page.locator(".k-toast"))).bottom).toBeLessThanOrEqual((await boxOf(total)).y);
@@ -832,7 +857,7 @@ for (const [name, view] of Object.entries({ narrow: { width: 1024, height: 768 }
       await open(page, route);
       expect(await overflow(page), route).toEqual([]);
       expect(await cut(page, everywhere), route).toEqual([]);
-      await shoot(page, `invoicecraft-${name}-${nameOf(route)}`, true);
+      await whole(page, `invoicecraft-${name}-${nameOf(route)}`);
     }
     // Larger sums still stand in full size, or get a line to themselves.
     for (const [address, price, line] of [["/", "Price: Winding the lobby clock", ".open-row"], ["/editor/", "Price of line 1", ".flow-line, .doc-sheet"]]) {
@@ -853,7 +878,7 @@ for (const lang of ["de", "ar"]) {
         await expect(page.locator("html")).toHaveAttribute("lang", lang);
         expect(await overflow(page), route).toEqual([]);
         expect(await cut(page, everywhere), route).toEqual([]);
-        await shoot(page, `invoicecraft-${lang}-${size}-${nameOf(route)}`, true);
+        await whole(page, `invoicecraft-${lang}-${size}-${nameOf(route)}`);
       }
     }
   });
