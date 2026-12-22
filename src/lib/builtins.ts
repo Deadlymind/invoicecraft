@@ -55,7 +55,7 @@ function display<T extends object>(value: T): T {
   return result;
 }
 
-// Produce a presentation copy. Autosave and JSON continue to use the original.
+// Produce a presentation copy for display and export. Autosave keeps the original.
 export function localizedDocument(doc: InvoiceDocument, lang: string): InvoiceDocument {
   if (lang === "en") return doc;
   return {

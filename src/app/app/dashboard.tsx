@@ -159,12 +159,12 @@ export function Dashboard() {
             <FileJson /> Export all
           </Button>
           <div className="flex">
-            <Button size="sm" className="rounded-r-none" onClick={() => create("invoice")}>
+            <Button size="sm" className="rounded-e-none" onClick={() => create("invoice")}>
               <FilePlus2 /> New invoice
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="sm" className="rounded-l-none border-l border-primary-foreground/20 px-2" aria-label="More document types">
+                <Button size="sm" className="rounded-s-none border-s border-primary-foreground/20 px-2" aria-label="More document types">
                   <ChevronDown />
                 </Button>
               </DropdownMenuTrigger>

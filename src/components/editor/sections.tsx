@@ -90,7 +90,7 @@ export function DocumentSection({ doc, update }: { doc: InvoiceDocument; update:
                 })
               }
               className={cn(
-                "rounded-md px-2 py-1.5 text-xs font-medium transition-colors sm:text-sm",
+                "min-w-0 rounded-md px-2 py-1.5 text-xs font-medium wrap-anywhere transition-colors sm:text-sm",
                 doc.type === t.value ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -554,7 +554,7 @@ export function TemplatePicker({ value, onChange }: { value: TemplateId; onChang
           aria-checked={value === t.value}
           onClick={() => onChange(t.value)}
           className={cn(
-            "group rounded-lg border p-2 text-start transition-colors hover:border-primary/50",
+            "group min-w-0 rounded-lg border p-2 text-start wrap-anywhere transition-colors hover:border-primary/50",
             value === t.value && "border-primary ring-2 ring-primary/20",
           )}
         >

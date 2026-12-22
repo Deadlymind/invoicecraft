@@ -1,5 +1,7 @@
+import { locale, t } from "@/i18n";
+import { localizedDocument } from "./builtins";
 import { todayIso } from "./dates";
-import { normalizeDocument } from "./defaults";
+import { docTypeLabel, normalizeDocument } from "./defaults";
 import type { InvoiceDocument } from "./types";
 
 export const EXPORT_FORMAT = "invoicecraft";
@@ -12,16 +14,25 @@ export interface ExportFile {
 }
 
 export function buildExport(documents: InvoiceDocument[]): ExportFile {
-  return { format: EXPORT_FORMAT, version: 1, exportedAt: new Date().toISOString(), documents };
+  // Snapshot the wording visible at export time. Imported text belongs to
+  // the customer, so reopening a backup cannot silently change the terms.
+  const lang = locale();
+  return {
+    format: EXPORT_FORMAT,
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    documents: documents.map((doc) => localizedDocument(doc, lang)),
+  };
 }
 
 export function exportFileName(documents: InvoiceDocument[]): string {
+  const slug = (s: string) => s.replace(/[^\p{L}\p{M}\p{N}_.-]+/gu, "-");
   if (documents.length === 1) {
     const d = documents[0];
-    const name = `${d.type}-${d.number || "document"}`.replace(/[^\w.-]+/g, "-");
-    return `${name}.json`;
+    const label = locale() === "en" ? d.type : t(docTypeLabel(d.type));
+    return `${slug(label)}-${slug(d.number || t("document"))}.json`;
   }
-  return `invoicecraft-backup-${todayIso()}.json`;
+  return `invoicecraft-${slug(t("backup"))}-${todayIso()}.json`;
 }
 
 /**

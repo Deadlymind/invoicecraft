@@ -1,7 +1,7 @@
 export const FAQ: { q: string; a: string }[] = [
   {
     q: "Is InvoiceCraft really free?",
-    a: "Yes. There is no account, no subscription, no document limit and no watermark on your PDFs. The app runs entirely in your browser, so there are no servers for us to charge you for.",
+    a: "Yes. Create as many documents as you like in your browser, without an account or subscription. Your PDFs have no watermark.",
   },
   {
     q: "Where is my data stored? Is it private?",
@@ -37,7 +37,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "How do I move my documents to another computer?",
-    a: "Use “Export all” on the documents page to download a JSON file, then “Import JSON” on the other device. You can also export or import a single document from the editor.",
+    a: "On My documents, choose “Export all” to download a JSON file. On the other device, open My documents and choose “Import JSON”. You can also export a single document from the editor.",
   },
   {
     q: "Does it work on my phone?",

@@ -47,10 +47,10 @@ function ItemsTable({ view, variant }: { view: DocView; variant: Variant }) {
     minWidth: 0,
   });
   const headCellText: CSSProperties = {
-    fontSize: pt(7.5),
+    fontSize: pt(view.lang === "en" ? 7.5 : 7),
     fontWeight: 600,
     textTransform: "uppercase",
-    letterSpacing: pt(variant === "classic" ? 1 : 0.6),
+    letterSpacing: view.lang === "en" ? pt(variant === "classic" ? 1 : 0.6) : "normal",
   };
   return (
     <div className="doc-table" style={{ marginTop: pt(22) }}>
@@ -355,7 +355,7 @@ export function MinimalTemplate({ view }: { view: DocView }) {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: pt(24) }}>
         <div>
           <div style={{ fontSize: pt(26), fontWeight: 400, color: INK, letterSpacing: pt(-0.3), lineHeight: 1.1 }}>{view.title}</div>
-          {view.number && <div style={{ fontSize: pt(9.5), color: MUTED, marginTop: pt(5) }}>{view.number}</div>}
+          {view.number && <div style={{ fontSize: pt(9.5), color: MUTED, marginTop: pt(5) }}><bdi>{view.number}</bdi></div>}
           <div style={{ width: pt(28), height: pt(3), background: accent, marginTop: pt(12) }} />
         </div>
         <Logo src={view.logo} maxHeight={44} maxWidth={150} />

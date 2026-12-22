@@ -221,7 +221,7 @@ function EditorInner({ initial }: { initial: InvoiceDocument }) {
           <TooltipTrigger asChild>
             <Button variant="ghost" size="icon" asChild>
               <Link href="/app" aria-label="Back to documents">
-                <ArrowLeft />
+                <ArrowLeft className="rtl:rotate-180" />
               </Link>
             </Button>
           </TooltipTrigger>
@@ -307,7 +307,7 @@ function EditorInner({ initial }: { initial: InvoiceDocument }) {
         {/* Form */}
         <main
           className={cn(
-            "min-h-0 w-full overflow-y-auto lg:block lg:w-[min(46rem,50%)] lg:shrink-0 lg:border-r",
+            "min-h-0 w-full overflow-y-auto lg:block lg:w-[min(46rem,50%)] lg:shrink-0 lg:border-e",
             mobileView === "edit" ? "block" : "hidden",
           )}
         >
@@ -394,7 +394,7 @@ function TemplatePickerCompact({ doc, update }: { doc: InvoiceDocument; update: 
           aria-checked={doc.template === t}
           onClick={() => update((d) => ({ ...d, template: t }))}
           className={cn(
-            "rounded-md px-2 py-1 text-xs font-medium capitalize transition-colors",
+            "min-w-0 rounded-md px-2 py-1 text-xs font-medium wrap-anywhere capitalize transition-colors",
             doc.template === t ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
           )}
         >

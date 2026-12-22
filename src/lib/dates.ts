@@ -42,25 +42,26 @@ export function parseIsoDate(iso: string): { y: number; m: number; d: number } |
 export function formatDate(iso: string, format: DateFormat, lang = "en"): string {
   const p = parseIsoDate(iso);
   if (!p) return iso ?? "";
-  const month = () => {
-    if (lang === "en") return MONTHS[p.m - 1];
-    const formatter = new Intl.DateTimeFormat(lang, {
-      calendar: "gregory", numberingSystem: "latn", month: "short", day: "numeric", timeZone: "UTC",
-    });
-    const parts = formatter.formatToParts(Date.UTC(p.y, p.m - 1, p.d));
-    const name = parts.find((part) => part.type === "month")?.value ?? MONTHS[p.m - 1];
-    if (lang === "ko") return name.replace(/월?$/, "월");
-    return lang === "ja" || lang === "zh" ? name.replace(/月?$/, "月") : name;
+  const options: Intl.DateTimeFormatOptions = {
+    calendar: "gregory", numberingSystem: "latn", month: "short", day: "numeric", timeZone: "UTC",
   };
+  const date = Date.UTC(p.y, p.m - 1, p.d);
   switch (format) {
     case "DD/MM/YYYY":
       return `${pad(p.d)}/${pad(p.m)}/${p.y}`;
     case "MM/DD/YYYY":
       return `${pad(p.m)}/${pad(p.d)}/${p.y}`;
     case "D MMM YYYY":
-      return `${p.d} ${month()} ${p.y}`;
-    case "MMM D, YYYY":
-      return `${month()} ${p.d}, ${p.y}`;
+      // Use the locale's usual written date, including year and day suffixes.
+      if (lang === "en") return `${p.d} ${MONTHS[p.m - 1]} ${p.y}`;
+      return new Intl.DateTimeFormat(lang, { ...options, year: "numeric" }).format(date);
+    case "MMM D, YYYY": {
+      if (lang === "ja" || lang === "zh") return `${p.m}月${p.d}日（${p.y}年）`;
+      if (lang === "ko") return `${p.m}월 ${p.d}일 (${p.y}년)`;
+      const month = lang === "en" ? MONTHS[p.m - 1] : new Intl.DateTimeFormat(lang, options)
+        .formatToParts(date).find((part) => part.type === "month")?.value ?? MONTHS[p.m - 1];
+      return `${month} ${p.d}${lang === "ar" || lang === "ur" ? "،" : ","} ${p.y}`;
+    }
     default:
       return `${p.y}-${pad(p.m)}-${pad(p.d)}`;
   }

@@ -28,9 +28,9 @@ import { SITE } from "@/lib/site";
 const FEATURES = [
   { icon: FileStack, title: "Invoices, quotes & proformas", text: "One editor for all three. Labels adapt, and quotes convert to invoices in a click." },
   { icon: Calculator, title: "Exact calculations", text: "Decimal maths with clear rounding rules. Line discounts, document discounts and multiple tax rates." },
-  { icon: Coins, title: "Any currency", text: "USD, EUR, GBP, TND and 25+ more, or your own. Choose symbol, format and 0–4 decimal places." },
+  { icon: Coins, title: "Any currency", text: "Choose from 28 currencies, including USD, EUR, GBP and TND, or add your own. Set the symbol, format and 0–4 decimal places." },
   { icon: Palette, title: "Three pro templates", text: "Modern, Classic and Minimal, each with your logo and a custom accent colour." },
-  { icon: Download, title: "A4 PDF, no watermark", text: "Crisp vector PDFs with embedded fonts, page numbers and multi-page support." },
+  { icon: Download, title: "A4 PDF, no watermark", text: "Download a print-ready PDF with automatic page breaks and page numbers." },
   { icon: Printer, title: "Print-ready", text: "Print straight from the browser with a clean, paper-friendly layout." },
   { icon: Copy, title: "Drafts & duplicates", text: "Autosave as you type. Duplicate past invoices to bill recurring clients in seconds." },
   { icon: FileJson, title: "JSON import & export", text: "Back up everything or move documents between devices with a single file." },
@@ -71,7 +71,7 @@ export default function Home() {
               <div className="inline-flex items-center gap-2 rounded-full border bg-background/70 px-3 py-1 text-xs font-medium text-muted-foreground backdrop-blur">
                 <Sparkles className="size-3.5 text-primary" /> Free forever · No sign-up · No watermark
               </div>
-              <h1 className="mt-5 text-4xl font-semibold tracking-tight text-balance sm:text-5xl lg:text-[3.4rem] lg:leading-[1.05]">
+              <h1 className="mt-5 text-4xl font-semibold tracking-tight text-balance wrap-anywhere sm:text-5xl lg:text-[3.4rem] lg:leading-[1.05]">
                 Professional invoices &amp; quotes, <span className="text-primary">crafted in minutes.</span>
               </h1>
               <p className="mt-5 max-w-xl text-lg text-pretty text-muted-foreground">
@@ -79,12 +79,12 @@ export default function Home() {
                 document update live, and download a polished A4 PDF. Your data never leaves your browser.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
-                <Button size="lg" asChild>
+                <Button size="lg" className="h-auto min-h-10 max-w-full py-2 text-center whitespace-normal" asChild>
                   <Link href="/editor?new=invoice">
-                    Create an invoice <ArrowRight />
+                    Create an invoice <ArrowRight className="rtl:rotate-180" />
                   </Link>
                 </Button>
-                <Button size="lg" variant="outline" asChild>
+                <Button size="lg" variant="outline" className="h-auto min-h-10 max-w-full py-2 text-center whitespace-normal" asChild>
                   <Link href="/editor?new=quote">Create a quotation</Link>
                 </Button>
               </div>
@@ -103,7 +103,7 @@ export default function Home() {
               </div>
               <div className="absolute -bottom-4 -left-4 hidden items-center gap-2 rounded-xl border bg-background px-3 py-2 text-sm shadow-lg sm:flex">
                 <Download className="size-4 text-primary" />
-                <span className="font-medium">Invoice-INV-0042.pdf</span>
+                <bdi className="font-medium" dir="ltr">Invoice-INV-0042.pdf</bdi>
               </div>
             </div>
           </div>
@@ -151,12 +151,12 @@ export default function Home() {
             <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">From blank page to PDF in three steps</h2>
             <ol className="mt-10 grid gap-6 md:grid-cols-3">
               {[
-                { icon: Layers, title: "Add your details", text: "Business info, logo and client. Save them as defaults so every new document starts pre-filled." },
+                { icon: Layers, title: "Add your details", text: "Add your business details, logo and client. Save your business details and logo for future documents." },
                 { icon: Receipt, title: "List your work", text: "Add products or services with quantities, prices, discounts and taxes. Totals update instantly." },
                 { icon: Download, title: "Download or print", text: "Pick a template and colour, then export a professional A4 PDF or print it directly." },
               ].map((s, i) => (
                 <li key={s.title} className="relative rounded-2xl border p-6">
-                  <span className="absolute top-6 right-6 text-5xl font-semibold text-muted-foreground/15 tabular-nums">{i + 1}</span>
+                  <span className="absolute top-6 end-6 text-5xl font-semibold text-muted-foreground/15 tabular-nums">{i + 1}</span>
                   <s.icon className="size-6 text-primary" />
                   <h3 className="mt-4 font-semibold">{s.title}</h3>
                   <p className="mt-1.5 text-sm text-muted-foreground">{s.text}</p>
@@ -205,7 +205,7 @@ export default function Home() {
             <Accordion type="single" collapsible className="w-full">
               {FAQ.map((f, i) => (
                 <AccordionItem key={f.q} value={`faq-${i}`}>
-                  <AccordionTrigger className="text-left text-base">{f.q}</AccordionTrigger>
+                  <AccordionTrigger className="text-start text-base">{f.q}</AccordionTrigger>
                   <AccordionContent className="text-muted-foreground">{f.a}</AccordionContent>
                 </AccordionItem>
               ))}
@@ -218,15 +218,15 @@ export default function Home() {
           <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
             <div className="relative overflow-hidden rounded-3xl bg-primary px-6 py-14 text-center text-primary-foreground sm:px-12">
               <div className="bg-grid absolute inset-0 opacity-20" aria-hidden="true" />
-              <h2 className="relative text-3xl font-semibold tracking-tight sm:text-4xl">Send your next invoice in five minutes</h2>
+              <h2 className="relative text-3xl font-semibold tracking-tight sm:text-4xl">Get your next invoice ready in five minutes</h2>
               <p className="relative mx-auto mt-3 max-w-xl opacity-85">Free, private and ready when you are. No account required.</p>
               <div className="relative mt-8 flex flex-wrap justify-center gap-3">
-                <Button size="lg" variant="secondary" asChild>
+                <Button size="lg" variant="secondary" className="h-auto min-h-10 max-w-full py-2 text-center whitespace-normal" asChild>
                   <Link href="/editor?new=invoice">
-                    Create an invoice <ArrowRight />
+                    Create an invoice <ArrowRight className="rtl:rotate-180" />
                   </Link>
                 </Button>
-                <Button size="lg" variant="ghost" asChild className="text-primary-foreground hover:bg-white/10 hover:text-primary-foreground">
+                <Button size="lg" variant="ghost" asChild className="h-auto min-h-10 max-w-full py-2 text-center whitespace-normal text-primary-foreground hover:bg-white/10 hover:text-primary-foreground">
                   <Link href="/editor?new=sample">Try with sample data</Link>
                 </Button>
               </div>
