@@ -878,6 +878,19 @@ for (const lang of ["de", "ar"]) {
         await expect(page.locator("html")).toHaveAttribute("lang", lang);
         expect(await overflow(page), route).toEqual([]);
         expect(await cut(page, everywhere), route).toEqual([]);
+        if (route === "/") {
+          // The address begins at the same edge as its label, although its letters run the other way.
+          const edges = await page.locator(".open-facts > div:first-child :is(dt, .open-address)").evaluateAll((parts, right) => {
+            const range = document.createRange();
+            return parts.map((part) => {
+              range.selectNodeContents(part);
+              const box = range.getBoundingClientRect();
+              return Math.round(right ? box.right : box.left);
+            });
+          }, lang === "ar");
+          expect(edges).toHaveLength(2);
+          expect(Math.abs(edges[0] - edges[1]), String(edges)).toBeLessThanOrEqual(2);
+        }
         await whole(page, `invoicecraft-${lang}-${size}-${nameOf(route)}`);
       }
     }

@@ -105,7 +105,10 @@
 .open-address {
   display: block;
   margin-inline-start: -0.35em;
-  text-align: match-parent;
+}
+/* The name of the client is written in Latin letters on every sheet, so its own direction cannot choose the side. */
+.open-sheet[dir="rtl"] .open-address {
+  text-align: right;
 }
 .open-address > * {
   display: inline-block;
