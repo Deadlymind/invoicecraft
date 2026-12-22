@@ -11,22 +11,8 @@
   background: var(--sheet);
   /* The sheets below it in the pad. */
   box-shadow: 6px 6px 0 -1px var(--edge), 6px 6px 0 0 var(--rule), 12px 12px 0 -1px var(--edge), 12px 12px 0 0 var(--rule);
+  font-family: var(--text);
   text-align: start;
-}
-.open-sheet:lang(ar),
-.open-sheet:lang(ur),
-.open-sheet:lang(hi),
-.open-sheet:lang(bn) {
-  --display: "Loadout Script", serif;
-  font-family: "Loadout Script", var(--text);
-}
-.open-sheet:is(:lang(ru), :lang(uk)) {
-  --display: "IBM Plex Serif", Georgia, serif;
-  --figures: "IBM Plex Sans", system-ui, sans-serif;
-  font-family: "IBM Plex Sans", system-ui, sans-serif;
-}
-.open-sheet:lang(vi) {
-  --display: "IBM Plex Serif", Georgia, serif;
 }
 .open-head {
   display: flex;
@@ -196,7 +182,8 @@
   align-items: center;
   justify-content: flex-end;
   margin: 0;
-  padding: 6px 14px 6px 12px;
+  padding-block: 6px;
+  padding-inline: 12px 14px;
   border-inline-start: 1px solid var(--hair);
   background: var(--tint);
   font-weight: 500;
@@ -309,6 +296,15 @@
   }
   .open-notes {
     flex-direction: row;
+  }
+}
+/* Digits stand under digits on a sheet that is written from right to left, too. */
+@media (min-width: 641px) {
+  .open-sheet[dir="rtl"] .open-amount {
+    align-items: flex-start;
+  }
+  .open-sheet[dir="rtl"] .open-sums > :not(.open-total) dd {
+    justify-content: flex-start;
   }
 }
 @media (max-width: 640px) {
@@ -639,6 +635,12 @@
   padding-block: 6px;
 }
 
+/* The colours are in a line of their own, so the heading may take the whole width. */
+@media (max-width: 1140px) {
+  .looks-head h2 {
+    max-width: none;
+  }
+}
 @media (max-width: 900px) {
   .journey > .wrap,
   .year-words,

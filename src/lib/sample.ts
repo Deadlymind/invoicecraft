@@ -1,7 +1,8 @@
 import { markSample } from "./builtins";
-import { currencySettingsFor } from "./currencies";
+import { currencySettingsFor, currencyStyle } from "./currencies";
 import { addDaysIso } from "./dates";
 import { PLUM, defaultOptions, docTypePrefix, emptyParty } from "./defaults";
+import { withCurrency } from "./documents";
 import type { DocumentStatus, DocumentType, InvoiceDocument, LineItem, Party } from "./types";
 
 /**
@@ -74,8 +75,7 @@ const sheet = (part: Partial<InvoiceDocument> & Pick<InvoiceDocument, "id" | "nu
     discount: { type: "percent", value: "" },
     shipping: "",
     amountPaid: "",
-    // An Irish workshop writes its euros the English way.
-    currency: { ...currencySettingsFor("EUR"), symbolPosition: "before", numberFormat: "comma-dot" },
+    currency: currencyStyle("EUR", "en"),
     payment: { ...ACCOUNT },
     notes: "Thank you for your time.",
     terms: "Payment is due within 14 days of the invoice date.",
@@ -86,6 +86,9 @@ const sheet = (part: Partial<InvoiceDocument> & Pick<InvoiceDocument, "id" | "nu
     updatedAt: `${part.issueDate}T09:00:00.000Z`,
     ...part,
   });
+
+/** €1,234.56 for one reader is 1.234,56 € for another. The samples are written the way the reader's language does it. */
+const written = (doc: InvoiceDocument, lang: string): InvoiceDocument => (lang === "en" ? doc : withCurrency(doc, currencyStyle(doc.currency.code, lang)));
 
 /** The invoice that lies open on the front page. Its subject line is the headline of the site. */
 export function openInvoice(today: string): InvoiceDocument {
@@ -101,8 +104,8 @@ export function openInvoice(today: string): InvoiceDocument {
 }
 
 /** The same invoice for somebody who asks the editor for an example. */
-export function sampleDocument(today: string): InvoiceDocument {
-  return { ...openInvoice(today), subject: "Clock care at the hotel" };
+export function sampleDocument(today: string, lang = "en"): InvoiceDocument {
+  return written({ ...openInvoice(today), subject: "Clock care at the hotel" }, lang);
 }
 
 type Row = readonly [daysAgo: number, client: number, job: number, quantity: string, terms: number, paidAfter: number | null, extra?: Partial<InvoiceDocument>];
@@ -136,7 +139,7 @@ const YEAR: readonly Row[] = [
 ];
 
 /** A year of invoices up to the given day, newest first, the way the store keeps them. */
-export function sampleYear(today: string): InvoiceDocument[] {
+export function sampleYear(today: string, lang = "en"): InvoiceDocument[] {
   const documents: InvoiceDocument[] = [];
   type Part = Partial<InvoiceDocument> & Pick<InvoiceDocument, "client" | "items">;
   const add = (type: DocumentType, status: DocumentStatus, daysAgo: number, terms: number, part: Part) => {
@@ -165,5 +168,5 @@ export function sampleYear(today: string): InvoiceDocument[] {
     doc.number = `${docTypePrefix(doc.type)}${String(next[doc.type]++).padStart(4, "0")}`;
     doc.id = `sample-${doc.number}`;
   }
-  return documents.reverse();
+  return documents.reverse().map((doc) => written(doc, lang));
 }

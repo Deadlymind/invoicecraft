@@ -7,6 +7,7 @@ import { useDeferredValue, useMemo, useRef, useState } from "react";
 import { plural, t } from "@/i18n";
 import { toast, useCommands, useIntake } from "@/kit";
 import { backupNote } from "@/lib/backup";
+import { localizedDocument } from "@/lib/builtins";
 import { formatDate } from "@/lib/dates";
 import { DOC_TYPES } from "@/lib/defaults";
 import { parseImport } from "@/lib/json-io";
@@ -16,7 +17,7 @@ import { importDocuments, remindOfBackupLater, savedProfile, saveProfile, Storag
 import type { DocumentType } from "@/lib/types";
 import { SelectField } from "@/parts/Fields";
 import { downloadBackup } from "@/parts/files";
-import { useToday } from "@/parts/hooks";
+import { useToday, useWords } from "@/parts/hooks";
 import { Menu, MenuItem } from "@/parts/Menu";
 import { useLocale } from "@/use-locale";
 import { monthName } from "./Chart";
@@ -80,11 +81,12 @@ function Blank() {
 function Ledger() {
   const router = useRouter();
   const lang = useLocale();
+  const words = useWords("");
   const today = useToday();
   const documents = useDocuments();
   const backup = useBackupState();
   const example = documents.length === 0;
-  const entries = useMemo(() => (example ? sampleYear(today) : documents).map((doc) => readEntry(doc, today)), [documents, example, today]);
+  const entries = useMemo(() => (example ? sampleYear(today, words.lang).map((doc) => localizedDocument(doc, words)) : documents).map((doc) => readEntry(doc, today)), [documents, example, today, words]);
 
   const [view, setView] = useState<View>("all");
   const [type, setType] = useState<DocumentType | "">("");

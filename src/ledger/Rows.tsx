@@ -16,7 +16,7 @@ import { menuOf, useActions } from "@/editor/actions";
 import { downloadPdf, sayWhy } from "@/parts/files";
 import { usePhone } from "@/parts/hooks";
 import { Menu, MenuItem } from "@/parts/Menu";
-import { StandingMark } from "@/parts/Standing";
+import { STANDING_ICONS, StandingMark } from "@/parts/Standing";
 import { useLocale } from "@/use-locale";
 import { settingsOf } from "./Overview";
 
@@ -281,17 +281,17 @@ function RowMenu({ entry }: { entry: Entry }) {
   const address = `/editor/?id=${encodeURIComponent(doc.id)}`;
   const visit = (open: string) => () => router.push(`${address}&open=${open}`);
   const actions = useActions({ doc, flush: always, onReminder: visit("reminder"), onEInvoice: visit("e-invoice"), onFormats: visit("formats") });
-  const steps: { status: DocumentStatus; label: string; message: string }[] = [];
+  const steps: { status: DocumentStatus; standing: Standing; label: string; message: string }[] = [];
   const name = nameOf(entry);
-  if (doc.status === "draft") steps.push({ status: "sent", label: t("Mark as sent"), message: t("{document} is marked as sent", { document: name }) });
-  if (doc.type === "invoice" && standing !== "paid" && standing !== "cancelled") steps.push({ status: "paid", label: t("Mark as paid"), message: t("{document} is paid", { document: name }) });
-  if (doc.type !== "invoice" && (standing === "waiting" || standing === "expired")) steps.push({ status: "accepted", label: t("Mark as accepted"), message: t("{document} is accepted", { document: name }) });
-  if (doc.status !== "draft") steps.push({ status: "draft", label: t("Back to draft"), message: t("{document} is a draft again", { document: name }) });
-  if (doc.status !== "cancelled" && doc.status !== "draft" && standing !== "paid") steps.push({ status: "cancelled", label: t("Mark as cancelled"), message: t("{document} is cancelled", { document: name }) });
+  if (doc.status === "draft") steps.push({ status: "sent", standing: doc.type === "invoice" ? "open" : "waiting", label: t("Mark as sent"), message: t("{document} is marked as sent", { document: name }) });
+  if (doc.type === "invoice" && standing !== "paid" && standing !== "cancelled") steps.push({ status: "paid", standing: "paid", label: t("Mark as paid"), message: t("{document} is paid", { document: name }) });
+  if (doc.type !== "invoice" && (standing === "waiting" || standing === "expired")) steps.push({ status: "accepted", standing: "accepted", label: t("Mark as accepted"), message: t("{document} is accepted", { document: name }) });
+  if (doc.status !== "draft") steps.push({ status: "draft", standing: "draft", label: t("Back to draft"), message: t("{document} is a draft again", { document: name }) });
+  if (doc.status !== "cancelled" && doc.status !== "draft" && standing !== "paid") steps.push({ status: "cancelled", standing: "cancelled", label: t("Mark as cancelled"), message: t("{document} is cancelled", { document: name }) });
   return (
     <>
       {steps.map((step) => (
-        <MenuItem key={step.status} onSelect={() => changeStatus(entry, step.status, step.message)}>
+        <MenuItem key={step.status} icon={STANDING_ICONS[step.standing]} onSelect={() => changeStatus(entry, step.status, step.message)}>
           {step.label}
         </MenuItem>
       ))}

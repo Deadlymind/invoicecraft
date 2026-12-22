@@ -396,6 +396,10 @@
   .stub-block + .stub-block {
     border-top: 0;
   }
+  /* The tall part on one side, and the short ones on the other. */
+  .stub-block:has(.designs) {
+    grid-row: span 2;
+  }
   .stub-standing {
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
@@ -628,6 +632,10 @@
 }
 .flow-text {
   padding-top: 14px;
+}
+/* Messages stay above the bar. */
+:root:has(.phone-bar) {
+  --k-toast-bottom: calc(78px + env(safe-area-inset-bottom, 0px));
 }
 .phone-bar {
   position: sticky;

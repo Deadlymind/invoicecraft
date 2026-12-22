@@ -87,11 +87,12 @@ const cell = (width: number | undefined, align: "start" | "end" = "end"): CSSPro
   minWidth: 0,
 });
 
-/** The rules of the ledger run from the head of the table to its last line. */
-const ruled = (view: DocView, last = false): CSSProperties =>
-  view.template === "ledger"
-    ? { borderInlineStart: `${pt(0.6)} solid ${tint(view.accent, 0.42)}`, paddingBlock: pt(7), background: last ? tint(view.accent, 0.07) : undefined }
-    : {};
+/** The rules of the ledger run from the head of the table to its last line. They follow the sheet, and the digits have a direction of their own. */
+function ruled(view: DocView, last = false): CSSProperties {
+  if (view.template !== "ledger") return {};
+  const rule = `${pt(0.6)} solid ${tint(view.accent, 0.42)}`;
+  return { ...(view.rtl ? { borderRight: rule } : { borderLeft: rule }), paddingBlock: pt(7), background: last ? tint(view.accent, 0.07) : undefined };
+}
 
 /** An amount in its column. It never breaks: the column was made wide enough for it. */
 const figure = (size: number): CSSProperties => ({ fontSize: pt(size), whiteSpace: "nowrap" });

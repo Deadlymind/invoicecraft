@@ -30,7 +30,7 @@ function Legend() {
       {PARTS.map((part) => (
         <li key={part}>
           <i className={`ink is-${part}`} aria-hidden="true" />
-          <span>{NAMES[part]}</span>
+          <span>{t(NAMES[part])}</span>
         </li>
       ))}
     </ul>

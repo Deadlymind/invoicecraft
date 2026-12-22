@@ -9,6 +9,7 @@ import { newId } from "@/lib/ids";
 import { sampleDocument, sampleYear } from "@/lib/sample";
 import { documentsAreStored, getDocument, getDocuments, lastDocument, newDocument } from "@/lib/store";
 import type { InvoiceDocument } from "@/lib/types";
+import { useLocale } from "@/use-locale";
 import { Editor, type Extra } from "./Editor";
 
 interface Opened {
@@ -18,26 +19,26 @@ interface Opened {
 }
 
 /** The example gets an id of its own, and a number that fits the visitor's documents, so that it can become a real one. */
-function openExample(): Opened {
-  const doc = sampleDocument(todayIso());
+function openExample(lang: string): Opened {
+  const doc = sampleDocument(todayIso(), lang);
   const mine = getDocuments();
   const now = new Date().toISOString();
   return { doc: { ...doc, id: newId(), status: "draft", number: mine.length ? nextDocumentNumber(doc.type, mine) : doc.number, createdAt: now, updatedAt: now }, stored: false, example: true };
 }
 
 /** What the address asks for. Without a wish it is the document somebody worked on last, or an example. */
-function openDocument(id: string | null, kind: string | null, sample: string | null): Opened | null {
+function openDocument(id: string | null, kind: string | null, sample: string | null, lang: string): Opened | null {
   if (id) {
     const doc = getDocument(id);
     return doc ? { doc, stored: documentsAreStored(), example: false } : null;
   }
   if (sample) {
-    const doc = sampleYear(todayIso()).find((entry) => entry.id === sample);
+    const doc = sampleYear(todayIso(), lang).find((entry) => entry.id === sample);
     return doc ? { doc: { ...doc, id: newId() }, stored: false, example: true } : null;
   }
   if (kind === "invoice" || kind === "quote" || kind === "proforma") return { doc: newDocument(kind), stored: false, example: false };
   const last = kind ? undefined : lastDocument();
-  return last ? { doc: last, stored: documentsAreStored(), example: false } : openExample();
+  return last ? { doc: last, stored: documentsAreStored(), example: false } : openExample(lang);
 }
 
 const EXTRAS: readonly Extra[] = ["formats", "reminder", "e-invoice"];
@@ -48,7 +49,10 @@ function Chosen() {
   const kind = wishes.get("new");
   const sample = wishes.get("sample");
   const start = EXTRAS.find((extra) => extra === wishes.get("open"));
-  const opened = useMemo(() => openDocument(id, kind, sample), [id, kind, sample]);
+  // An example is written anew when the language changes. As soon as it is changed, it has an address of its own.
+  const spoken = useLocale();
+  const lang = id || kind ? "en" : spoken;
+  const opened = useMemo(() => openDocument(id, kind, sample, lang), [id, kind, sample, lang]);
   if (!opened) return <Missing />;
   return <Editor key={opened.doc.id} initial={opened.doc} stored={opened.stored} example={opened.example} start={start} />;
 }

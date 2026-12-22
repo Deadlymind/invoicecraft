@@ -340,8 +340,8 @@ export function PaymentPanel({ doc, edits: { setPayment, setOptions } }: Props) 
         hint={iban?.ok ? t("This IBAN adds up.") : null}
         onBlur={() => iban?.ok && payment.accountNumber !== spacedIban(payment.accountNumber) && setPayment({ accountNumber: spacedIban(payment.accountNumber) }, "payment-accountNumber")}
       />
-      <TextField {...text("accountHolder", "Account holder")} />
-      <TextField {...text("bankName", "Bank name")} />
+      <TextField full {...text("accountHolder", "Account holder")} />
+      <TextField full {...text("bankName", "Bank name")} />
       <TextField {...text("swift", "SWIFT / BIC")} dir="ltr" spellCheck={false} problem={payment.swift.trim() && !isBic(payment.swift) ? t("A BIC has 8 or 11 letters and digits. Please compare it with your bank statement.") : null} />
       <TextField {...text("routing", "Routing / sort code")} dir="ltr" />
       <div className="full plain-group">

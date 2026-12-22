@@ -75,15 +75,39 @@
   --paid-ink: #7fd3a4;
   --late-ink: #ff9a8f;
 }
-/* These alphabets are missing in the two typefaces, and a word is never set in two of them. */
-html:is(:lang(ru), :lang(uk)) {
+/* These alphabets are missing in the two typefaces, and a word is never set in two of them. The invoice on the front
+   page can be in another language than the page. */
+:is(html, .open-sheet):is(:lang(ru), :lang(uk)) {
   --display: "IBM Plex Serif", Georgia, serif;
   --text: "IBM Plex Sans", system-ui, sans-serif;
   /* All digits of Plex are equally wide already. */
   --figures: var(--text);
 }
-html:lang(vi) {
+:is(html, .open-sheet):lang(vi) {
   --display: "IBM Plex Serif", Georgia, serif;
+}
+:is(html, .open-sheet):lang(ja) {
+  --display: var(--font-besley), "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif CJK JP", serif;
+}
+:is(html, .open-sheet):lang(ko) {
+  --display: var(--font-besley), "Malgun Gothic", "Apple SD Gothic Neo", "Noto Serif CJK KR", sans-serif;
+}
+:is(html, .open-sheet):lang(zh) {
+  --display: var(--font-besley), "Microsoft YaHei", "PingFang SC", "Noto Serif CJK SC", sans-serif;
+}
+/* Names and numbers between the words of these four are still set in ours. */
+:is(html, .open-sheet):is(:lang(ar), :lang(ur), :lang(hi), :lang(bn)) {
+  --display: "Loadout Script", var(--font-besley), Georgia, serif;
+  --text: "Loadout Script", var(--font-vietnam), system-ui, sans-serif;
+  --figures: "Figures", var(--text);
+}
+/* language.css gives nearly every element of theirs a font. This names the same ones, a little more strongly. */
+:root:root:is(:lang(ar), :lang(ur), :lang(hi), :lang(bn))
+  :is(body, p, button, nav a, summary, select, input, textarea, label, a.btn, dt, dd, th, td):not([translate="no"], [translate="no"]:not(html) *) {
+  font-family: var(--text);
+}
+:root:root:is(:lang(ar), :lang(ur), :lang(hi), :lang(bn)) :is(h1, h2, h3, h4, .closing-questions summary):not([translate="no"], [translate="no"]:not(html) *) {
+  font-family: var(--display);
 }
 
 *,

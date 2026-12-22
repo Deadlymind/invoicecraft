@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { currencyStyle } from "@/lib/currencies";
 import { addDaysIso } from "@/lib/dates";
+import { withCurrency } from "@/lib/documents";
 import { openInvoice } from "@/lib/sample";
 import type { InvoiceDocument } from "@/lib/types";
 import { useToday, useWords } from "@/parts/hooks";
@@ -22,7 +24,9 @@ export function Home({ built }: { built: string }) {
   const [shown, setShown] = useState<string | null>(null);
   const touched = useRef(false);
   const words = useWords(draft.language);
-  const doc = { ...draft, issueDate: today, dueDate: addDaysIso(today, 14) };
+  // Until a language is chosen for it, the invoice is written in the one of the page, and so are its amounts.
+  const written = draft.language ? draft : withCurrency(draft, currencyStyle(draft.currency.code, words.lang));
+  const doc = { ...written, issueDate: today, dueDate: addDaysIso(today, 14) };
 
   useEffect(() => {
     const add = () => {

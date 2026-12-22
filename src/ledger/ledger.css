@@ -65,26 +65,32 @@
   padding: 22px var(--inner) 26px;
   border-inline-end: 1px solid var(--rule);
 }
+/* "Last 12 months" is longer in most languages. The currency goes below it before anything is cut. */
 .sums-choices {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
 }
-/* "Last 12 months" needs more room than "EUR". */
 .sums-choices > .field {
-  flex: 1 1 0;
+  flex: 1 1 auto;
 }
 .sums-choices > .field + .field {
   flex: none;
-  width: 88px;
+  width: 84px;
 }
+/* The column of the amounts is as wide as the widest of them, so that digits stand under digits in both directions. */
 .sum-column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
   margin: 0;
+  container-type: inline-size;
 }
 .sum-column > div {
-  display: flex;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
   padding-block: 5px;
 }
 .sum-column dt {
@@ -93,11 +99,13 @@
   gap: 10px;
 }
 .sum-column dd {
-  flex: 1;
   margin: 0;
-  text-align: end;
+  text-align: right;
   font-size: 1.14rem;
   font-weight: 500;
+}
+.sum-column dd > .rolling {
+  font-size: min(1em, calc((100cqi - 120px) / var(--breadth)));
 }
 .sum-column > .sum-total {
   display: block;
@@ -109,11 +117,11 @@
 .sum-total dt {
   font-weight: 600;
 }
-.sum-total dd {
-  container-type: inline-size;
+.sum-column > .sum-total > dd {
+  text-align: end;
   color: var(--accent);
 }
-.sum-total .rolling {
+.sum-column > .sum-total .rolling {
   font: 700 min(2.5rem, calc(100cqi / var(--breadth))) / 1.15 var(--display);
   letter-spacing: -0.015em;
 }
@@ -356,7 +364,7 @@ button.client:hover,
 }
 .year-table :is(th, td) {
   padding: 4px 10px;
-  text-align: end;
+  text-align: right;
   white-space: nowrap;
 }
 .year-table :is(th, td) + :is(th, td) {
@@ -479,6 +487,7 @@ button.client:hover,
 
 /* Only amounts beyond all measure are wider than the sheet. They move it sideways instead of leaving it. */
 .rows-sheet {
+  position: relative;
   overflow-x: auto;
 }
 .rows {

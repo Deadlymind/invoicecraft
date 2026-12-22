@@ -64,7 +64,7 @@ export function Overview({ entries, today, picked = {}, onPick }: Props) {
                 <i className={`ink is-${key}`} aria-hidden="true" />
                 <span>{key === "paid" ? "Paid" : key === "open" ? "Open" : "Late"}</span>
               </dt>
-              <dd className="fits">
+              <dd>
                 <Rolling value={money(summary[key])} />
               </dd>
             </div>

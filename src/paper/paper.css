@@ -39,10 +39,19 @@
   --paper-display: "IBM Plex Serif", Georgia, serif;
 }
 .doc-sheet:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) {
-  --paper-display: "Loadout Script", "IBM Plex Serif", serif;
-  --paper-ledger: "Loadout Script", "IBM Plex Sans", sans-serif;
+  --paper-display: "Loadout Script", var(--font-besley), "IBM Plex Serif", serif;
+  --paper-ledger: "Loadout Script", var(--font-vietnam), "IBM Plex Sans", sans-serif;
   --paper-sans: "Loadout Script", "IBM Plex Sans", sans-serif;
   --paper-serif: "Loadout Script", "IBM Plex Serif", serif;
+}
+.doc-sheet[lang="ja"] {
+  --paper-display: var(--font-besley), "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif CJK JP", serif;
+}
+.doc-sheet[lang="ko"] {
+  --paper-display: var(--font-besley), "Malgun Gothic", "Apple SD Gothic Neo", "Noto Serif CJK KR", sans-serif;
+}
+.doc-sheet[lang="zh"] {
+  --paper-display: var(--font-besley), "Microsoft YaHei", "PingFang SC", "Noto Serif CJK SC", sans-serif;
 }
 /* Named together with the print area, because language.css does so too and would win otherwise. */
 .doc-sheet[dir="rtl"],

@@ -1,17 +1,31 @@
 // Finds words and numbers that do not fit into their place.
 import type { Page } from "@playwright/test";
 
-/** Texts that are wider than the box they stand in, and fields that show only a part of their number. */
+/** Texts that are wider than the box they stand in, and fields and lists that show only a part of what is chosen. */
 export const cut = (page: Page, scope: string): Promise<string[]> =>
   page.evaluate((scope) => {
     const found = new Set<string>();
+    const pen = document.createElement("canvas").getContext("2d");
+    /** Only there for screen readers, such as the head of a table that is a list on a phone. */
+    const unseen = (element: HTMLElement): boolean => {
+      for (let up: HTMLElement | null = element; up; up = up.parentElement) if (up.offsetWidth <= 1 && getComputedStyle(up).overflowX !== "visible") return true;
+      return false;
+    };
     for (const root of document.querySelectorAll<HTMLElement>(scope)) {
       for (const field of root.querySelectorAll("input")) {
-        if (field.clientWidth && field.scrollWidth > field.clientWidth + 1) found.add(`${field.getAttribute("aria-label")}: ${field.value}`);
+        if (field.clientWidth && field.scrollWidth > field.clientWidth + 1) found.add(`${field.getAttribute("aria-label") ?? field.labels?.[0]?.textContent}: ${field.value}`);
+      }
+      for (const list of root.querySelectorAll("select")) {
+        const style = getComputedStyle(list);
+        const chosen = list.selectedOptions[0]?.text ?? "";
+        if (!pen || !list.clientWidth || style.opacity === "0") continue;
+        pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+        const needed = pen.measureText(chosen).width + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+        if (needed > list.clientWidth + 1) found.add(`${chosen} in a list`);
       }
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        if (!node.nodeValue?.trim() || !(node.parentElement instanceof HTMLElement) || node.parentElement.closest("select, textarea, .visually-hidden, .reel")) continue;
+        if (!node.nodeValue?.trim() || !(node.parentElement instanceof HTMLElement) || node.parentElement.closest("select, textarea, .visually-hidden, .reel") || unseen(node.parentElement)) continue;
         let box: HTMLElement = node.parentElement;
         while (box !== root && box.parentElement && /^(inline|contents)$/.test(getComputedStyle(box).display)) box = box.parentElement;
         const range = document.createRange();

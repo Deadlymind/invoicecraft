@@ -3,8 +3,8 @@ import { isBuiltIn } from "./builtins";
 import { currencySettingsFor } from "./currencies";
 import { createDocument, defaultProfile, QUOTE_TERMS } from "./defaults";
 import { copyDocument, repeatDocument, switchType, withCurrency, withStatus } from "./documents";
-import { computeTotals } from "./money";
-import { openInvoice } from "./sample";
+import { computeTotals, formatMoney } from "./money";
+import { openInvoice, sampleDocument, sampleYear } from "./sample";
 import type { InvoiceDocument } from "./types";
 
 const profile = defaultProfile();
@@ -69,8 +69,18 @@ test("another number format keeps every amount", () => {
   const doc: InvoiceDocument = { ...paid, currency: english, shipping: "1,250", discount: { type: "fixed", value: "10.125" }, items: [{ ...paid.items[0], quantity: "1.250", unitPrice: "1,200" }] };
   const german = withCurrency(doc, { ...english, numberFormat: "dot-comma" });
   // "1.250" would be one thousand two hundred and fifty now.
-  expect(german).toMatchObject({ shipping: "1250", discount: { value: "10,125" }, items: [{ quantity: "1,25", unitPrice: "1200" }] });
+  expect(german).toMatchObject({ shipping: "1250", discount: { value: "10,125" }, items: [{ quantity: "1,250", unitPrice: "1200" }] });
   expect(computeTotals(german).balanceDue.toFixed(2)).toBe(computeTotals(doc).balanceDue.toFixed(2));
+});
+
+test("the samples are written the way the reader's language does it, and add up to the same", () => {
+  const today = "2026-12-22";
+  const total = (doc: InvoiceDocument) => formatMoney(computeTotals(doc).total, doc.currency);
+  expect(total(sampleDocument(today))).toBe("€539.36");
+  expect(total(sampleDocument(today, "de"))).toBe("539,36\u00a0€");
+  expect(sampleDocument(today, "de").items.map((item) => item.unitPrice)).toEqual(["18", "140", "64,50"]);
+  const sums = (lang?: string) => sampleYear(today, lang).map((doc) => computeTotals(doc).total.toFixed(2));
+  for (const lang of ["de", "fr", "hi", "ar", "ja"]) expect(sums(lang), lang).toEqual(sums());
 });
 
 test("the day of payment is noted once and forgotten when it was a mistake", () => {

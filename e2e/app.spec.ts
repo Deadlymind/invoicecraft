@@ -6,6 +6,7 @@ import { cut } from "./fits";
 import { openReader, readCode, readPdf } from "./pdf";
 import { png } from "./samples";
 import { nameOf, overflow, report, settle, shoot, sizes, watch } from "./site";
+import { speakInBrackets, writtenPast } from "./words";
 
 const paper = (page: Page) => page.locator(".book-paper");
 const field = (within: Locator, name: string) => within.getByRole("textbox", { name, exact: true });
@@ -172,6 +173,7 @@ test("every part of the paper opens its fields where it was clicked", async ({ p
   await line.getByRole("textbox", { name: "Discount %" }).fill("10");
   await expect(line).toContainText("€14.00");
   await expect(field(sheet, "Discount of line 2 in percent")).toHaveValue("10%");
+  expect(await cut(page, ".panel")).toEqual([]);
   await shoot(page, "invoicecraft-panel-line");
   await line.getByRole("button", { name: "Duplicate" }).click();
   await expect(sheet.locator(".paper-line")).toHaveCount(4);
@@ -191,6 +193,7 @@ test("every part of the paper opens its fields where it was clicked", async ({ p
   // 360 + 126 + 64.50 = 550.50, less 5 % = 522.98 (27.53 off), 23 % = 120.28 or .29, 2.5 % = 13.07, and 12.50 on top.
   await expect(sheet).toContainText("550.50");
   await expect(sheet).toContainText("Balance due");
+  expect(await cut(page, ".panel")).toEqual([]);
   await shoot(page, "invoicecraft-panel-totals");
   await page.keyboard.press("Escape");
 
@@ -202,6 +205,7 @@ test("every part of the paper opens its fields where it was clicked", async ({ p
   await expect(payment.getByText("This IBAN does not add up. One character is wrong or two are swapped.")).toBeVisible();
   await expect(payment.getByText("The payment code appears as soon as the account number is right.")).toBeVisible();
   await expect(sheet.locator(".doc-code")).toHaveCount(0);
+  expect(await cut(page, ".panel")).toEqual([]);
   await shoot(page, "invoicecraft-panel-payment");
   await account.fill("de89370400440532013000");
   await expect(payment.getByText("This IBAN adds up.")).toBeVisible();
@@ -369,7 +373,9 @@ test("very long names and sums keep to their places", async ({ page }) => {
     await designs.locator(".design", { hasText: design }).click();
     await expect(paper(page).locator(".doc-sheet")).toHaveAttribute("data-design", design.toLowerCase());
     expect(await cut(page, ".book-paper .doc-sheet"), design).toEqual([]);
-    await readFile(page, await download(page, () => page.getByRole("button", { name: "Download PDF" }).click()), `invoicecraft-pdf-long-${design.toLowerCase()}`);
+    const pdf = await readFile(page, await download(page, () => page.getByRole("button", { name: "Download PDF" }).click()), `invoicecraft-pdf-long-${design.toLowerCase()}`);
+    // A heading never stays behind alone at the foot of a page.
+    expect(pdf.pages.find((text) => text.includes("Terms & conditions")), design).toContain("Payment is due within 14 days");
   }
   await shoot(page, "invoicecraft-editor-long");
   await open(page, "/app/");
@@ -657,13 +663,14 @@ test("figures are equally wide, so that sums stand under each other", async ({ p
 /* Every size and direction ---------------------------------------------- */
 
 const pages = ["/", "/app/", "/editor/"];
+const everywhere = ".open-sheet, .doc-sheet, .sums, .filters, .stub, .flow, .phone-bar";
 for (const [name, view] of Object.entries({ narrow: { width: 1024, height: 768 }, small: { width: 360, height: 740 } })) {
   test(`nothing is cut in a ${name} window`, async ({ page }) => {
     await page.setViewportSize(view);
     for (const route of pages) {
       await open(page, route);
       expect(await overflow(page), route).toEqual([]);
-      expect(await cut(page, ".open-sheet, .doc-sheet, .flow, .phone-bar"), route).toEqual([]);
+      expect(await cut(page, everywhere), route).toEqual([]);
       await shoot(page, `invoicecraft-${name}-${nameOf(route)}`, true);
     }
   });
@@ -676,9 +683,54 @@ for (const lang of ["de", "ar"]) {
         await open(page, `${route}?lang=${lang}`);
         await expect(page.locator("html")).toHaveAttribute("lang", lang);
         expect(await overflow(page), route).toEqual([]);
-        expect(await cut(page, ".open-sheet, .doc-sheet, .flow, .phone-bar"), route).toEqual([]);
+        expect(await cut(page, everywhere), route).toEqual([]);
         await shoot(page, `invoicecraft-${lang}-${size}-${nameOf(route)}`, true);
       }
     }
   });
 }
+
+test("every word of the app goes through the dictionary", async ({ page }) => {
+  test.setTimeout(120_000);
+  await speakInBrackets(page);
+  const past: Record<string, string[]> = {};
+  const look = async (name: string) => {
+    const found = await writtenPast(page);
+    if (found.length) past[name] = found;
+  };
+  for (const [size, view] of Object.entries({ desktop: sizes.desktop, phone: sizes.phone })) {
+    await page.setViewportSize(view);
+    for (const route of [...pages, "/faq/", "/privacy/"]) {
+      await open(page, route);
+      await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+      await look(`${size} ${route}`);
+    }
+  }
+  await page.setViewportSize(sizes.desktop);
+  await open(page, "/app/");
+  await expect(page.locator(".rows .row").first().locator("small").first()).toContainText("⟦");
+  await page.locator(".segments label", { hasText: "By client" }).click();
+  await look("clients");
+  await page.locator(".segments label", { hasText: "As a table" }).click();
+  await look("year as a table");
+  await open(page, "/editor/");
+  for (const part of ["Edit your details", "Edit the client", "Edit number and dates", "Tax, discount and order of line 1", "Edit tax, discount and what has been paid", "Edit payment details"]) {
+    await paper(page).getByRole("button", { name: part }).click();
+    await expect(page.locator(".panel:popover-open")).toBeVisible();
+    await look(part);
+    await page.keyboard.press("Escape");
+  }
+  await more(page).click();
+  await look("menu");
+  await page.keyboard.press("Escape");
+  for (const action of ["Currency, language and formats", "Write a reminder", "Download as an e-invoice"]) {
+    await more(page).click();
+    await page.getByRole("menuitem", { name: action }).click();
+    await expect(page.locator("dialog[open]")).toBeVisible();
+    await look(action);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+  }
+  report("invoicecraft-written-past", past);
+  expect(past).toEqual({});
+});

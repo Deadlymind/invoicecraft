@@ -2,20 +2,23 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { localizedDocument } from "@/lib/builtins";
 import { withStatus } from "@/lib/documents";
 import { type Entry, readEntry } from "@/lib/ledger";
 import { sampleYear } from "@/lib/sample";
 import { Overview } from "@/ledger/Overview";
 import { Rows } from "@/ledger/Rows";
-import { useToday } from "@/parts/hooks";
+import { useToday, useWords } from "@/parts/hooks";
 
 const out = ({ standing, doc }: Entry) => (standing === "late" || standing === "open") && doc.currency.code === "EUR";
 
 /** A year of the made-up workshop, with the ledger of the app. Paying an invoice moves the sums. */
 export function Year({ built }: { built: string }) {
   const today = useToday(built);
+  const words = useWords("");
   const [paid, setPaid] = useState<ReadonlySet<string>>(new Set());
-  const entries = useMemo(() => sampleYear(today).map((doc) => readEntry(paid.has(doc.id) ? withStatus(doc, "paid", today) : doc, today)), [today, paid]);
+  const year = useMemo(() => sampleYear(today, words.lang).map((doc) => localizedDocument(doc, words)), [today, words]);
+  const entries = useMemo(() => year.map((doc) => readEntry(paid.has(doc.id) ? withStatus(doc, "paid", today) : doc, today)), [year, today, paid]);
   const due = entries.filter(out);
   return (
     <section className="year" aria-labelledby="year-title">

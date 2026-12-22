@@ -129,7 +129,9 @@ export function Formats({ doc, onFormats }: Pick<Props, "doc" | "onFormats">) {
     <>
       <p className="stub-formats" translate="no">
         {[currencyName(doc.currency.code, lang), formatDate(doc.issueDate, doc.options.dateFormat, spoken), language].filter(Boolean).map((text) => (
-          <span key={text}>{text}</span>
+          <span key={text}>
+            <bdi>{text}</bdi>
+          </span>
         ))}
       </p>
       <button type="button" className="text-button" onClick={onFormats}>

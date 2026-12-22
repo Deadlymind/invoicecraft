@@ -324,10 +324,13 @@ function Footnotes({ view }: { view: DocView }) {
   const hasPayment = view.payment.length > 0 || Boolean(view.paymentInstructions || view.paymentLink);
   if (!hasPayment && !view.notes && !view.terms) return null;
   const small: Style = { fontSize: 8.5, lineHeight: 1.5, textAlign: start(view) };
+  const above = hasPayment || view.notes !== "";
+  // Without a box around them. Only straight on the page can a heading go to the next one together with its text,
+  // of which up to three lines are never torn apart.
   return (
-    <View style={{ marginTop: 26 }}>
-      {(hasPayment || view.notes) && (
-        <View wrap={false} style={{ flexDirection: across(view), columnGap: 24 }}>
+    <>
+      {above && (
+        <View wrap={false} style={{ flexDirection: across(view), columnGap: 24, marginTop: 26 }}>
           {hasPayment && (
             <View style={{ ...rest, flexGrow: 1.35, flexDirection: across(view), columnGap: 14 }}>
               <Code view={view} />
@@ -348,14 +351,16 @@ function Footnotes({ view }: { view: DocView }) {
         </View>
       )}
       {view.terms ? (
-        <View style={{ marginTop: view.template === "ledger" ? 16 : 18 }} minPresenceAhead={40}>
-          <Label view={view}>{view.copy.terms}</Label>
+        <>
+          <View style={{ marginTop: (above ? 0 : 26) + (view.template === "ledger" ? 16 : 18) }} minPresenceAhead={39}>
+            <Label view={view}>{view.copy.terms}</Label>
+          </View>
           <Text limit={480} style={{ ...small, color: MUTED }}>
             {view.terms}
           </Text>
-        </View>
+        </>
       ) : null}
-    </View>
+    </>
   );
 }
 

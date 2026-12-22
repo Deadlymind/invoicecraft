@@ -6,7 +6,8 @@ import { languages } from "@/app/language";
 import { t } from "@/i18n";
 import { fileName, save, toast } from "@/kit";
 import { CURRENCIES, currencyName, currencyStyle } from "@/lib/currencies";
-import { ZERO, computeTotals, formatMoney, formatPercent, parseDecimal, reformatAmount } from "@/lib/money";
+import { withCurrency } from "@/lib/documents";
+import { ZERO, computeTotals, formatMoney, formatPercent, parseDecimal } from "@/lib/money";
 import { documentPdf, warmUpPdf } from "@/lib/pdf-export";
 import type { InvoiceDocument, LineItem } from "@/lib/types";
 import { localizedDocument } from "@/lib/builtins";
@@ -41,11 +42,7 @@ export function OpenInvoice({ doc, words, onChange, shown }: Props) {
   const plain = (value: typeof ZERO) => formatMoney(value, doc.currency, { showSymbol: false });
   const setLine = (id: string, patch: Partial<LineItem>) => onChange({ ...doc, items: doc.items.map((item) => (item.id === id ? { ...item, ...patch } : item)) });
   /** Another currency or language brings its own way of writing amounts. What was typed keeps its value. */
-  const restyle = (code: string, chosen: string) => {
-    const currency = currencyStyle(code, chosen || words.lang);
-    const items = doc.items.map((item) => ({ ...item, unitPrice: reformatAmount(item.unitPrice, format, currency.numberFormat), quantity: reformatAmount(item.quantity, format, currency.numberFormat) }));
-    onChange({ ...doc, currency, language: chosen, items });
-  };
+  const restyle = (code: string, chosen: string) => onChange({ ...withCurrency(doc, currencyStyle(code, chosen || words.lang)), language: chosen });
   const speak = (chosen: string) => {
     restyle(doc.currency.code, chosen);
     loadWords(chosen).catch(() => toast.error(t("The language could not be loaded. Check your connection and try again.")));

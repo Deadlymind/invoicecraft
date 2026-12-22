@@ -67,15 +67,16 @@ export function parseDecimal(input: string | number | null | undefined, format?:
   }
 }
 
+const decimalMark = (format: NumberFormat): string => (format === "dot-comma" || format === "space-comma" ? "," : ".");
+
 /** Rewrites a typed amount so it keeps its value when the document's number format changes. */
 export function reformatAmount(input: string, from: NumberFormat, to: NumberFormat): string {
   if (from === to || !/[.,]/.test(input)) return input;
   const v = parseDecimal(input, from);
-  if (v === null) return input;
-  const same = parseDecimal(input, to);
-  if (same !== null && same.equals(v)) return input;
-  const s = v.toFixed();
-  return to === "dot-comma" || to === "space-comma" ? s.replace(".", ",") : s;
+  if (v === null || (decimalMark(from) === decimalMark(to) && parseDecimal(input, to)?.equals(v))) return input;
+  // The digits stay the way they were typed, so 64.50 becomes 64,50. Only marks between thousands go.
+  const digits = input.trim().replace(",", ".");
+  return (/^\d+\.\d+$/.test(digits) && v.equals(digits) ? digits : v.toFixed()).replace(".", decimalMark(to));
 }
 
 /** Nothing at all is fine: an empty field counts as zero. Letters are not. */

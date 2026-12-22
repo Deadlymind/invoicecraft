@@ -3,7 +3,7 @@ import { plural, t } from "@/i18n";
 import { daysBetween, formatDate } from "@/lib/dates";
 import type { Entry, Standing } from "@/lib/ledger";
 
-const ICONS: Record<Standing, LucideIcon> = { late: CircleAlert, open: Clock3, waiting: Hourglass, draft: PencilLine, accepted: ThumbsUp, expired: TimerOff, paid: CircleCheck, cancelled: Ban };
+export const STANDING_ICONS: Record<Standing, LucideIcon> = { late: CircleAlert, open: Clock3, waiting: Hourglass, draft: PencilLine, accepted: ThumbsUp, expired: TimerOff, paid: CircleCheck, cancelled: Ban };
 
 /** Where a document stands today, in a few words. */
 export function standingText({ doc, standing, daysLate }: Entry, today: string, lang: string): string {
@@ -29,7 +29,7 @@ export function standingText({ doc, standing, daysLate }: Entry, today: string, 
 }
 
 export function StandingMark({ entry, today, lang }: { entry: Entry; today: string; lang: string }) {
-  const Icon = ICONS[entry.standing];
+  const Icon = STANDING_ICONS[entry.standing];
   return (
     <span className={`standing is-${entry.standing}`} translate="no">
       <Icon size={17} strokeWidth={2} aria-hidden="true" />
