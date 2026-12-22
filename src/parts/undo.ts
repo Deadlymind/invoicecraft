@@ -24,8 +24,14 @@ const listen = (tell: () => void) => {
   };
 };
 
+interface Details {
+  description?: string;
+  /** The document it is about. A newer message about the same one takes the place of the older. */
+  about?: string;
+}
+
 /** Says what happened. The message offers the way back for some seconds, and the keyboard as long as the app is open. */
-export function sayWithUndo(text: string, back: () => void, description?: string): void {
+export function sayWithUndo(text: string, back: () => void, { description, about }: Details = {}): void {
   const step: Step = {
     message: "",
     back: () => {
@@ -38,7 +44,7 @@ export function sayWithUndo(text: string, back: () => void, description?: string
       }
     },
   };
-  step.message = toast.success(text, { description, action: { label: t("Undo"), onClick: step.back } });
+  step.message = toast.success(text, { id: about ? `undo-${about}` : undefined, description, action: { label: t("Undo"), onClick: step.back } });
   keep([...steps, step]);
 }
 

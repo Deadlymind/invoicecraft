@@ -94,6 +94,18 @@ describe("one document leads to the next", () => {
     undo();
     expect(store.getDocument("one")).toMatchObject({ status: "sent", paidOn: "" });
   });
+  test("taking back an older change leaves a newer status alone", async () => {
+    const store = await visit();
+    store.saveDocument(own());
+    const paid = store.setDocumentStatus("one", "paid");
+    const cancelled = store.setDocumentStatus("one", "cancelled");
+    paid();
+    expect(store.getDocument("one")?.status).toBe("cancelled");
+    cancelled();
+    expect(store.getDocument("one")?.status).toBe("paid");
+    paid();
+    expect(store.getDocument("one")).toMatchObject({ status: "sent", paidOn: "" });
+  });
   test("a new one starts with the details of the last, but never with those of the example", async () => {
     const store = await visit();
     store.saveDocument(own());

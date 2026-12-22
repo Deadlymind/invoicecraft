@@ -56,7 +56,7 @@ async function openFiles(files: File[]): Promise<void> {
         undo();
         if (defaults) dropProfile(defaults);
       };
-      if (added || updated || defaults) sayWithUndo(text, back, description);
+      if (added || updated || defaults) sayWithUndo(text, back, { description });
       else toast(text, { description });
     } catch (error) {
       toast.error(t("{file} could not be opened.", { file: file.name }), {

@@ -131,10 +131,6 @@ body {
   font: 400 1.0625rem/1.55 var(--text);
   -webkit-font-smoothing: antialiased;
 }
-/* A window of the kit leaves the strip of the scrollbar as it is. It gets as dark as the page beside it. */
-html:has(.k-sheet[open]) {
-  background: color-mix(in srgb, var(--ground) 48%, rgb(8 10 16));
-}
 main {
   flex: 1;
 }

@@ -185,14 +185,15 @@ export function repeatNextMonth(id: string, lang: string): InvoiceDocument | nul
   return copy;
 }
 
-/** Changes the status and returns what undoes it. */
+/** Changes the status and returns what undoes it. A status that has been changed again since then stays. */
 export function setDocumentStatus(id: string, status: DocumentStatus): () => void {
   const before = getDocument(id);
   if (!before) return () => undefined;
-  saveDocument(withStatus(before, status, todayIso()));
+  const after = withStatus(before, status, todayIso());
+  saveDocument(after);
   return () => {
     const now = getDocument(id);
-    if (now) saveDocument({ ...now, status: before.status, paidOn: before.paidOn });
+    if (now?.status === after.status) saveDocument({ ...now, status: before.status, paidOn: before.paidOn });
   };
 }
 

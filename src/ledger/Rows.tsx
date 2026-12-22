@@ -40,7 +40,7 @@ const addressOf = (entry: Entry, example: boolean): string => (example ? `/edito
 
 function changeStatus(entry: Entry, status: DocumentStatus, message: string): void {
   try {
-    sayWithUndo(message, setDocumentStatus(entry.doc.id, status));
+    sayWithUndo(message, setDocumentStatus(entry.doc.id, status), { about: entry.doc.id });
   } catch (error) {
     sayWhy(error, "Could not save the document.");
   }

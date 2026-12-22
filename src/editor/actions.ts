@@ -77,7 +77,7 @@ export function useActions({ doc, example = false, flush, onReminder, onEInvoice
           try {
             const back = deleteDocument(doc.id);
             router.push("/app/");
-            sayWithUndo(t("Deleted {document}", { document: `${t(docTypeLabel(doc.type))} ${doc.number}`.trim() }), back);
+            sayWithUndo(t("Deleted {document}", { document: `${t(docTypeLabel(doc.type))} ${doc.number}`.trim() }), back, { about: doc.id });
           } catch (error) {
             sayWhy(error, "Could not save the document.");
           }

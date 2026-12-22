@@ -525,6 +525,16 @@ test("the ledger adds up, and a paid invoice moves the sums", async ({ page }) =
   await page.keyboard.press("ControlOrMeta+z");
   await expect(page.locator(".row.is-late")).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0);
+  // After a second change of the same invoice there is one message, about the newer one. The keys go back step by step.
+  await page.locator(".row.is-late").getByRole("button", { name: "Mark as paid" }).click();
+  await page.locator(".row.is-paid").getByRole("button", { name: /^More actions/ }).click();
+  await page.getByRole("menuitem", { name: "Back to draft" }).click();
+  await expect(page.locator(".row.is-draft")).toHaveCount(1);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator(".row.is-paid")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(page.locator(".row.is-late")).toHaveCount(1);
 
   // Search, a dead end, and the way out of it.
   await page.keyboard.press("/");
