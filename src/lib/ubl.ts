@@ -107,6 +107,72 @@ export function ublInvoice(doc: InvoiceDocument): string {
   const notes = [doc.subject, doc.notes].map((text) => text.trim()).filter(Boolean);
   const usedTaxes = totals.taxes.map((used) => byId.get(used.id)).filter((tax): tax is TaxRate => Boolean(tax));
 
+  // The order of the elements is part of the standard.
+  const children: Child[] = [
+    cbc("UBLVersionID", "2.1"),
+    cbc("ID", doc.number),
+    cbc("IssueDate", doc.issueDate),
+    cbc("DueDate", doc.dueDate),
+    cbc("InvoiceTypeCode", doc.type === "proforma" ? "325" : "380"),
+    ...notes.map((note) => cbc("Note", note)),
+    cbc("DocumentCurrencyCode", currencyID),
+    doc.reference.trim() ? cac("OrderReference", cbc("ID", doc.reference)) : null,
+    cac("AccountingSupplierParty", partyNode(doc.business)),
+    cac("AccountingCustomerParty", partyNode(doc.client)),
+    account
+      ? cac(
+          "PaymentMeans",
+          // 58 is a SEPA credit transfer, 30 any other one.
+          cbc("PaymentMeansCode", iban && currencyID === "EUR" ? "58" : "30"),
+          cbc("PaymentDueDate", doc.dueDate),
+          cbc("PaymentID", doc.number),
+          cac(
+            "PayeeFinancialAccount",
+            cbc("ID", account),
+            cbc("Name", accountHolder.trim() || doc.business.name),
+            branch || bankName.trim() ? cac("FinancialInstitutionBranch", cbc("ID", branch), cbc("Name", bankName)) : null,
+          ),
+        )
+      : null,
+    cac("PaymentTerms", cbc("Note", doc.terms)),
+    totals.documentDiscount.isZero()
+      ? null
+      : cac("AllowanceCharge", cbc("ChargeIndicator", "false"), cbc("AllowanceChargeReason", "Discount"), money("Amount", totals.documentDiscount), money("BaseAmount", totals.subtotal), ...usedTaxes.map((tax) => category("TaxCategory", tax))),
+    totals.shipping.isZero() ? null : cac("AllowanceCharge", cbc("ChargeIndicator", "true"), cbc("AllowanceChargeReason", "Shipping and fees"), money("Amount", totals.shipping)),
+    cac(
+      "TaxTotal",
+      money("TaxAmount", totals.taxTotal),
+      ...totals.taxes.map((used) => {
+        const tax = byId.get(used.id);
+        return tax ? cac("TaxSubtotal", money("TaxableAmount", used.base), money("TaxAmount", used.amount), category("TaxCategory", tax)) : null;
+      }),
+    ),
+    cac(
+      "LegalMonetaryTotal",
+      money("LineExtensionAmount", totals.subtotal),
+      money("TaxExclusiveAmount", totals.taxableAmount.plus(totals.shipping)),
+      money("TaxInclusiveAmount", totals.total),
+      totals.documentDiscount.isZero() ? null : money("AllowanceTotalAmount", totals.documentDiscount),
+      totals.shipping.isZero() ? null : money("ChargeTotalAmount", totals.shipping),
+      totals.amountPaid.isZero() ? null : money("PrepaidAmount", totals.amountPaid),
+      money("PayableAmount", totals.balanceDue),
+    ),
+    ...doc.items.map((item, i) => {
+      const line = totals.lines[i];
+      const taxes = item.taxIds.map((id) => byId.get(id)).filter((tax): tax is TaxRate => Boolean(tax));
+      return cac(
+        "InvoiceLine",
+        cbc("ID", String(i + 1)),
+        cbc("InvoicedQuantity", line.quantity.toFixed(), { unitCode: unitCode(item.unit) }),
+        money("LineExtensionAmount", line.net),
+        line.discountAmount.isZero()
+          ? null
+          : cac("AllowanceCharge", cbc("ChargeIndicator", "false"), cbc("AllowanceChargeReason", "Discount"), cbc("MultiplierFactorNumeric", line.discountPercent.toFixed()), money("Amount", line.discountAmount), money("BaseAmount", line.gross)),
+        cac("Item", cbc("Description", item.details), cbc("Name", item.description.trim() || `${i + 1}`), ...taxes.map((tax) => category("ClassifiedTaxCategory", tax))),
+        cac("Price", cbc("PriceAmount", line.unitPrice.toFixed(), { currencyID })),
+      );
+    }),
+  ];
   const root: Node = {
     name: "Invoice",
     attributes: {
@@ -114,72 +180,7 @@ export function ublInvoice(doc: InvoiceDocument): string {
       "xmlns:cac": "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2",
       "xmlns:cbc": "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2",
     },
-    // The order of the elements is part of the standard.
-    children: [
-      cbc("UBLVersionID", "2.1"),
-      cbc("ID", doc.number),
-      cbc("IssueDate", doc.issueDate),
-      cbc("DueDate", doc.dueDate),
-      cbc("InvoiceTypeCode", doc.type === "proforma" ? "325" : "380"),
-      ...notes.map((note) => cbc("Note", note)),
-      cbc("DocumentCurrencyCode", currencyID),
-      doc.reference.trim() ? cac("OrderReference", cbc("ID", doc.reference)) : null,
-      cac("AccountingSupplierParty", partyNode(doc.business)),
-      cac("AccountingCustomerParty", partyNode(doc.client)),
-      account
-        ? cac(
-            "PaymentMeans",
-            // 58 is a SEPA credit transfer, 30 any other one.
-            cbc("PaymentMeansCode", iban && currencyID === "EUR" ? "58" : "30"),
-            cbc("PaymentDueDate", doc.dueDate),
-            cbc("PaymentID", doc.number),
-            cac(
-              "PayeeFinancialAccount",
-              cbc("ID", account),
-              cbc("Name", accountHolder.trim() || doc.business.name),
-              branch || bankName.trim() ? cac("FinancialInstitutionBranch", cbc("ID", branch), cbc("Name", bankName)) : null,
-            ),
-          )
-        : null,
-      cac("PaymentTerms", cbc("Note", doc.terms)),
-      totals.documentDiscount.isZero()
-        ? null
-        : cac("AllowanceCharge", cbc("ChargeIndicator", "false"), cbc("AllowanceChargeReason", "Discount"), money("Amount", totals.documentDiscount), money("BaseAmount", totals.subtotal), ...usedTaxes.map((tax) => category("TaxCategory", tax))),
-      totals.shipping.isZero() ? null : cac("AllowanceCharge", cbc("ChargeIndicator", "true"), cbc("AllowanceChargeReason", "Shipping and fees"), money("Amount", totals.shipping)),
-      cac(
-        "TaxTotal",
-        money("TaxAmount", totals.taxTotal),
-        ...totals.taxes.map((used) => {
-          const tax = byId.get(used.id);
-          return tax ? cac("TaxSubtotal", money("TaxableAmount", used.base), money("TaxAmount", used.amount), category("TaxCategory", tax)) : null;
-        }),
-      ),
-      cac(
-        "LegalMonetaryTotal",
-        money("LineExtensionAmount", totals.subtotal),
-        money("TaxExclusiveAmount", totals.taxableAmount.plus(totals.shipping)),
-        money("TaxInclusiveAmount", totals.total),
-        totals.documentDiscount.isZero() ? null : money("AllowanceTotalAmount", totals.documentDiscount),
-        totals.shipping.isZero() ? null : money("ChargeTotalAmount", totals.shipping),
-        totals.amountPaid.isZero() ? null : money("PrepaidAmount", totals.amountPaid),
-        money("PayableAmount", totals.balanceDue),
-      ),
-      ...doc.items.map((item, i) => {
-        const line = totals.lines[i];
-        const taxes = item.taxIds.map((id) => byId.get(id)).filter((tax): tax is TaxRate => Boolean(tax));
-        return cac(
-          "InvoiceLine",
-          cbc("ID", String(i + 1)),
-          cbc("InvoicedQuantity", line.quantity.toFixed(), { unitCode: unitCode(item.unit) }),
-          money("LineExtensionAmount", line.net),
-          line.discountAmount.isZero()
-            ? null
-            : cac("AllowanceCharge", cbc("ChargeIndicator", "false"), cbc("AllowanceChargeReason", "Discount"), cbc("MultiplierFactorNumeric", line.discountPercent.toFixed()), money("Amount", line.discountAmount), money("BaseAmount", line.gross)),
-          cac("Item", cbc("Description", item.details), cbc("Name", item.description.trim() || `${i + 1}`), ...taxes.map((tax) => category("ClassifiedTaxCategory", tax))),
-          cac("Price", cbc("PriceAmount", line.unitPrice.toFixed(), { currencyID })),
-        );
-      }),
-    ].filter(isWanted),
+    children: children.filter(isWanted),
   };
   return `<?xml version="1.0" encoding="UTF-8"?>\n${print(root)}\n`;
 }
