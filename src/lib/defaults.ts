@@ -19,10 +19,10 @@ import type {
   TemplateId,
 } from "./types";
 
-export const DOC_TYPES: { value: DocumentType; label: string; prefix: string }[] = [
-  { value: "invoice", label: "Invoice", prefix: "INV-" },
-  { value: "quote", label: "Quotation", prefix: "QUO-" },
-  { value: "proforma", label: "Proforma Invoice", prefix: "PRO-" },
+export const DOC_TYPES: { value: DocumentType; label: string; plural: string; prefix: string }[] = [
+  { value: "invoice", label: "Invoice", plural: "Invoices", prefix: "INV-" },
+  { value: "quote", label: "Quotation", plural: "Quotations", prefix: "QUO-" },
+  { value: "proforma", label: "Proforma Invoice", plural: "Proforma invoices", prefix: "PRO-" },
 ];
 
 export const STATUSES: { value: DocumentStatus; label: string }[] = [

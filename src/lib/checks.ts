@@ -45,7 +45,7 @@ export function reviewDocument(doc: InvoiceDocument, others: readonly InvoiceDoc
     const unreadable = !isValidDecimal(item.quantity, amounts) || !isValidDecimal(item.unitPrice, amounts) || !isValidDecimal(item.discount);
     if (unreadable) say(`number-${item.id}`, "items", t("A number in line {line} cannot be read, so it counts as zero.", where), index);
   });
-  if (![doc.shipping, doc.amountPaid].every((value) => isValidDecimal(value, amounts)) || !isValidDecimal(doc.discount.value) || !doc.taxes.every((tax) => isValidDecimal(tax.rate))) {
+  if (![doc.shipping, doc.amountPaid].every((value) => isValidDecimal(value, amounts)) || !isValidDecimal(doc.discount.value, doc.discount.type === "fixed" ? amounts : undefined) || !doc.taxes.every((tax) => isValidDecimal(tax.rate))) {
     say("totals", "totals", t("A number in the totals cannot be read, so it counts as zero."));
   }
   const totals = computeTotals(doc);

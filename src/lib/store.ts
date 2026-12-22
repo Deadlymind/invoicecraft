@@ -78,7 +78,8 @@ function saveMarkers(key: string, value: unknown) {
   }
 }
 
-function subscribe(listener: () => void) {
+/** Tells when documents or defaults changed, here or in another tab. */
+export function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);

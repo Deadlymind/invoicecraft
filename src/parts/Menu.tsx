@@ -2,7 +2,7 @@
 
 import { Check, type LucideIcon } from "lucide-react";
 import { createContext, type KeyboardEvent, type ReactNode, use, useId, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { useHydrated } from "@/lib/store";
 
 const CloseMenu = createContext<() => void>(() => undefined);
@@ -70,6 +70,8 @@ export function Menu({ label, button, className = "btn", children }: MenuProps) 
             aria-label={label}
             className="menu"
             onKeyDown={move}
+            // Filled before it is shown, so that it can be measured and placed.
+            onBeforeToggle={(event) => event.newState === "open" && flushSync(() => setOpen(true))}
             onToggle={(event) => {
               const opened = event.newState === "open";
               setOpen(opened);
@@ -78,7 +80,7 @@ export function Menu({ label, button, className = "btn", children }: MenuProps) 
               items()[0]?.focus();
             }}
           >
-            <CloseMenu value={() => popup.current?.hidePopover()}>{children}</CloseMenu>
+            {open && <CloseMenu value={() => popup.current?.hidePopover()}>{children}</CloseMenu>}
           </div>,
           document.body,
         )}

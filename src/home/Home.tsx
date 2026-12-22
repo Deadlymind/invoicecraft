@@ -5,7 +5,10 @@ import { addDaysIso } from "@/lib/dates";
 import { openInvoice } from "@/lib/sample";
 import type { InvoiceDocument } from "@/lib/types";
 import { useToday, useWords } from "@/parts/hooks";
+import { Designs } from "./Designs";
+import { Journey } from "./Journey";
 import { OpenInvoice } from "./OpenInvoice";
+import { Year } from "./Year";
 import "./home.css";
 
 /** `built` is the day the page was built, for the first picture. */
@@ -27,25 +30,27 @@ export function Home({ built }: { built: string }) {
       setShown("winding");
       setDraft((now) => ({ ...now, items: now.items.map((item) => (item.id === "winding" ? { ...item, quantity: "13" } : item)) }));
     };
-    const first = window.setTimeout(add, 900);
-    const then = window.setTimeout(() => setShown(null), 2300);
+    const first = window.setTimeout(add, 2600);
+    const then = window.setTimeout(() => setShown(null), 4200);
     return () => {
       window.clearTimeout(first);
       window.clearTimeout(then);
     };
   }, []);
 
+  const change = (next: InvoiceDocument) => {
+    touched.current = true;
+    setDraft(next);
+  };
+
   return (
-    <div className="wrap">
-      <OpenInvoice
-        doc={doc}
-        words={words}
-        shown={shown}
-        onChange={(next) => {
-          touched.current = true;
-          setDraft(next);
-        }}
-      />
-    </div>
+    <>
+      <div className="wrap">
+        <OpenInvoice doc={doc} words={words} shown={shown} onChange={change} />
+      </div>
+      <Journey built={built} />
+      <Year built={built} />
+      <Designs doc={doc} words={words} onChange={change} />
+    </>
   );
 }

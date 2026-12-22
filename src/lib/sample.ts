@@ -6,7 +6,7 @@ import type { DocumentStatus, DocumentType, InvoiceDocument, LineItem, Party } f
 
 /**
  * The workshop on the front page and in the empty ledger. Nobody in it exists: the addresses end in
- * ".example", and the account belongs to a bank code that was never given out, so nothing can be paid to it.
+ * ".example", and the account is the published example for Ireland in the IBAN registry, so nobody can be paid by mistake.
  */
 export const SAMPLE_BUSINESS = "Odd Hours Clock Repair";
 const WORKSHOP: InvoiceDocument["business"] = {
@@ -22,7 +22,7 @@ const WORKSHOP: InvoiceDocument["business"] = {
 const ACCOUNT: InvoiceDocument["payment"] = {
   bankName: "Bank of Ballytock",
   accountHolder: SAMPLE_BUSINESS,
-  accountNumber: "IE54 ZZZZ 0000 0000 0024 60",
+  accountNumber: "IE29 AIBK 9311 5212 3456 78",
   swift: "",
   routing: "",
   paymentLink: "",

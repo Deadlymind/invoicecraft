@@ -7,7 +7,7 @@
   --edge: var(--sheet);
   max-width: var(--wide);
   margin-inline: auto;
-  padding: clamp(18px, 2.7vw, 40px) clamp(18px, 3.6vw, 54px) clamp(20px, 2.6vw, 36px);
+  padding: clamp(18px, 2.1vw, 32px) clamp(18px, 3.6vw, 54px) clamp(20px, 2.4vw, 34px);
   background: var(--sheet);
   /* The sheets below it in the pad. */
   box-shadow: 6px 6px 0 -1px var(--edge), 6px 6px 0 0 var(--rule), 12px 12px 0 -1px var(--edge), 12px 12px 0 0 var(--rule);
@@ -32,8 +32,7 @@
   justify-content: space-between;
   gap: 12px 32px;
 }
-.open-from,
-.open-kind {
+.open-from {
   display: grid;
   align-content: start;
   gap: 2px;
@@ -41,56 +40,33 @@
 .open-from strong {
   font: 700 1.3rem/1.25 var(--display);
 }
-.open-from span,
-.open-kind bdi {
+.open-from span {
   color: var(--muted);
   font-size: 0.98rem;
 }
 .open-kind {
-  grid-template-columns: auto auto;
-  justify-items: end;
-  align-items: baseline;
-  column-gap: 14px;
+  font: 700 clamp(1.7rem, 1.2rem + 1.4vw, 2.5rem)/1.1 var(--display);
+  color: var(--accent);
   text-align: end;
 }
-.open-kind strong {
-  grid-column: 1 / -1;
-  font: 700 clamp(1.7rem, 1.2rem + 1.4vw, 2.5rem)/1.05 var(--display);
-  color: var(--accent);
-}
-.open-kind bdi {
-  font-weight: 500;
-  color: var(--ink);
-}
 
-/* What can be changed has a tint and a line under it, like the blank fields of a printed form. */
-.open-select select,
 .open-number {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 0 10px;
   border: 0;
   border-bottom: 1.5px solid var(--field);
   border-radius: 0;
   background: var(--tint);
   color: inherit;
   font: inherit;
+  text-align: right;
   transition: background-color var(--quick);
 }
-.open-select select {
-  max-width: 100%;
-  padding: 3px 6px;
-  font-weight: 500;
-  cursor: pointer;
-}
-.open-number {
-  width: 100%;
-  min-width: 0;
-  height: 40px;
-  padding: 0 10px;
-  text-align: right;
-}
-:is(.open-select select, .open-number):hover {
+.open-number:hover {
   background: var(--ground);
 }
-:is(.open-select select, .open-number):focus-visible,
 .open-number:focus {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
@@ -105,12 +81,15 @@
 .open-facts {
   display: flex;
   flex-wrap: wrap;
-  margin: clamp(14px, 1.8vw, 24px) 0 0;
+  margin: clamp(12px, 1.1vw, 16px) 0 0;
   border-top: 1.5px solid var(--ink);
 }
 .open-facts > div {
-  padding: 9px 22px 0;
+  padding: 8px 20px 0;
   border-inline-start: 1px solid var(--hair);
+}
+.open-facts > div:last-child {
+  padding-inline-end: 0;
 }
 .open-facts > div:first-child {
   flex: 1;
@@ -161,8 +140,8 @@
   padding-inline-end: 14px;
 }
 .open-row-head {
-  border-block: 1.5px solid var(--ink) 1px;
-  border-bottom-color: var(--ink);
+  border-top: 1.5px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
   font-weight: 600;
   font-size: 0.95rem;
 }
@@ -188,7 +167,7 @@
 .open-foot {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(380px, 470px);
-  gap: 0 clamp(28px, 4vw, 64px);
+  gap: 0 clamp(24px, 3vw, 40px);
 }
 .open-sums {
   margin: 0;
@@ -233,29 +212,30 @@
   padding-inline: 2px 12px;
   font-weight: 600;
 }
-.open-total select {
-  width: 5.1em;
-  font-size: 0.95rem;
-}
 .open-total dd {
   padding: 8px 0 8px;
   border: 0;
   background: none;
-  font: 700 clamp(2.4rem, 1.4rem + 2.9vw, 4.1rem)/1.1 var(--display);
-  letter-spacing: -0.02em;
   color: var(--accent);
+  container-type: inline-size;
+}
+/* A long amount is set smaller, so that it always stays on one line. */
+.open-total .rolling {
+  font: 700 min(clamp(2.4rem, 1.4rem + 2.9vw, 4.1rem), calc(100cqi / (var(--letters) * 0.62))) / 1.1 var(--display);
+  letter-spacing: -0.02em;
 }
 .open-notes {
   display: flex;
-  gap: clamp(16px, 2vw, 28px);
-  padding-top: 24px;
+  gap: 24px;
+  padding-top: 22px;
 }
 .open-code {
   flex: none;
   margin: 0;
-  width: 128px;
+  width: 124px;
   text-align: center;
   font-size: 0.88rem;
+  line-height: 1.3;
   color: var(--muted);
 }
 .open-code svg {
@@ -282,20 +262,20 @@
   flex-wrap: wrap;
   gap: 10px;
 }
+.open-actions .btn {
+  padding-inline: 16px;
+}
 /* The one thing the page does by itself: it changes a number, so that everybody sees what follows. */
-.open-row[data-shown] .open-number {
+.open-row[data-shown] .open-quantity .open-number {
   background: var(--ground);
   border-color: var(--accent);
 }
 
-@media (min-width: 861px) and (max-height: 820px) {
-  .open-facts {
-    display: none;
-  }
+/* On a low screen the headline goes on one line, and the total stays in sight. */
+@media (min-width: 1100px) and (max-height: 830px) {
   .open-sheet h1 {
-    margin-top: 14px;
-    padding-top: 14px;
-    border-top: 1.5px solid var(--ink);
+    margin-block: 20px 14px;
+    font-size: 3.2rem;
   }
 }
 @media (max-width: 1080px) {
@@ -327,8 +307,12 @@
   .open-sheet {
     margin-inline: calc(var(--side) * -1 + 8px) calc(var(--side) * -1 + 20px);
   }
-  .open-facts > div:not(:first-child) {
+  .open-facts > div:not(:first-child, .open-language) {
     display: none;
+  }
+  .open-language {
+    border: 0 !important;
+    padding-inline-start: 12px !important;
   }
   .open-facts {
     margin-top: 12px;
@@ -339,9 +323,6 @@
   }
   .open-from span {
     display: none;
-  }
-  .open-kind {
-    row-gap: 4px;
   }
   /* Each line of the table becomes a small block of its own. */
   .open-row-head {
@@ -360,7 +341,8 @@
     padding-block: 10px;
   }
   .open-row > *,
-  .open-row > * + * {
+  .open-row > * + *,
+  .open-row > :last-child {
     padding: 0;
     border: 0;
     background: none;
@@ -411,13 +393,233 @@
   .open-percent {
     height: 44px;
   }
-  .open-total select {
-    height: 40px;
-  }
   .open-notes {
     flex-direction: column;
   }
   .open-actions .btn {
     width: 100%;
+  }
+}
+
+/* From the offer to the money: one document that changes its stamp ------ */
+
+.journey {
+  margin-top: clamp(28px, 5vw, 72px);
+  padding-top: clamp(48px, 7vw, 100px);
+  background: var(--night);
+  color: var(--on-night);
+  overflow: hidden;
+}
+.journey > .wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 0 clamp(32px, 6vw, 96px);
+}
+.journey :focus-visible {
+  outline-color: var(--on-night);
+}
+.journey-words {
+  padding-bottom: clamp(40px, 6vw, 88px);
+}
+.journey ol {
+  margin: clamp(24px, 3vw, 44px) 0 0;
+  padding: 0;
+  list-style: none;
+  border-bottom: 1px solid var(--night-line);
+}
+.journey li {
+  border-top: 1px solid var(--night-line);
+}
+.journey li[aria-current] {
+  padding-block: 18px 24px;
+}
+.journey li p {
+  max-width: 44ch;
+  margin-block: 8px 18px;
+}
+.journey .btn {
+  border-color: var(--on-night);
+  background: var(--on-night);
+  color: var(--night);
+}
+.dark .journey .btn {
+  color: #24132a;
+}
+.journey .btn:hover {
+  background: #fff;
+}
+.journey-step {
+  display: block;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 0;
+  border: 0;
+  background: transparent;
+  font: 700 1.35rem/1.25 var(--display);
+  text-align: start;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 0.25em;
+  transition: text-decoration-color var(--quick);
+}
+.journey-step:hover {
+  text-decoration-color: currentColor;
+}
+.journey-paper {
+  align-self: end;
+  height: clamp(440px, 48vw, 640px);
+}
+.journey-paper[data-moved] .doc-stamp {
+  animation: stamp-down 0.26s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+@keyframes stamp-down {
+  from {
+    transform: rotate(-3deg) scale(2);
+    opacity: 0;
+  }
+}
+
+/* The year as a ledger ------------------------------------------------- */
+
+.year {
+  padding-top: clamp(64px, 9vw, 130px);
+}
+.year-words {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  align-items: end;
+  gap: 14px clamp(24px, 5vw, 80px);
+  margin-bottom: clamp(24px, 3vw, 44px);
+}
+.year-more {
+  margin-top: 34px;
+}
+
+/* The same invoice in four designs -------------------------------------- */
+
+.looks {
+  padding-top: clamp(64px, 9vw, 130px);
+}
+.looks-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 20px 40px;
+}
+.looks-head h2 {
+  max-width: 17ch;
+}
+.looks-colours {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.looks ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(28px, 3.4vw, 48px) clamp(20px, 3vw, 44px);
+  margin: clamp(24px, 3vw, 44px) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.look-sheet {
+  aspect-ratio: 60 / 41;
+  overflow: hidden;
+  background: #fff;
+  border-bottom: 1.5px solid var(--ink);
+}
+.look-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 20px;
+  padding-top: 10px;
+}
+
+/* Where the data stays, questions, and the way in ------------------------ */
+
+.closing {
+  padding-top: clamp(64px, 9vw, 130px);
+}
+.closing > .wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 40px clamp(32px, 6vw, 96px);
+}
+.closing-words {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: 20px;
+}
+.closing-words .btn {
+  margin-top: 10px;
+}
+.closing-questions {
+  align-self: start;
+  border-top: 1.5px solid var(--ink);
+}
+.closing-questions details {
+  border-bottom: 1px solid var(--rule);
+}
+.closing-questions summary {
+  position: relative;
+  padding-block: 16px;
+  padding-inline-end: 40px;
+  font: 700 1.16rem/1.35 var(--display);
+  list-style: none;
+  cursor: pointer;
+}
+.closing-questions summary::-webkit-details-marker {
+  display: none;
+}
+.closing-questions summary::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  inset-inline-end: 8px;
+  width: 10px;
+  height: 10px;
+  margin-top: -8px;
+  border: solid var(--accent);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  transition: transform var(--quick);
+}
+.closing-questions [open] summary::after {
+  margin-top: -2px;
+  transform: rotate(225deg);
+}
+.closing-questions summary:hover {
+  color: var(--accent);
+}
+.closing-questions details p {
+  max-width: 62ch;
+  padding-bottom: 20px;
+}
+.closing-questions > a {
+  display: inline-block;
+  margin-top: 18px;
+  padding-block: 6px;
+}
+
+@media (max-width: 900px) {
+  .journey > .wrap,
+  .year-words,
+  .closing > .wrap {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .journey-words {
+    padding-bottom: 32px;
+  }
+  .journey-paper {
+    height: min(440px, 104vw);
+  }
+}
+@media (max-width: 640px) {
+  .looks ul {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

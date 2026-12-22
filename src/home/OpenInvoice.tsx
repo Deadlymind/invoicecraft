@@ -1,23 +1,21 @@
 "use client";
 
 import { Download, Minus, PenLine, Plus } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { type CSSProperties, useState } from "react";
 import { languages } from "@/app/language";
 import { t } from "@/i18n";
 import { fileName, save, toast } from "@/kit";
 import { CURRENCIES, currencyName, currencyStyle } from "@/lib/currencies";
-import { newId } from "@/lib/ids";
 import { ZERO, computeTotals, formatMoney, formatPercent, parseDecimal, reformatAmount } from "@/lib/money";
 import { documentPdf, warmUpPdf } from "@/lib/pdf-export";
-import { getDocuments, saveDocument } from "@/lib/store";
-import { nextDocumentNumber } from "@/lib/defaults";
 import type { InvoiceDocument, LineItem } from "@/lib/types";
 import { localizedDocument } from "@/lib/builtins";
 import { buildDocView, documentFileName } from "@/lib/view-model";
 import { loadWords, type Words } from "@/lib/words";
 import { TypedNumber } from "@/paper/edit";
 import { Rolling } from "@/parts/Rolling";
+import { ShortSelect } from "@/parts/ShortSelect";
+import { useTake } from "./take";
 
 interface Props {
   doc: InvoiceDocument;
@@ -32,7 +30,7 @@ interface Props {
  * it, set large enough to work on. Its subject line is the headline of the page.
  */
 export function OpenInvoice({ doc, words, onChange, shown }: Props) {
-  const router = useRouter();
+  const take = useTake();
   const [making, setMaking] = useState(false);
   const view = buildDocView(doc, words);
   const tax = doc.taxes[0];
@@ -68,18 +66,6 @@ export function OpenInvoice({ doc, words, onChange, shown }: Props) {
       setMaking(false);
     }
   };
-  const openInEditor = () => {
-    const mine = getDocuments();
-    // Somebody who already has an invoice 42 gets the next number.
-    const taken = mine.some((other) => other.type === doc.type && other.number === doc.number);
-    try {
-      const now = new Date().toISOString();
-      const saved = saveDocument({ ...doc, id: newId(), number: taken ? nextDocumentNumber(doc.type, mine) : doc.number, status: "draft", createdAt: now });
-      router.push(`/editor/?id=${saved.id}`);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("Could not save to browser storage."));
-    }
-  };
 
   return (
     <section className="open-invoice" aria-label={t("An invoice you can change")}>
@@ -89,20 +75,7 @@ export function OpenInvoice({ doc, words, onChange, shown }: Props) {
             <strong>{view.business.name}</strong>
             <span>{view.business.lines.slice(1, 3).join(", ")}</span>
           </div>
-          <div className="open-kind">
-            <strong>{view.title}</strong>
-            <bdi>{view.number}</bdi>
-            <label className="open-select">
-              <span className="visually-hidden">{t("Language of the invoice")}</span>
-              <select value={language} onChange={(event) => speak(event.target.value)}>
-                {Object.entries(languages).map(([code, name]) => (
-                  <option key={code} value={code} lang={code}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
+          <strong className="open-kind">{view.title}</strong>
         </header>
 
         <dl className="open-facts">
@@ -112,12 +85,30 @@ export function OpenInvoice({ doc, words, onChange, shown }: Props) {
               <strong>{view.client.name}</strong>, {view.client.lines.slice(1, 3).join(", ")}
             </dd>
           </div>
+          <div>
+            <dt>{view.labels.number}</dt>
+            <dd>
+              <bdi>{view.number}</bdi>
+            </dd>
+          </div>
           {view.meta.map((entry) => (
             <div key={entry.key}>
               <dt>{entry.label}</dt>
               <dd>{entry.value}</dd>
             </div>
           ))}
+          <div className="open-language">
+            <dt>{words.t("Language")}</dt>
+            <dd>
+              <ShortSelect label={t("Language of the invoice")} shown={languages[language as keyof typeof languages] ?? language} value={language} onValue={speak}>
+                {Object.entries(languages).map(([code, name]) => (
+                  <option key={code} value={code} lang={code}>
+                    {name}
+                  </option>
+                ))}
+              </ShortSelect>
+            </dd>
+          </div>
         </dl>
 
         <h1>{view.subject}</h1>
@@ -171,7 +162,8 @@ export function OpenInvoice({ doc, words, onChange, shown }: Props) {
                 <svg viewBox={`0 0 ${view.code.size} ${view.code.size}`} shapeRendering="crispEdges" role="img" aria-label={t("Payment code for banking apps")}>
                   <path d={view.code.path} fill="#000" />
                 </svg>
-                <figcaption>{view.copy.scan}</figcaption>
+                {/* Said right next to it, so that nobody tries to pay the clockmaker. */}
+                <figcaption>{words.t("Sample payment code")}</figcaption>
               </figure>
             )}
             <div className="open-pitch">
@@ -181,7 +173,7 @@ export function OpenInvoice({ doc, words, onChange, shown }: Props) {
                   <Download size={19} strokeWidth={2} aria-hidden="true" />
                   {making ? t("Making the PDF") : t("Download this invoice")}
                 </button>
-                <button type="button" className="btn" onClick={openInEditor}>
+                <button type="button" className="btn" onClick={() => take(doc)}>
                   <PenLine size={18} strokeWidth={2} aria-hidden="true" />
                   {t("Open it in the editor")}
                 </button>
@@ -209,18 +201,15 @@ export function OpenInvoice({ doc, words, onChange, shown }: Props) {
             <div className="open-total">
               <dt>
                 <span>{view.labels.total}</span>
-                <label className="open-select">
-                  <span className="visually-hidden">{t("Currency of the invoice")}</span>
-                  <select value={doc.currency.code} onChange={(event) => restyle(event.target.value, doc.language)}>
-                    {CURRENCIES.map(({ code }) => (
-                      <option key={code} value={code}>
-                        {`${code} ${currencyName(code, words.lang)}`}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <ShortSelect label={t("Currency of the invoice")} shown={doc.currency.code} value={doc.currency.code} onValue={(code) => restyle(code, doc.language)}>
+                  {CURRENCIES.map(({ code }) => (
+                    <option key={code} value={code}>
+                      {`${code} ${currencyName(code, words.lang)}`}
+                    </option>
+                  ))}
+                </ShortSelect>
               </dt>
-              <dd>
+              <dd style={{ "--letters": view.total.length } as CSSProperties}>
                 <Rolling value={view.total} />
               </dd>
             </div>

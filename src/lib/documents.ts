@@ -1,8 +1,9 @@
 import { inheritText, isBuiltIn, markers, restoreMarkers } from "./builtins";
 import { addDaysIso, addMonthsIso, daysBetween, parseIsoDate } from "./dates";
-import { QUOTE_TERMS } from "./defaults";
+import { QUOTE_TERMS, docTypePrefix, nextDocumentNumber } from "./defaults";
+import { reformatAmount } from "./money";
 import { newId } from "./ids";
-import type { DocumentStatus, DocumentType, InvoiceDocument, Profile } from "./types";
+import type { CurrencySettings, DocumentStatus, DocumentType, InvoiceDocument, Profile } from "./types";
 
 /** What happens to a document in its life: it is copied, turned into an invoice, repeated, sent and paid. */
 
@@ -91,6 +92,36 @@ export function repeatDocument(source: InvoiceDocument, number: string, lang: st
   copy.subject = move(copy.subject);
   copy.items = copy.items.map((item) => ({ ...item, id: newId(), description: move(item.description), details: move(item.details) }));
   return copy;
+}
+
+const usualSpan = (type: DocumentType) => (type === "quote" ? 30 : 14);
+
+/** Makes a quotation out of an invoice and the other way round, before it goes out. What was still at its default follows. */
+export function switchType(doc: InvoiceDocument, type: DocumentType, others: readonly InvoiceDocument[], profile: Profile): InvoiceDocument {
+  if (doc.type === type) return doc;
+  // A number in the automatic style (INV-0003) follows the type; one that somebody wrote stays.
+  const number = doc.number.startsWith(docTypePrefix(doc.type)) ? nextDocumentNumber(type, others.filter((other) => other.id !== doc.id)) : doc.number;
+  const dueDate = daysBetween(doc.issueDate, doc.dueDate) === usualSpan(doc.type) ? addDaysIso(doc.issueDate, usualSpan(type)) : doc.dueDate;
+  const next = { ...doc, type, number, dueDate };
+  if (doc.type === "quote" && doc.terms === QUOTE_TERMS && isBuiltIn(doc, "terms")) return inheritText({ ...next, terms: profile.terms }, doc, profile);
+  if (type === "quote" && doc.terms === profile.terms) return inheritText({ ...next, terms: QUOTE_TERMS }, doc);
+  return next;
+}
+
+/** Another way of writing numbers, or another currency. What was typed is rewritten so that it keeps its value. */
+export function withCurrency(doc: InvoiceDocument, currency: CurrencySettings): InvoiceDocument {
+  const from = doc.currency.numberFormat;
+  const to = currency.numberFormat;
+  if (from === to) return { ...doc, currency };
+  const move = (text: string) => reformatAmount(text, from, to);
+  return {
+    ...doc,
+    currency,
+    items: doc.items.map((item) => ({ ...item, quantity: move(item.quantity), unitPrice: move(item.unitPrice) })),
+    discount: doc.discount.type === "fixed" ? { ...doc.discount, value: move(doc.discount.value) } : doc.discount,
+    shipping: move(doc.shipping),
+    amountPaid: move(doc.amountPaid),
+  };
 }
 
 /** Sets the status. The day of payment is kept as long as the document counts as paid. */

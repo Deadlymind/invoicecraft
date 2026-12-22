@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { type RefCallback, useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { appWords, english, loadWords, onWords, wordsAtHand, type Words } from "@/lib/words";
 import { todayIso } from "@/lib/dates";
 import { useLocale } from "@/use-locale";
@@ -19,6 +19,24 @@ export function useMedia(query: string): boolean {
 }
 
 export const usePhone = (): boolean => useMedia("(max-width: 860px)");
+
+/** Tells whether an element has become taller than its width times `ratio`, such as a sheet that no longer fits a page. */
+export function useTallerThan(ratio: number): [RefCallback<HTMLElement>, boolean] {
+  const [taller, setTaller] = useState(false);
+  const watch = useCallback(
+    (element: HTMLElement | null) => {
+      if (!element) return;
+      const observer = new ResizeObserver(() => {
+        const sheet = element.firstElementChild ?? element;
+        setTaller(sheet.scrollHeight > sheet.clientWidth * ratio + 4);
+      });
+      observer.observe(element);
+      return () => observer.disconnect();
+    },
+    [ratio],
+  );
+  return [watch, taller];
+}
 
 function everyMinute(tell: () => void) {
   const timer = window.setInterval(tell, 60_000);

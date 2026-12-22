@@ -1,6 +1,9 @@
 "use client";
 
 import { type ComponentProps, type ReactNode, useId } from "react";
+import { t } from "@/i18n";
+import { isValidDecimal } from "@/lib/money";
+import type { NumberFormat } from "@/lib/types";
 
 interface FieldProps {
   label: string;
@@ -39,6 +42,12 @@ export function TextField({ label, hint, problem, full, value, onValue, ...input
       <input {...input} id={id} className="control" value={value} onChange={(event) => onValue(event.target.value)} aria-invalid={problem ? true : undefined} aria-describedby={problem || hint ? `${id}-note` : undefined} />
     </Frame>
   );
+}
+
+/** A number as people type it. Says so when it cannot be read, because it would count as zero. */
+export function NumberField({ format, problem, ...field }: TextFieldProps & { format?: NumberFormat }) {
+  const unreadable = !isValidDecimal(field.value, format);
+  return <TextField inputMode="decimal" autoComplete="off" dir="ltr" placeholder="0" {...field} problem={unreadable ? t("This is not a number.") : problem} />;
 }
 
 type AreaFieldProps = FieldProps & Omit<ComponentProps<"textarea">, "onChange" | "value"> & { value: string; onValue: (value: string) => void };

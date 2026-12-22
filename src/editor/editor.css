@@ -1,0 +1,665 @@
+/* The workspace is an invoice book: the sheet that goes to the client, and the stub that stays. */
+
+.editor {
+  padding-bottom: 8px;
+}
+.editor-bar {
+  position: sticky;
+  z-index: 15;
+  top: 0;
+  background: var(--ground);
+  border-bottom: 1px solid var(--rule);
+}
+.editor-bar > .wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px 10px;
+  min-height: 66px;
+}
+.editor-bar > .wrap > .icon-button {
+  margin-inline-start: -10px;
+}
+.editor-name {
+  min-width: 0;
+}
+.editor-name h1 {
+  overflow: hidden;
+  font-size: 1.4rem;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.editor-state {
+  font-size: 0.88rem;
+  line-height: 1.3;
+  color: var(--muted);
+}
+.editor-state.is-failed {
+  color: var(--late-ink);
+  font-weight: 600;
+}
+.editor-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+.editor-tools > .btn {
+  margin-inline-start: 8px;
+}
+
+/* One line across the page that says something about it, with one thing to do. */
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 22px;
+  padding-block: 12px;
+}
+
+/* The book ------------------------------------------------------------ */
+
+.desk {
+  padding-block: 20px 0;
+}
+.strip + .desk,
+.wrap:has(.strip) + .desk {
+  padding-top: 6px;
+}
+.book {
+  --stub: var(--tint);
+  display: grid;
+  grid-template-columns: 306px minmax(0, 1fr);
+  max-width: 1190px;
+  margin-inline: auto;
+  /* More sheets below this one. */
+  box-shadow: 6px 6px 0 -1px var(--sheet), 6px 6px 0 0 var(--rule), 12px 12px 0 -1px var(--sheet), 12px 12px 0 0 var(--rule);
+}
+.dark .book {
+  --stub: var(--sheet);
+}
+.book-paper {
+  position: relative;
+  grid-row: 1;
+  grid-column: 2;
+  min-width: 0;
+  background: #fff;
+}
+/* Where the sheet is torn off. */
+.book-paper::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset-block: 0;
+  inset-inline-start: -5px;
+  width: 10px;
+  background: radial-gradient(circle, var(--ground) 0 2.7px, transparent 3.1px) center top / 10px 13px;
+  pointer-events: none;
+}
+.desk-note {
+  max-width: 1190px;
+  margin: 26px auto 0;
+  padding-inline-start: 306px;
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+
+.stub {
+  grid-row: 1;
+  grid-column: 1;
+  min-width: 0;
+  padding: 6px 24px 24px 20px;
+  /* The spine it is sewn into. */
+  border-inline-start: 14px solid var(--night);
+  background: var(--stub);
+}
+[dir="rtl"] .stub {
+  padding: 6px 20px 24px 24px;
+}
+.stub-block {
+  padding-block: 18px;
+}
+.stub-block + .stub-block {
+  border-top: 1px solid var(--rule);
+}
+.stub-block > h2 {
+  margin-bottom: 10px;
+  font-size: 1.12rem;
+  line-height: 1.3;
+}
+
+/* Where the document stands */
+.stub-standing {
+  display: grid;
+  gap: 16px;
+}
+.stub-stamp {
+  --pt: 1.42px;
+  --paper-display: var(--display);
+  --stamp-paper: var(--stub);
+  display: grid;
+  place-items: center;
+  padding-top: 8px;
+}
+.stub-status {
+  display: grid;
+  gap: 12px;
+}
+.stub-status strong {
+  font-size: 0.98rem;
+  color: var(--ink);
+}
+.stub-status .is-late {
+  color: var(--late-ink);
+}
+/* Ink on dark paper has to be lighter than the paper. */
+.dark :is(.stub-stamp, .on-night) .doc-stamp {
+  mix-blend-mode: normal;
+}
+.dark .stub-stamp .doc-stamp {
+  color: var(--accent) !important;
+}
+.dark .stub-stamp .doc-stamp[data-tone="quiet"] {
+  color: var(--muted) !important;
+}
+.dark .stub-stamp .doc-stamp[data-tone="good"] {
+  color: var(--paid-ink) !important;
+}
+.dark .stub-stamp .doc-stamp[data-tone="bad"] {
+  color: var(--late-ink) !important;
+}
+
+/* What is missing, and what comes next */
+.findings,
+.next-steps {
+  list-style: none;
+  margin: 0 -10px;
+  padding: 0;
+}
+:is(.findings, .next-steps) button {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  font-size: 0.98rem;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: start;
+  transition: background-color var(--quick);
+}
+:is(.findings, .next-steps) button:hover {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+:is(.findings, .next-steps) svg {
+  margin-top: 1px;
+  color: var(--accent);
+}
+.findings svg {
+  color: var(--late-ink);
+}
+.stub-fine {
+  display: flex;
+  gap: 10px;
+  font-size: 0.98rem;
+  line-height: 1.4;
+}
+.stub-fine svg {
+  margin-top: 2px;
+  color: var(--paid-ink);
+}
+.stub-formats {
+  display: grid;
+  gap: 1px;
+  margin-bottom: 6px;
+  font-size: 0.98rem;
+  line-height: 1.45;
+}
+
+/* The four designs, with the visitor's own document on them */
+.designs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.design {
+  position: relative;
+  display: grid;
+  gap: 5px;
+  cursor: pointer;
+}
+.design input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.design-sheet {
+  display: block;
+  aspect-ratio: 1 / 0.86;
+  overflow: hidden;
+  border: 1px solid var(--field);
+  background: #fff;
+  pointer-events: none;
+}
+.design-name {
+  font-size: 0.92rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.design:hover .design-sheet {
+  border-color: var(--accent);
+}
+.design:has(:checked) .design-sheet {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+}
+.design:has(:checked) .design-name {
+  font-weight: 700;
+}
+.design:has(:focus-visible) .design-sheet {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.colours {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+.colour-code {
+  width: 104px;
+  min-height: 34px;
+  padding-block: 4px;
+  font-size: 0.95rem;
+}
+@media (pointer: coarse) {
+  .colour-code {
+    min-height: 44px;
+  }
+}
+
+/* Inside the panels and dialogs --------------------------------------- */
+
+.logo-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.logo-field img {
+  max-width: 140px;
+  max-height: 56px;
+  padding: 5px;
+  border: 1px solid var(--hair);
+  background: #fff;
+  object-fit: contain;
+}
+.taxes {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+.tax-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 104px auto;
+  align-items: end;
+  gap: 10px;
+  width: 100%;
+}
+.line-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 6px;
+}
+.formats-example {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 20px;
+  margin-bottom: 20px;
+  padding: 10px 14px;
+  border-block: 1px solid var(--rule);
+  font-weight: 600;
+}
+.formats-example > span {
+  font-weight: 400;
+}
+.reminder-parts {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+.reminder-choices {
+  display: grid;
+  gap: 16px;
+}
+.reminder-choices .segments {
+  flex-direction: column;
+}
+.reminder-choices .segments label + label {
+  border-inline-start: 0;
+  border-top: 1px solid var(--hair);
+}
+.reminder-sheet {
+  border: 1px solid var(--field);
+}
+@media (max-width: 760px) {
+  .reminder-parts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+}
+
+/* Before the program has started: a blank form with its lines ---------- */
+
+.blank-form {
+  aspect-ratio: 595 / 842;
+  background: linear-gradient(to right, transparent 74%, #e4d4e5 74% calc(74% + 1px), transparent 0) no-repeat 0 38% / 100% 34%, repeating-linear-gradient(to bottom, transparent 0 39px, #e4d4e5 39px 40px) no-repeat 50% 38% / 84% 34%, #fff;
+}
+
+/* Tablets: the stub lies under the sheet ------------------------------- */
+
+@media (max-width: 1100px) {
+  .book {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 860px;
+  }
+  .book-paper {
+    grid-column: 1;
+  }
+  .book-paper::before {
+    inset: auto 0 -5px;
+    width: auto;
+    height: 10px;
+    background-size: 13px 10px;
+  }
+  .stub {
+    grid-row: 2;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 32px;
+    align-items: start;
+    padding: 12px 26px 26px !important;
+    border-inline-start: 0;
+    border-bottom: 14px solid var(--night);
+  }
+  .stub-block + .stub-block {
+    border-top: 0;
+  }
+  .stub-standing {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 26px;
+  }
+  .desk-note {
+    max-width: 860px;
+    padding-inline-start: 0;
+  }
+}
+
+/* Phones: the document runs down the screen in large type --------------- */
+
+.editor-phone {
+  display: grid;
+  gap: 14px;
+  padding-block: 14px 0;
+}
+.editor-phone .stub-block {
+  padding: 16px 16px 18px;
+  border: 0;
+  background: var(--sheet);
+}
+.editor-phone .stub-standing {
+  --stub: var(--sheet);
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 22px;
+}
+.editor-phone .stub-stamp {
+  --pt: 1.16px;
+  padding-top: 0;
+}
+.flow {
+  --paper-display: var(--display);
+  padding: 8px 16px 16px;
+  background: var(--sheet);
+}
+.flow .paper-region {
+  padding-block: 12px;
+  padding-inline-end: 34px;
+  border-bottom: 1px solid var(--hair);
+}
+.flow .paper-open {
+  inset: 0 -8px;
+  background: transparent;
+}
+.flow-pen {
+  position: absolute;
+  top: 14px;
+  inset-inline-end: 4px;
+  color: var(--accent);
+}
+.flow-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 16px;
+}
+.flow-title {
+  font: 700 1.9rem/1.15 var(--display);
+  color: var(--accent);
+}
+.flow-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 26px;
+  margin: 10px 0 0;
+}
+.flow dt,
+.flow-label {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+.flow dd {
+  margin: 0;
+}
+.flow-value {
+  display: grid;
+  gap: 1px;
+  overflow-wrap: anywhere;
+}
+.flow-value strong {
+  font-weight: 600;
+}
+.flow-value small {
+  font-size: 0.92rem;
+  color: var(--muted);
+}
+.flow-missing {
+  color: var(--muted);
+}
+.flow-logo {
+  max-width: 130px;
+  max-height: 46px;
+  margin-block: 4px 6px;
+  object-fit: contain;
+  object-position: 0 50%;
+}
+.dark .flow-logo {
+  padding: 4px;
+  background: #fff;
+}
+.flow :is(.paper-typed textarea, .flow-number) {
+  background: var(--tint);
+}
+.flow :is(.paper-typed textarea, .flow-number)::placeholder {
+  color: var(--muted);
+}
+.flow :is(.paper-typed textarea, .flow-number):focus {
+  outline: 2px solid var(--accent);
+  background: var(--sheet);
+}
+.flow :is(.paper-typed textarea, .flow-number)[aria-invalid="true"] {
+  color: var(--late-ink);
+  outline: 2px solid var(--late);
+}
+.flow .paper-typed textarea {
+  margin: 0 -8px;
+  padding: 8px;
+  width: calc(100% + 16px);
+}
+.flow .paper-typed::after {
+  padding-block: 8px;
+}
+.flow-lines {
+  border-top: 1.5px solid var(--ink);
+}
+.flow-line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  padding-block: 10px 12px;
+  border-bottom: 1px solid var(--hair);
+}
+.flow-words {
+  grid-column: 1 / 3;
+  display: grid;
+}
+.flow-more {
+  align-self: start;
+  margin-inline-end: -10px;
+}
+.flow-count {
+  display: flex;
+  border: 1px solid var(--field);
+  border-radius: 3px;
+}
+.flow-count button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+}
+.flow-number {
+  min-width: 0;
+  height: 44px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 0;
+  text-align: center;
+}
+.flow-count .flow-number {
+  width: 56px;
+}
+.flow-price {
+  width: 100%;
+  border-bottom: 1.5px solid var(--field);
+  text-align: right;
+}
+.flow-amount {
+  display: grid;
+  justify-items: end;
+  font-weight: 600;
+}
+.flow-amount small {
+  font-weight: 400;
+  color: var(--muted);
+}
+.flow-add {
+  margin-block: 14px 6px;
+}
+.flow-sums {
+  margin: 0;
+}
+.flow .paper-region:has(.flow-sums) {
+  padding-inline-end: 34px;
+}
+.flow-sums > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding-block: 4px;
+}
+.flow-sums dt {
+  font-size: 1rem;
+  color: inherit;
+}
+.flow-sums :is(.flow-total, .flow-balance) {
+  border-top: 1.5px solid var(--ink);
+  font-weight: 700;
+}
+.flow-pay + .flow-pay {
+  margin-top: 1px;
+}
+.flow-text {
+  padding-top: 14px;
+}
+.phone-bar {
+  position: sticky;
+  z-index: 14;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 16px;
+  padding: 9px var(--side) max(9px, env(safe-area-inset-bottom));
+  border-top: 1.5px solid var(--ink);
+  background: var(--sheet);
+}
+.phone-total {
+  display: grid;
+  min-width: 0;
+  line-height: 1.2;
+}
+.phone-total > span:first-child {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+.phone-total .rolling {
+  font: 700 1.3rem/1.15 var(--display);
+}
+@media (max-width: 860px) {
+  .editor-bar > .wrap {
+    min-height: 58px;
+  }
+  .editor-name h1 {
+    font-size: 1.16rem;
+  }
+  .editor-state {
+    font-size: 0.84rem;
+  }
+  .editor-tools {
+    gap: 0;
+  }
+  .editor-name {
+    flex: 1;
+  }
+  .editor {
+    padding-bottom: 0;
+  }
+}
+@media (max-width: 460px) {
+  .phone-bar .btn {
+    padding-inline: 14px;
+  }
+}

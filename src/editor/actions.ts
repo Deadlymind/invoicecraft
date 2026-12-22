@@ -1,0 +1,118 @@
+"use client";
+
+import { Bell, CalendarPlus, Copy, Download, FileCode2, FileJson, FileOutput, type LucideIcon, Printer, Repeat2, Save, Settings2, Share2, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useMemo } from "react";
+import { t } from "@/i18n";
+import { type Command, toast } from "@/kit";
+import { docTypeLabel } from "@/lib/defaults";
+import type { Entry } from "@/lib/ledger";
+import { deleteDocument, duplicateDocument, repeatNextMonth } from "@/lib/store";
+import type { InvoiceDocument } from "@/lib/types";
+import { canShareFiles, downloadCalendar, downloadJson, downloadPdf, sayWhy, sharePdf } from "@/parts/files";
+import { useLocale } from "@/use-locale";
+import { saveDefaults } from "./panels";
+
+/** One thing that can be done with a document. The menu, the stub, the palette and the keyboard all use this list. */
+export interface Action {
+  id: "pdf" | "print" | "share" | "convert" | "repeat" | "duplicate" | "reminder" | "calendar" | "ubl" | "json" | "defaults" | "formats" | "delete";
+  title: string;
+  icon: LucideIcon;
+  run: () => void;
+  keys?: string;
+  also?: string;
+}
+
+interface Options {
+  doc: InvoiceDocument;
+  /** Keeps the newest state. False when that failed. */
+  flush: (always?: boolean) => boolean;
+  onReminder: () => void;
+  onEInvoice: () => void;
+  onFormats: () => void;
+}
+
+export function useActions({ doc, flush, onReminder, onEInvoice, onFormats }: Options): Record<Action["id"], Action> {
+  const router = useRouter();
+  const lang = useLocale();
+  return useMemo(() => {
+    const go = (make: () => InvoiceDocument | null, say: (copy: InvoiceDocument) => string) => () => {
+      if (!flush(true)) return;
+      try {
+        const copy = make();
+        if (!copy) return;
+        toast.success(say(copy));
+        router.push(`/editor/?id=${encodeURIComponent(copy.id)}`);
+      } catch (error) {
+        sayWhy(error, "Could not duplicate the document.");
+      }
+    };
+    /** A file is only worth something when the document it came from is still there. */
+    const after = (run: () => void) => () => {
+      flush(true);
+      run();
+    };
+    return {
+      pdf: { id: "pdf", title: t("Download PDF"), icon: Download, keys: "mod+s", run: after(() => void downloadPdf(doc)) },
+      print: { id: "print", title: t("Print"), icon: Printer, keys: "mod+p", run: after(() => window.print()) },
+      share: { id: "share", title: t("Share the PDF"), icon: Share2, run: after(() => void sharePdf(doc)) },
+      convert: { id: "convert", title: t("Convert to invoice"), icon: FileOutput, run: go(() => duplicateDocument(doc.id, "invoice"), ({ number }) => t("Converted to invoice {number}", { number })) },
+      repeat: { id: "repeat", title: t("Repeat next month"), icon: Repeat2, also: "recurring monthly", run: go(() => repeatNextMonth(doc.id, lang), ({ number }) => t("Next month’s invoice is {number}", { number })) },
+      duplicate: { id: "duplicate", title: t("Duplicate"), icon: Copy, also: "copy", run: go(() => duplicateDocument(doc.id), ({ number }) => t("Duplicated as {number}", { number })) },
+      reminder: { id: "reminder", title: t("Write a reminder"), icon: Bell, also: "letter late overdue dunning", run: onReminder },
+      calendar: { id: "calendar", title: t("Put the due date in your calendar"), icon: CalendarPlus, also: "ics", run: after(() => void downloadCalendar(doc)) },
+      ubl: { id: "ubl", title: t("Download as an e-invoice"), icon: FileCode2, also: "UBL XML Peppol", run: onEInvoice },
+      json: { id: "json", title: t("Export as JSON"), icon: FileJson, also: "backup", run: after(() => downloadJson(doc)) },
+      defaults: { id: "defaults", title: t("Save as defaults for new documents"), icon: Save, run: () => saveDefaults(doc) },
+      formats: { id: "formats", title: t("Currency, language and formats"), icon: Settings2, also: "euro dollar decimals", run: onFormats },
+      delete: {
+        id: "delete",
+        title: t("Delete document"),
+        icon: Trash2,
+        run: () => {
+          flush();
+          const back = deleteDocument(doc.id);
+          router.push("/app/");
+          toast.success(t("Deleted {document}", { document: `${t(docTypeLabel(doc.type))} ${doc.number}`.trim() }), { action: { label: t("Undo"), onClick: back } });
+        },
+      },
+    };
+    // `lang` is here because the titles are written in it.
+  }, [doc, flush, lang, onEInvoice, onFormats, onReminder, router]);
+}
+
+/** What fits the document as it stands, most useful first. */
+export function nextSteps(doc: InvoiceDocument, { standing }: Entry, actions: Record<Action["id"], Action>): Action[] {
+  const { convert, reminder, repeat, calendar, ubl, duplicate } = actions;
+  if (doc.type === "quote") return [convert, duplicate];
+  if (doc.type === "proforma") return [convert, calendar];
+  if (standing === "late") return [reminder, repeat, ubl];
+  if (standing === "paid") return [repeat, ubl];
+  return [calendar, repeat, ubl];
+}
+
+/** The order of the menu. A gap stands for a line between groups. */
+export function menuOf(doc: InvoiceDocument, { standing }: Entry, actions: Record<Action["id"], Action>): (Action | null)[] {
+  const { print, share, convert, repeat, duplicate, reminder, calendar, ubl, json, defaults, formats } = actions;
+  const invoice = doc.type === "invoice";
+  return [
+    print,
+    ...(canShareFiles() ? [share] : []),
+    ...(doc.type === "quote" ? [] : [ubl]),
+    calendar,
+    json,
+    null,
+    ...(invoice ? [] : [convert]),
+    duplicate,
+    repeat,
+    ...(invoice && standing !== "paid" ? [reminder] : []),
+    null,
+    formats,
+    defaults,
+    null,
+    actions.delete,
+  ];
+}
+
+export const asCommands = (actions: Record<Action["id"], Action>, menu: (Action | null)[]): Command[] =>
+  [actions.pdf, ...menu.filter((action) => action !== null)].map(({ id, title, keys, also, run }) => ({ id, title, group: t("Document"), keys, also, run }));

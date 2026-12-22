@@ -1,3 +1,4 @@
+import { Ellipsis } from "lucide-react";
 import { type CSSProperties, type KeyboardEvent, type ReactNode, use } from "react";
 import { t } from "@/i18n";
 import { accentText, onAccent, tint, type DocView } from "@/lib/view-model";
@@ -192,7 +193,9 @@ function EditRow({ view, index, style }: { view: DocView; index: number; style: 
       {columns.discount && <div style={{ ...cell(COLS.discount), ...ruled(view) }}>{number("discount", t("Discount of line {line} in percent", place), shown.discount)}</div>}
       {columns.tax && <div style={{ ...cell(COLS.tax), ...ruled(view) }}>{shown.tax}</div>}
       <div style={{ ...cell(COLS.amount), ...ruled(view, true), fontWeight: 500, color: INK[template] }}>{ledger ? shown.plainAmount : shown.amount}</div>
-      <div className="paper-line-tools">{tools.lineMenu(line, index)}</div>
+      <button type="button" className="paper-line-tools" aria-label={t("Tax, discount and order of line {line}", place)} onClick={(event) => tools.openLine(line.id, event.currentTarget)}>
+        <Ellipsis size={18} strokeWidth={2} aria-hidden="true" />
+      </button>
     </div>
   );
 }
@@ -208,7 +211,8 @@ export function Summary({ view }: { view: DocView }) {
     <div className="doc-keep" style={{ position: "relative", display: "flex", justifyContent: "flex-end", minHeight: view.stamp ? pt(STAMP + 14) : undefined, marginTop: template === "ledger" ? 0 : pt(14) }}>
       {view.stamp && (
         <div style={{ position: "absolute", insetInlineStart: pt(46), top: pt(8) }}>
-          <Stamp stamp={view.stamp} accent={accent} />
+          {/* A new word is a new stamp, which can come down again. */}
+          <Stamp key={view.stamp.word} stamp={view.stamp} accent={accent} />
         </div>
       )}
       <Region part="totals" label={t("Edit tax, discount and what has been paid")} style={{ width: pt(template === "ledger" ? 250 : 236) }}>
@@ -363,12 +367,12 @@ export function Subject({ view }: { view: DocView }) {
 export function Stamp({ stamp, accent, size = STAMP }: { stamp: NonNullable<DocView["stamp"]>; accent: string; size?: number }) {
   const color = stamp.tone === "accent" ? accentText(accent) : STAMP_COLORS[stamp.tone];
   const at = (n: number) => pt((n * size) / STAMP);
-  const ring: CSSProperties = { position: "absolute", borderRadius: "50%", borderStyle: "solid", borderColor: color };
+  const ring: CSSProperties = { position: "absolute", borderRadius: "50%", borderStyle: "solid", borderColor: "currentColor" };
   return (
-    <div className="doc-stamp" style={{ position: "relative", width: pt(size), height: pt(size), color, transform: "rotate(-12deg)", fontFamily: DISPLAY, lineHeight: 1 }}>
+    <div className="doc-stamp" data-tone={stamp.tone} style={{ position: "relative", width: pt(size), height: pt(size), color, transform: "rotate(-12deg)", fontFamily: DISPLAY, lineHeight: 1 }}>
       <div style={{ ...ring, inset: 0, borderWidth: at(2.4) }} />
       <div style={{ ...ring, inset: at(5), borderWidth: at(0.8) }} />
-      <div style={{ position: "absolute", insetInline: at(-3), top: at(29), height: at(28), background: "#fff", borderBlock: `${at(1.6)} solid ${color}`, display: "grid", placeItems: "center", fontWeight: 700, fontSize: at(stampSize(stamp.word)) }}>{stamp.word}</div>
+      <div style={{ position: "absolute", insetInline: at(-3), top: at(29), height: at(28), background: "var(--stamp-paper, #fff)", borderBlock: `${at(1.6)} solid currentColor`, display: "grid", placeItems: "center", fontWeight: 700, fontSize: at(stampSize(stamp.word)) }}>{stamp.word}</div>
       {stamp.date && <div style={{ position: "absolute", insetInline: 0, top: at(62), textAlign: "center", fontSize: at(6.5), fontWeight: 600 }}>{stamp.date}</div>}
     </div>
   );
