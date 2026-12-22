@@ -1,8 +1,7 @@
 export const SITE = {
   name: "InvoiceCraft",
-  title: "InvoiceCraft: invoices that add themselves up",
+  tagline: "Free invoice & quotation generator",
   description:
-    "Write invoices, quotations and proformas on the paper itself: change a number and the totals follow. Payment code, reminders, a ledger of what is paid and late, and a clean PDF. Free, without an account, and your data stays in your browser.",
-  source: "https://github.com/Deadlymind/invoicecraft",
+    "Create professional invoices, quotations and proforma invoices in your browser. Live preview, three print-ready templates, multi-currency, taxes and discounts, and instant A4 PDF download. Free, no sign-up, no watermark — your data never leaves your device.",
   url: (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, ""),
 };

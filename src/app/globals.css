@@ -1,1009 +1,208 @@
-/* InvoiceCraft: the ledger. Salmon paper, aubergine ink, sums closed with a double line. */
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-/* The faces of the printed designs. The interface itself is set in Besley and Be Vietnam Pro, see layout.tsx. */
-@font-face { font-family: "IBM Plex Sans"; src: url("/fonts/IBMPlexSans-Regular.woff") format("woff"); font-weight: 400; font-display: swap; }
-@font-face { font-family: "IBM Plex Sans"; src: url("/fonts/IBMPlexSans-Medium.woff") format("woff"); font-weight: 500; font-display: swap; }
-@font-face { font-family: "IBM Plex Sans"; src: url("/fonts/IBMPlexSans-SemiBold.woff") format("woff"); font-weight: 600; font-display: swap; }
-@font-face { font-family: "IBM Plex Sans"; src: url("/fonts/IBMPlexSans-Bold.woff") format("woff"); font-weight: 700; font-display: swap; }
-@font-face { font-family: "IBM Plex Serif"; src: url("/fonts/IBMPlexSerif-Regular.woff") format("woff"); font-weight: 400; font-display: swap; }
+@custom-variant dark (&:is(.dark *));
+
+@font-face { font-family: "IBM Plex Sans"; src: url("/fonts/IBMPlexSans-Regular.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "IBM Plex Sans"; src: url("/fonts/IBMPlexSans-Italic.woff") format("woff"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "IBM Plex Sans"; src: url("/fonts/IBMPlexSans-Medium.woff") format("woff"); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: "IBM Plex Sans"; src: url("/fonts/IBMPlexSans-SemiBold.woff") format("woff"); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: "IBM Plex Sans"; src: url("/fonts/IBMPlexSans-Bold.woff") format("woff"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "IBM Plex Serif"; src: url("/fonts/IBMPlexSerif-Regular.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
 @font-face { font-family: "IBM Plex Serif"; src: url("/fonts/IBMPlexSerif-Italic.woff") format("woff"); font-weight: 400; font-style: italic; font-display: swap; }
-@font-face { font-family: "IBM Plex Serif"; src: url("/fonts/IBMPlexSerif-SemiBold.woff") format("woff"); font-weight: 500 600; font-display: swap; }
-@font-face { font-family: "IBM Plex Serif"; src: url("/fonts/IBMPlexSerif-Bold.woff") format("woff"); font-weight: 700; font-display: swap; }
-/* The digits of Be Vietnam Pro, all equally wide, for amounts that stand under each other: see scripts/figures.mjs. */
-@font-face { font-family: "Figures"; src: url("/fonts/figures-400.woff") format("woff"); font-weight: 400; font-display: swap; unicode-range: U+30-39; }
-@font-face { font-family: "Figures"; src: url("/fonts/figures-500.woff") format("woff"); font-weight: 500; font-display: swap; unicode-range: U+30-39; }
-@font-face { font-family: "Figures"; src: url("/fonts/figures-600.woff") format("woff"); font-weight: 600 700; font-display: swap; unicode-range: U+30-39; }
+@font-face { font-family: "IBM Plex Serif"; src: url("/fonts/IBMPlexSerif-SemiBold.woff") format("woff"); font-weight: 500 600; font-style: normal; font-display: swap; }
+@font-face { font-family: "IBM Plex Serif"; src: url("/fonts/IBMPlexSerif-Bold.woff") format("woff"); font-weight: 700; font-style: normal; font-display: swap; }
+
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "IBM Plex Serif", ui-serif, Georgia, serif;
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
 
 :root {
-  color-scheme: light;
-  --ground: #f9dccd;
-  --rule: #d9a48c;
-  --sheet: #ffffff;
-  --tint: #fcf1ec;
-  --hair: #e4d4e5;
-  --ink: #3a1b40;
-  --muted: #6b4770;
-  --accent: #7b2d7e;
-  --accent-strong: #5e2463;
-  --on-accent: #ffffff;
-  --field: #8e6e93;
-  --night: #3a1b40;
-  --on-night: #f9dccd;
-  --night-line: #7a5480;
-  --paid: #1f7a4d;
-  --open: #7b2d7e;
-  --late: #b3261e;
-  --paid-ink: #17633d;
-  --late-ink: #a5221b;
-
-  --display: var(--font-besley), "IBM Plex Serif", Georgia, serif;
-  --text: var(--font-vietnam), "IBM Plex Sans", system-ui, sans-serif;
-  --figures: "Figures", var(--text);
-  --wide: 1240px;
-  --side: clamp(16px, 4vw, 56px);
-  --quick: 0.16s ease-out;
-
-  --k-paper: var(--sheet);
-  --k-ink: var(--ink);
-  --k-muted: var(--muted);
-  --k-line: var(--hair);
-  --k-accent: var(--accent);
-  --k-on-accent: var(--on-accent);
-  --k-radius: 4px;
-  --k-font: var(--text);
-  --k-display: var(--display);
+  --radius: 0.625rem;
+  --brand: oklch(0.51 0.23 277);
+  --brand-foreground: oklch(0.99 0 0);
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.51 0.23 277);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.65 0.15 277);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
 }
+
 .dark {
-  color-scheme: dark;
-  --ground: #24132a;
-  --rule: #5d3d66;
-  --sheet: #341e3b;
-  --tint: #3e2747;
-  --hair: #56395f;
-  --ink: #f9dccd;
-  --muted: #cdaec2;
-  --accent: #e9a9e3;
-  --accent-strong: #f5cdf1;
-  --on-accent: #2a1231;
-  --field: #92749b;
-  --night: #1a0d1f;
-  --on-night: #f9dccd;
-  --night-line: #6d4b76;
-  --paid: #46b07c;
-  --open: #b974cf;
-  --late: #ee6a57;
-  --paid-ink: #7fd3a4;
-  --late-ink: #ff9a8f;
-}
-/* These alphabets are missing in the two typefaces, and a word is never set in two of them. The invoice on the front
-   page can be in another language than the page. */
-:is(html, .open-sheet):is(:lang(ru), :lang(uk)) {
-  --display: "IBM Plex Serif", Georgia, serif;
-  --text: "IBM Plex Sans", system-ui, sans-serif;
-  /* All digits of Plex are equally wide already. */
-  --figures: var(--text);
-}
-:is(html, .open-sheet):lang(vi) {
-  --display: "IBM Plex Serif", Georgia, serif;
-}
-:is(html, .open-sheet):lang(ja) {
-  --display: var(--font-besley), "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif CJK JP", serif;
-}
-:is(html, .open-sheet):lang(ko) {
-  --display: var(--font-besley), "Malgun Gothic", "Apple SD Gothic Neo", "Noto Serif CJK KR", sans-serif;
-}
-:is(html, .open-sheet):lang(zh) {
-  --display: var(--font-besley), "Microsoft YaHei", "PingFang SC", "Noto Serif CJK SC", sans-serif;
-}
-/* Names and numbers between the words of these four are still set in ours. */
-:is(html, .open-sheet):is(:lang(ar), :lang(ur), :lang(hi), :lang(bn)) {
-  --display: "Loadout Script", var(--font-besley), Georgia, serif;
-  --text: "Loadout Script", var(--font-vietnam), system-ui, sans-serif;
-  --figures: "Figures", var(--text);
-}
-/* language.css gives nearly every element of theirs a font. This names the same ones, a little more strongly. */
-:root:root:is(:lang(ar), :lang(ur), :lang(hi), :lang(bn))
-  :is(body, p, button, nav a, summary, select, input, textarea, label, a.btn, dt, dd, th, td):not([translate="no"], [translate="no"]:not(html) *) {
-  font-family: var(--text);
-}
-:root:root:is(:lang(ar), :lang(ur), :lang(hi), :lang(bn)) :is(h1, h2, h3, h4, .closing-questions summary):not([translate="no"], [translate="no"]:not(html) *) {
-  font-family: var(--display);
+  --brand: oklch(0.67 0.18 277);
+  --brand-foreground: oklch(0.16 0.02 277);
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.67 0.18 277);
+  --primary-foreground: oklch(0.16 0.02 277);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
 }
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
 }
 html {
-  -webkit-text-size-adjust: 100%;
-  -webkit-tap-highlight-color: rgb(123 45 126 / 0.14);
   scroll-behavior: smooth;
-  scroll-padding-top: 88px;
-}
-body {
-  margin: 0;
-  min-height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  background: var(--ground);
-  color: var(--ink);
-  font: 400 1.0625rem/1.55 var(--text);
-  -webkit-font-smoothing: antialiased;
-}
-main {
-  flex: 1;
-}
-h1,
-h2,
-h3 {
-  margin: 0;
-  font-family: var(--display);
-  font-weight: 700;
-  line-height: 1.12;
-  letter-spacing: -0.012em;
-  text-wrap: balance;
-}
-h2 {
-  font-size: clamp(1.9rem, 1.2rem + 2.6vw, 3.1rem);
-}
-h3 {
-  font-size: 1.35rem;
-  line-height: 1.25;
-}
-p {
-  margin: 0;
-  text-wrap: pretty;
-}
-a {
-  color: inherit;
-  text-underline-offset: 0.2em;
-  text-decoration-thickness: 1px;
-}
-a:hover {
-  text-decoration-thickness: 2px;
-}
-button,
-input,
-select,
-textarea {
-  font: inherit;
-  color: inherit;
-}
-button {
-  cursor: pointer;
-}
-button:disabled {
-  cursor: not-allowed;
-}
-:focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 2px;
-}
-::selection {
-  background: #e9a9e3;
-  color: #2a1231;
-}
-svg {
-  flex: none;
 }
 
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-.skip {
-  position: fixed;
-  z-index: 60;
-  top: 8px;
-  inset-inline-start: 8px;
-  padding: 10px 16px;
-  background: var(--accent);
-  color: var(--on-accent);
-  transform: translateY(-200%);
-}
-.skip:focus {
-  transform: none;
-}
-.wrap {
-  width: 100%;
-  max-width: calc(var(--wide) + 2 * var(--side));
-  margin-inline: auto;
-  padding-inline: var(--side);
-}
-.narrow {
-  max-width: calc(760px + 2 * var(--side));
+/* The document "paper" always stays light, whatever the app theme. */
+.doc-paper {
+  color-scheme: light;
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.06),
+    0 12px 32px -8px rgb(15 23 42 / 0.18);
 }
 
-/* Buttons ------------------------------------------------------------- */
+.bg-grid {
+  background-image:
+    linear-gradient(to right, color-mix(in oklch, var(--foreground) 6%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklch, var(--foreground) 6%, transparent) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
 
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  min-height: 48px;
-  padding: 9px 20px;
-  border: 1.5px solid var(--ink);
-  border-radius: 4px;
-  background: transparent;
-  color: var(--ink);
-  font-weight: 600;
-  line-height: 1.25;
-  text-align: center;
-  text-decoration: none;
-  transition: background-color var(--quick), border-color var(--quick), color var(--quick);
-}
-.btn:hover {
-  background: color-mix(in srgb, var(--ink) 9%, transparent);
-}
-.btn:active {
-  background: color-mix(in srgb, var(--ink) 16%, transparent);
-}
-.btn-main {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
-}
-.btn-main:is(:hover, :active) {
-  border-color: var(--accent-strong);
-  background: var(--accent-strong);
-}
-.btn-small {
-  min-height: 40px;
-  padding: 7px 14px;
-  font-size: 0.95rem;
-}
-.btn:disabled,
-.btn[aria-disabled="true"] {
-  opacity: 0.6;
-}
-.text-button {
-  padding: 4px 0;
-  border: 0;
-  background: none;
-  color: var(--accent);
-  font-weight: 600;
+/* The shared UI leaves unlocalized documents LTR. Our sheets carry their own direction. */
+html[dir="rtl"] .doc-sheet[dir="rtl"],
+html[dir="rtl"] #print-portal[dir="rtl"] {
+  direction: rtl;
   text-align: start;
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.22em;
-}
-.text-button:hover {
-  text-decoration-thickness: 2px;
-}
-.icon-button {
-  display: inline-grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: inherit;
-  transition: background-color var(--quick);
-}
-.icon-button:hover {
-  background: color-mix(in srgb, currentColor 11%, transparent);
-}
-.icon-button:disabled {
-  opacity: 0.42;
-  background: none;
-}
-@media (pointer: coarse) {
-  .btn-small {
-    min-height: 44px;
-  }
-  .icon-button {
-    width: 44px;
-    height: 44px;
-  }
-  .text-button {
-    min-height: 44px;
-  }
 }
 
-/* One line across the page that says something about it, with one or two things to do. */
-.strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 22px;
-  padding-block: 12px;
+.doc-sheet:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) * {
+  letter-spacing: normal !important;
 }
 
-/* Header and footer --------------------------------------------------- */
-
-.site-head {
-  position: relative;
-  z-index: 20;
-}
-.site-head > .wrap {
-  display: flex;
-  align-items: center;
-  gap: 6px 26px;
-  min-height: 72px;
-}
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 11px;
-  font-family: var(--display);
-  font-weight: 700;
-  font-size: 1.32rem;
-  line-height: 1;
-  letter-spacing: -0.01em;
-  text-decoration: none;
-}
-.brand img {
-  display: block;
-  width: 36px;
-  height: 36px;
-}
-.site-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 22px;
-  font-weight: 500;
-}
-.site-head .site-nav a {
-  padding: 8px 0;
-  font-size: 1em;
-  text-decoration-color: transparent;
-}
-.site-head .site-nav a:hover {
-  text-decoration-color: currentColor;
-}
-.site-head .site-nav a[aria-current="page"] {
-  text-decoration-color: var(--accent);
-  text-decoration-thickness: 3px;
-}
-/* Large enough for a thumb, on every screen that is touched. */
-@media (pointer: coarse), (max-width: 860px) {
-  .site-head .site-tools :is(.ld-lang, .icon-button, .k-loadout) {
-    justify-content: center;
-    min-width: 44px;
-    width: auto;
-    height: 44px;
-  }
-}
-.site-tools {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  margin-inline-start: auto;
-}
-.site-tools .ld-lang {
-  height: 40px;
-  border-radius: 4px;
-}
-.site-foot {
-  margin-top: clamp(56px, 9vw, 120px);
-  padding-block: 30px 40px;
-  background: var(--night);
-  color: var(--on-night);
-}
-.site-foot > .wrap {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 14px 40px;
-}
-.site-foot nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 26px;
-}
-.site-foot a {
-  padding-block: 6px;
-}
-.site-foot :focus-visible {
-  outline-color: var(--on-night);
-}
-@media (max-width: 720px) {
-  .site-head > .wrap {
-    flex-wrap: wrap;
-    gap: 0 18px;
-    padding-block: 10px 4px;
-    min-height: 0;
-  }
-  .site-nav {
-    order: 3;
-    width: 100%;
-    gap: 0 20px;
-    font-size: 0.98rem;
-  }
-  .site-head .site-nav a {
-    padding-block: 10px;
-  }
-}
-@media (max-width: 380px) {
-  .brand {
-    gap: 8px;
-    font-size: 1.14rem;
-  }
-  .brand img {
-    width: 32px;
-    height: 32px;
-  }
+#print-area {
+  display: none;
 }
 
-/* Fields -------------------------------------------------------------- */
-
-.field {
-  display: grid;
-  gap: 5px;
-  min-width: 0;
-  align-content: start;
-}
-.field > label,
-.field > .label {
-  font-size: 0.92rem;
-  font-weight: 600;
-  line-height: 1.3;
-}
-.control {
-  width: 100%;
-  min-width: 0;
-  min-height: 42px;
-  padding: 8px 11px;
-  border: 1px solid var(--field);
-  border-radius: 3px;
-  background: var(--sheet);
-  color: var(--ink);
-  line-height: 1.4;
-}
-textarea.control {
-  display: block;
-  min-height: 78px;
-  resize: vertical;
-}
-.control::placeholder {
-  color: var(--muted);
-  opacity: 0.85;
-}
-.control:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 0;
-  border-color: var(--accent);
-}
-.control[aria-invalid="true"] {
-  border-color: var(--late);
-}
-.control[aria-invalid="true"]:focus-visible {
-  outline-color: var(--late);
-}
-select.control {
-  appearance: none;
-  padding-inline-end: 34px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m1 1.5 5 5 5-5' fill='none' stroke='%237b2d7e' stroke-width='1.8'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 12px center;
-  background-size: 12px 8px;
-  text-overflow: ellipsis;
-}
-.dark select.control {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m1 1.5 5 5 5-5' fill='none' stroke='%23e9a9e3' stroke-width='1.8'/%3E%3C/svg%3E");
-}
-[dir="rtl"] select.control {
-  background-position: left 12px center;
-}
-.hint {
-  font-size: 0.88rem;
-  line-height: 1.4;
-  color: var(--muted);
-}
-.problem {
-  font-size: 0.88rem;
-  line-height: 1.4;
-  font-weight: 500;
-  color: var(--late-ink);
-}
-.fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
-  gap: 14px 16px;
-}
-.fields > .full {
-  grid-column: 1 / -1;
-}
-@media (pointer: coarse) {
-  .control {
-    min-height: 46px;
-    font-size: 1rem;
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm 0 16mm;
   }
-}
-
-.switch {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  min-height: 44px;
-  font-weight: 500;
-  line-height: 1.3;
-  cursor: pointer;
-}
-.switch input {
-  appearance: none;
-  position: relative;
-  flex: none;
-  width: 44px;
-  height: 26px;
-  margin: 0;
-  border: 1.5px solid var(--field);
-  border-radius: 13px;
-  background: var(--sheet);
-  cursor: pointer;
-  transition: background-color var(--quick), border-color var(--quick);
-}
-.switch input::after {
-  content: "";
-  position: absolute;
-  top: 3px;
-  inset-inline-start: 3px;
-  width: 17px;
-  height: 17px;
-  border-radius: 50%;
-  background: var(--field);
-  transition: inset-inline-start var(--quick), background-color var(--quick);
-}
-.switch input:checked {
-  border-color: var(--accent);
-  background: var(--accent);
-}
-.switch input:checked::after {
-  inset-inline-start: 21px;
-  background: var(--on-accent);
-}
-
-/* What can be changed on a sheet has a tint and a line under it, like the blank fields of a printed form. */
-.short-select {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 32px;
-  padding: 3px 7px 3px 9px;
-  border-bottom: 1.5px solid var(--field);
-  background: var(--tint);
-  font-weight: 500;
-  line-height: 1.3;
-  white-space: nowrap;
-  transition: background-color var(--quick);
-}
-.short-select:hover {
-  background: var(--ground);
-}
-.short-select:has(:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-.short-select select {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
-.short-select option {
-  background: var(--sheet);
-  color: var(--ink);
-}
-@media (pointer: coarse) {
-  .short-select {
-    min-height: 44px;
+  html,
+  body {
+    background: #fff !important;
   }
-}
-
-.colour {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent);
-  border-radius: 3px;
-  cursor: pointer;
-}
-.colour[aria-pressed="true"] {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-.colour:focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 2px;
-}
-.colour-own {
-  border-color: var(--field);
-}
-.colour-own:has(:focus-visible) {
-  outline: 3px solid var(--accent);
-  outline-offset: 2px;
-}
-.colour-own input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
-@media (pointer: coarse) {
-  .colour {
-    width: 44px;
-    height: 44px;
+  body > *:not(#print-portal) {
+    display: none !important;
   }
-}
-
-/* A row of choices that belong together, like the columns of a ledger. */
-.segments {
-  display: flex;
-  margin: 0;
-  padding: 0;
-  border: 1px solid var(--field);
-  border-radius: 4px;
-  background: var(--sheet);
-  overflow: hidden;
-}
-.segments label {
-  position: relative;
-  flex: 1 1 auto;
-  display: grid;
-  place-items: center;
-  min-height: 40px;
-  padding: 7px 12px;
-  font-weight: 500;
-  font-size: 0.95rem;
-  line-height: 1.2;
-  text-align: center;
-  cursor: pointer;
-}
-.segments label + label {
-  border-inline-start: 1px solid var(--hair);
-}
-.segments input {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-.segments label:hover {
-  background: var(--tint);
-}
-.segments label:has(:checked) {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-.segments label:has(:focus-visible) {
-  outline: 3px solid var(--accent);
-  outline-offset: -5px;
-  box-shadow: inset 0 0 0 2px var(--sheet);
-}
-@media (pointer: coarse) {
-  .segments label {
-    min-height: 44px;
+  #print-portal,
+  #print-area {
+    display: block !important;
   }
-}
-
-/* Menus, pop-ups and dialogs ------------------------------------------ */
-
-.menu {
-  position: fixed;
-  inset: auto;
-  margin: 0;
-  min-width: 220px;
-  max-width: min(340px, calc(100vw - 16px));
-  max-height: min(560px, calc(100dvh - 16px));
-  overflow-y: auto;
-  padding: 6px;
-  border: 1px solid var(--field);
-  border-radius: 4px;
-  background: var(--sheet);
-  color: var(--ink);
-  box-shadow: 0 14px 34px rgb(36 19 42 / 0.26);
-}
-.menu > :is(button, a) {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  width: 100%;
-  min-height: 42px;
-  padding: 7px 11px;
-  border: 0;
-  border-radius: 3px;
-  background: transparent;
-  font-weight: 500;
-  font-size: 0.98rem;
-  line-height: 1.3;
-  text-align: start;
-  text-decoration: none;
-}
-.menu > :is(button, a) svg {
-  color: var(--muted);
-}
-.menu > :is(button, a):is(:hover, :focus-visible) {
-  background: var(--tint);
-}
-.menu > :is(button, a):focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-.menu > [aria-checked="true"] {
-  font-weight: 700;
-}
-.menu > .danger,
-.menu > .danger svg {
-  color: var(--late-ink);
-}
-.menu > hr {
-  margin: 6px 4px;
-  border: 0;
-  border-top: 1px solid var(--hair);
-}
-@media (pointer: coarse) {
-  .menu > :is(button, a) {
-    min-height: 46px;
+  #print-area .doc-sheet {
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    min-height: 0 !important;
+    width: 210mm !important;
   }
-}
-
-/* Fields for one part of the paper, next to that part. */
-.panel {
-  position: absolute;
-  inset: auto;
-  margin: 0;
-  width: min(430px, calc(100vw - 24px));
-  max-height: calc(100dvh - 24px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 0;
-  border: 1px solid var(--field);
-  border-radius: 4px;
-  background: var(--sheet);
-  color: var(--ink);
-  box-shadow: 0 18px 46px rgb(36 19 42 / 0.3);
-}
-.panel-head {
-  position: sticky;
-  z-index: 1;
-  top: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  padding-block: 8px;
-  padding-inline: 18px 8px;
-  background: var(--sheet);
-}
-.panel-head h2 {
-  font-size: 1.16rem;
-  line-height: 1.3;
-}
-.panel-body {
-  padding: 2px 18px 18px;
-}
-.plain-group {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.plain-group > legend {
-  padding: 0;
-  font-size: 0.92rem;
-  font-weight: 600;
-}
-/* Small choices that fill in a field. */
-.quick {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.chip {
-  min-height: 34px;
-  padding: 5px 11px;
-  border: 1px solid var(--field);
-  border-radius: 3px;
-  background: transparent;
-  font-size: 0.92rem;
-  font-weight: 500;
-  line-height: 1.2;
-  transition: background-color var(--quick);
-}
-.chip:hover {
-  background: var(--tint);
-}
-.chip[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
-}
-@media (pointer: coarse) {
-  .chip {
-    min-height: 44px;
+  #print-area .doc-strip {
+    display: none !important;
   }
-}
-
-.dialog {
-  width: min(560px, calc(100vw - 32px));
-  max-height: calc(100dvh - 48px);
-  padding: 0;
-  border: 1px solid var(--field);
-  border-radius: 4px;
-  background: var(--sheet);
-  color: var(--ink);
-  box-shadow: 0 24px 70px rgb(20 8 24 / 0.4);
-}
-.dialog-wide {
-  width: min(980px, calc(100vw - 32px));
-}
-.dialog::backdrop {
-  background: rgb(36 19 42 / 0.58);
-}
-.dialog-inner {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  max-height: calc(100dvh - 50px);
-}
-.dialog-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 14px 14px 12px 22px;
-}
-[dir="rtl"] .dialog-head {
-  padding: 14px 22px 12px 14px;
-}
-.dialog-head h2 {
-  font-size: 1.32rem;
-  line-height: 1.25;
-}
-.dialog-body {
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 4px 22px 22px;
-}
-.dialog-foot {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding: 14px 22px;
-  border-top: 1px solid var(--hair);
-}
-/* What a window has to say stands below it, or above its buttons where there is no room, and never on them. */
-@supports (bottom: anchor(top)) {
-  .dialog {
-    anchor-name: --window;
-  }
-  .dialog-foot {
-    anchor-name: --window-foot;
-  }
-  .dialog:has(.dialog-foot) {
-    --k-toast-bottom: max(16px, min(anchor(--window-foot top, 84px) + 12px, (96px - anchor(--window bottom, 0px)) * 1000));
-  }
-}
-@media (max-width: 720px) {
-  .dialog {
-    width: 100%;
-    max-width: none;
-    max-height: 90dvh;
-    margin: auto 0 0;
-    border-width: 1px 0 0;
-    border-radius: 10px 10px 0 0;
-  }
-  .dialog-inner {
-    max-height: 90dvh;
-  }
-  .dialog-foot {
-    padding-bottom: max(14px, env(safe-area-inset-bottom));
-  }
-  .dialog-foot .btn {
-    flex: 1 1 auto;
-  }
-  .dialog[open] {
-    animation: rise 0.2s ease-out;
-  }
-}
-@keyframes rise {
-  from {
-    transform: translateY(48px);
-    opacity: 0.4;
-  }
-}
-
-/* Amounts, whose digits stand under each other ------------------------ */
-
-.figures,
-.control[inputmode="decimal"],
-.flow-number {
-  font-family: var(--figures);
-}
-
-/* An amount in a box of its own. A long one is set smaller, so that all of it stays on one line. */
-.fits {
-  container-type: inline-size;
-}
-.fits > :is(.rolling, input) {
-  font-size: min(1em, calc((100cqi - var(--beside, 0px)) / var(--breadth)));
-}
-.fits > input:focus {
-  font-size: 1em;
-}
-
-/* Arrows point the other way on a page that is read from right to left. */
-[dir="rtl"] .turns {
-  transform: scaleX(-1);
-}
-
-/* Digits that roll to their new value --------------------------------- */
-
-.rolling {
-  position: relative;
-  display: inline-block;
-  font-family: var(--figures);
-  white-space: nowrap;
-}
-.rolling-face {
-  display: inline-flex;
-  line-height: 1.15;
-  user-select: none;
-}
-.reel {
-  display: inline-block;
-  height: 1.15em;
-  overflow: hidden;
-  overflow: clip;
-  overflow-clip-margin: 0;
-}
-.reel > span {
-  display: block;
-  text-align: center;
-  white-space: pre;
-  transform: translateY(calc(var(--digit) * -1.15em));
-  transition: transform 0.24s cubic-bezier(0.3, 0.8, 0.3, 1);
-}
-
-/* Running text -------------------------------------------------------- */
-
-.lead {
-  font-size: clamp(1.08rem, 1rem + 0.4vw, 1.25rem);
-  line-height: 1.5;
-  max-width: 62ch;
-}
-.prose {
-  display: grid;
-  gap: 1em;
-  max-width: 68ch;
-}
-.prose h2 {
-  margin-top: 1.1em;
-  font-size: 1.55rem;
-}
-.prose ul {
-  margin: 0;
-  padding-inline-start: 1.2em;
-}
-.prose li + li {
-  margin-top: 0.35em;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+  #print-area .doc-row,
+  #print-area .doc-keep {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 }

@@ -1,31 +1,20 @@
-import type { Metadata } from "next";
+import { LanguageMenu } from "./language";
 import Link from "next/link";
-import { Footer } from "@/shell/Footer";
-import { Header } from "@/shell/Header";
-import "./article.css";
-
-export const metadata: Metadata = {
-  title: "Page not found",
+export const metadata = {
+  title: { absolute: "Page not found · InvoiceCraft" },
   robots: { index: false },
 };
-
 export default function NotFound() {
   return (
-    <>
-      <Header />
-      <main id="content" className="wrap article">
-        <h1>Page not found</h1>
-        <p className="lead">Nothing is filed under this address. Your documents are where you left them.</p>
-        <div className="article-actions">
-          <Link href="/app/" className="btn btn-main">
-            My documents
-          </Link>
-          <Link href="/" className="btn">
-            Home
-          </Link>
-        </div>
-      </main>
-      <Footer />
-    </>
+    <main className="mx-auto flex min-h-[75vh] max-w-xl flex-col items-center justify-center gap-5 px-5 py-20 text-center">
+      <strong className="text-sm tracking-widest">404 · InvoiceCraft</strong>
+      <h1 className="text-3xl font-semibold tracking-tight">Page not found</h1>
+      <Link href="/" className="underline underline-offset-4">
+        Home
+      </Link>
+      <div className="ld-missing">
+        <LanguageMenu />
+      </div>
+    </main>
   );
 }

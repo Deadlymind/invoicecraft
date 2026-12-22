@@ -1,43 +1,57 @@
-import type { Metadata, Viewport } from "next";
-import { Be_Vietnam_Pro, Besley } from "next/font/google";
-import { Arrive } from "@/kit/Arrive";
-import { SITE } from "@/lib/site";
-import { Shell } from "@/shell/Shell";
 import { LanguageRuntime } from "./language";
+import type { Metadata, Viewport } from "next";
+import { Providers } from "@/components/providers";
+import { SITE } from "@/lib/site";
 import "./globals.css";
-
-// A Clarendon, as on banknotes and share certificates, for headings and sums.
-const besley = Besley({ subsets: ["latin", "latin-ext"], display: "swap", variable: "--font-besley" });
-const vietnam = Be_Vietnam_Pro({ subsets: ["latin", "latin-ext", "vietnamese"], weight: ["400", "500", "600"], display: "swap", variable: "--font-vietnam" });
-
-const card = { url: "/social/en.png", width: 1200, height: 630 };
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
-  title: { default: SITE.title, template: `%s | ${SITE.name}` },
+  title: {
+    default: `${SITE.name} — Free Invoice & Quotation Generator`,
+    template: `%s · ${SITE.name}`,
+  },
   description: SITE.description,
   applicationName: SITE.name,
+  keywords: [
+    "invoice generator",
+    "free invoice maker",
+    "quotation generator",
+    "proforma invoice",
+    "invoice template",
+    "PDF invoice",
+    "freelancer invoice",
+    "small business invoice",
+  ],
   alternates: { canonical: "/" },
-  icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml", sizes: "any" }], apple: "/icons/apple.png" },
-  openGraph: { type: "website", siteName: SITE.name, title: SITE.title, description: SITE.description, url: "/", images: [card] },
-  twitter: { card: "summary_large_image", title: SITE.title, description: SITE.description, images: [card.url] },
+  openGraph: {
+    type: "website",
+    siteName: SITE.name,
+    title: `${SITE.name} — Free Invoice & Quotation Generator`,
+    description: SITE.description,
+    url: "/",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${SITE.name} — Free Invoice & Quotation Generator`,
+    description: SITE.description,
+  },
   robots: { index: true, follow: true },
 };
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f9dccd" },
-    { media: "(prefers-color-scheme: dark)", color: "#24132a" },
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
   ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" suppressHydrationWarning data-scroll-behavior="smooth" className={`${besley.variable} ${vietnam.variable}`}>
-      <body>
-        <Arrive />
-        <Shell>{children}</Shell>
+    <html lang="en" suppressHydrationWarning className="h-full antialiased">
+      <body className="flex min-h-full flex-col font-sans">
+        <Providers>{children}</Providers>
         <LanguageRuntime />
+
       </body>
     </html>
   );

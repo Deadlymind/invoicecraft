@@ -1,22 +1,17 @@
 import type { Metadata } from "next";
-import { Documents } from "@/ledger/Documents";
-import { Footer } from "@/shell/Footer";
-import { Header } from "@/shell/Header";
+import { SiteHeader } from "@/components/site-header";
+import { Dashboard } from "./dashboard";
 
 export const metadata: Metadata = {
   title: "My documents",
-  description: "Your invoices, quotations and proformas as a ledger: what was invoiced, what came in, what is open and what is late.",
-  alternates: { canonical: "/app/" },
+  robots: { index: false, follow: false },
 };
 
-export default function DocumentsPage() {
+export default function AppPage() {
   return (
-    <>
-      <Header />
-      <main id="content">
-        <Documents />
-      </main>
-      <Footer />
-    </>
+    <div className="flex min-h-dvh flex-col">
+      <SiteHeader variant="app" />
+      <Dashboard />
+    </div>
   );
 }

@@ -1,94 +1,197 @@
-![The start page of InvoiceCraft: an invoice on salmon paper, with the headline "Change a number. The rest adds up." in its subject line](.github/screenshot.jpg)
-
 # InvoiceCraft
 
-Write invoices, quotations and proforma invoices on the paper itself, download them as a PDF, and keep all of them in a ledger that knows what is paid, open and late. Free, without an account, and nothing leaves your browser.
+**Live site: [invoicecraft.deadlymind.com](https://invoicecraft.deadlymind.com)**
 
-**[invoicecraft.deadlymind.com](https://invoicecraft.deadlymind.com)**
+A free, private invoice and quotation generator for freelancers and small businesses.
+Create **invoices, quotations and proforma invoices** with a live A4 preview, then download a
+professional PDF or print it. No sign-up, no backend, no watermark. Everything stays in the browser.
 
-## What it can do
+![Stack](https://img.shields.io/badge/Next.js-16-black) ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6) ![License](https://img.shields.io/badge/data-100%25%20local-4f46e5)
 
-**Writing**
+## Features
 
-- The A4 sheet is the editor. Click a line, a price or the notes and type. The parts with more to fill in, such as your address, the client, dates, taxes and bank details, open their fields right beside them.
-- Invoice, quotation and proforma invoice. Each has its own number series, and one button turns an accepted quotation into an invoice.
-- Any number of tax rates, several on one line if needed. Discounts per line and on the whole document, shipping, and what has been paid already.
-- 42 currencies and any other one you type in. You choose symbol, position, number format and 0 to 4 decimal places.
-- Four designs, any accent colour, and your logo. The document can be in another language than the app: 20 are there, including Arabic from right to left.
-- Undo and redo for everything, automatic saving, shortcuts and a command palette (press `?` for the list). On a phone the document runs down the screen in large type instead of a tiny sheet.
+- **Three document types**: invoice, quotation, proforma. Labels adapt (“Valid until”, “Balance due”…) and a quote converts to an invoice in one click.
+- **Business & client details**, with logo upload (PNG/JPG/SVG/WebP, resized and stored locally) and a “saved clients” picker.
+- **Numbering & dates**: automatic sequential numbers per type (`INV-0001`, `QUO-0001`, `PRO-0001`), a reference/PO field, issue and due dates with +7/+14/+30/+60 shortcuts, and five date formats.
+- **Line items** with description, details, quantity, unit, unit price, line discount %, and any combination of tax rates. Duplicate, reorder and remove lines.
+- **Multiple tax rates**, a document-level discount (% or fixed), shipping/fees, and amount paid / balance due.
+- **Exact money maths** with `decimal.js` (see [Calculation rules](#calculation-rules)).
+- **25+ currencies** including USD, EUR, GBP and TND, plus custom currencies. Symbol, symbol position, number format (`1,234.56`, `1.234,56`, `1 234,56`, `1'234.56`) and **0–4 decimal places** are all configurable.
+- **Payment details**: bank, account holder, IBAN/account number, SWIFT/BIC, routing/sort code, payment link and instructions.
+- **Notes and terms** on every document.
+- **Three templates** (Modern, Classic, Minimal) with a custom **accent colour**.
+- **Real-time preview** in a split-screen editor on desktop; an Edit/Preview switch on mobile.
+- **A4 PDF download** generated in the browser with embedded fonts. Long documents span several pages, with a repeating table header, “continued” marker and page numbers. No watermark.
+- **Print** directly from the browser with print-specific CSS.
+- **Drafts saved automatically** in `localStorage`, plus a documents dashboard with search, filters and status tracking.
+- **Duplicate** any document. **Import / export JSON** for one document or a full backup.
+- **Light and dark mode**, responsive layout, SEO landing page with FAQ (JSON-LD), sitemap, robots and Open Graph image.
 
-**Sending**
+## Tech stack
 
-- PDF with real text, page numbers and a repeated table head on long documents, and a payment link that can be clicked. No watermark. Printing gives the same sheet.
-- A payment code (SEPA credit transfer, EPC069-12) on invoices in euros with a valid IBAN. Banking apps read name, account, amount and reference from it.
-- The same invoice as a UBL 2.1 file for accounting programs.
-- The due date as a calendar file, and a reminder letter for a late invoice in three tones.
+| Concern | Choice |
+| --- | --- |
+| Framework | Next.js 16 (App Router, Turbopack, Cache Components) |
+| Language | TypeScript (strict) |
+| Styling | Tailwind CSS v4 + shadcn/ui (Radix) + Lucide icons |
+| PDF | `@react-pdf/renderer`, lazy-loaded on first export |
+| Maths | `decimal.js` |
+| Storage | `localStorage` (no server, no auth) |
+| Fonts | IBM Plex Sans / Serif (SIL OFL), self-hosted in `public/fonts` |
 
-**Keeping track**
+## Getting started
 
-- *My documents* is a ledger: what was invoiced, paid, open and late, by month and by client, as a chart or a table, for each currency. The late ones come first.
-- Search and filters, repeat an invoice next month, duplicate, mark as paid, delete. The last two can be undone, also with Ctrl+Z.
-- Backup of everything in one file. Opening it twice doubles nothing. The ledger reminds you when documents have changed since the last backup.
-
-InvoiceCraft does not check whether a document follows the tax rules of your country, and the e-invoice file has not been checked against the additional rules of XRechnung, Peppol or other networks.
-
-## Privacy
-
-There is no account, no server that receives your data and no tracking. Documents, clients, saved defaults and your logo are in the `localStorage` of your browser. After the first visit the app also opens without a connection. Clearing the data of the site deletes your documents, so keep a backup.
-
-## How it is built
-
-A static site: Next.js 16 with the App Router, React 19 and TypeScript, exported to plain files. The design is hand-written CSS, without a component library. The only other libraries are [decimal.js](https://mikemcl.github.io/decimal.js/) for the sums, [react-pdf](https://react-pdf.org) for the PDF, [Lucide](https://lucide.dev) for the icons and next-themes.
-
-Parts that may be interesting:
-
-- **One view model for the paper and the PDF.** `buildDocView` turns a document into finished texts and rows. The sheet on screen (`src/paper/designs.tsx`, `blocks.tsx`) and the PDF (`pdf.tsx`) are drawn from it with the same measures in points, so that both agree. On screen one point is as wide as 1/595 of the sheet, which is why the sheet also works as a small preview.
-- **Sums without floating-point errors.** All amounts are exact decimals, and every printed figure is rounded before it is added up. What stands on the page therefore always adds up. See the [rules](#how-the-sums-are-made) below.
-- **Numbers the way people type them.** `1.234,56`, `1,234.56`, `1 234,56`, `1’234.56` and `12,34,567`, also with Arabic, Persian, Hindi or Bengali digits.
-- **Its own payment code.** `qr.ts` encodes the QR code, `payment-code.ts` writes the text of EPC069-12, and `iban.ts` checks length and checksum for each country. A browser test takes a picture of the finished invoice and decodes it with another library.
-- **Digits that stand under each other.** The digits of the text face have different widths. `scripts/figures.mjs` makes a small font from it while building, in which all ten are equally wide, for the ledger, the paper and the PDF.
-- **The PDF is made beside the page.** A web worker loads the PDF library, lays the pages out and hands back the finished file, so typing goes on while a long invoice is drawn.
-- **Every script in the PDF.** Latin, Greek and Cyrillic are embedded as text. Texts in other scripts are drawn by the browser and put into the PDF as sharp pictures, because the PDF library cannot shape them. Only the page itself can draw them, so these documents are made there.
-- **Translated without a rebuild.** The English text is the key of a dictionary for each language, loaded when it is needed.
-
-```
-src/
-  app/        the pages: home, app (documents), editor, faq, privacy
-  home/       the invoice on the start page and the sections below it
-  editor/     the invoice book: paper, panels, phone version, dialogs
-  ledger/     the overview, the chart and the lines of all documents
-  paper/      the four designs on screen and as a PDF, and typing on them
-  parts/      fields, menus, dialogs and panels
-  lib/        the engine without any interface: sums, numbers, dates, storage, payment code, e-invoice, letters
-  kit/        shared by all Loadout apps: command palette, undo, files, offline
-e2e/          browser tests
-```
-
-### How the sums are made
-
-1. **Line** = quantity × price, rounded half up to the decimal places of the currency, less its discount, rounded.
-2. **Subtotal** = sum of the lines.
-3. **Discount on the document**: a percentage of the subtotal, or a fixed amount up to the subtotal.
-4. **Each tax rate**: the lines it applies to, reduced by the same share as the document discount, rounded. Times the rate, rounded.
-5. **Total** = subtotal − discount + taxes + shipping. Shipping is not taxed.
-6. **Balance due** = total − what has been paid.
-
-## Development
-
-Node 22 or newer.
+Requires Node.js 20.9 or later.
 
 ```bash
 npm install
-npm run dev         # http://localhost:3000
-npm run build       # the finished site in out/
-npm run lint
-npm run typecheck
-npm test            # unit tests of the engine
-npm run e2e         # browser tests with the site in out/, needs Chrome
+npm run dev          # http://localhost:3000
 ```
 
-Every push to `main` builds the site and publishes it. Set `NEXT_PUBLIC_SITE_URL` to build it for another address.
+### Scripts
 
-The fonts Besley, Be Vietnam Pro, IBM Plex and Noto Sans are under the SIL Open Font License.
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Start the dev server |
+| `npm run build` | Production build |
+| `npm start` | Serve the production build |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | TypeScript, no emit |
+| `npm test` | Self-tests for money maths, formatting and JSON import/export |
+| `npm run pdf:sample` | Render a 45-line, multi-page sample PDF in each template to your temp folder |
+| `npm run check` | lint → typecheck → test → build |
 
-InvoiceCraft is part of [Loadout](https://deadlymind.com/en/loadout), a set of free tools that run in the browser.
+## Project structure
+
+```
+src/
+  app/
+    page.tsx               Landing page, features, template showcase, FAQ (+ JSON-LD)
+    app/                   /app: documents dashboard (search, filter, import/export, duplicate, delete)
+    editor/                /editor?id=… editor (client-only); /editor?new=invoice|quote|proforma|sample creates one
+    sitemap.ts robots.ts opengraph-image.tsx icon.svg
+  components/
+    document/
+      html-templates.tsx   On-screen and print templates (sized in pt to match the PDF)
+      pdf-templates.tsx    react-pdf templates (same layout, paginated)
+      scaled-preview.tsx   Fits an A4 sheet to the available width
+      tokens.ts            Shared colours, margins and column widths
+    editor/                Editor shell, form sections, line items, field primitives
+    landing/               Template showcase and FAQ content
+    ui/                    shadcn/ui components
+  lib/
+    money.ts               Decimal parsing, totals, rounding, currency formatting
+    view-model.ts          Turns a document into formatted, render-ready data (shared by HTML and PDF)
+    store.ts               localStorage store (useSyncExternalStore, cross-tab sync)
+    defaults.ts            Types' defaults, numbering, sample data, import normalisation
+    pdf-export.ts          Browser-side PDF generation and download
+    json-io.ts             JSON import/export
+    currencies.ts dates.ts image.ts types.ts
+scripts/                   self-test.ts, pdf-check.tsx
+```
+
+The HTML preview and the PDF both render from the same **view model** (`buildDocView`), so numbers, labels and
+visibility rules are always the same. The templates share sizes in points, so the preview closely matches the PDF.
+
+## Calculation rules
+
+All arithmetic uses arbitrary-precision decimals. No floating-point numbers are involved.
+
+1. **Line gross** = quantity × unit price, rounded half-up to the currency precision.
+2. **Line discount** = gross × discount %, rounded. **Line amount** = gross − line discount.
+3. **Subtotal** = sum of line amounts.
+4. **Document discount** (percent of subtotal, or a fixed amount capped at the subtotal), rounded.
+5. **Each tax rate**: its base is the sum of the line amounts it applies to, reduced proportionally by the document
+   discount and rounded. The tax amount is base × rate, rounded. Each rate is shown on its own line.
+6. **Total** = subtotal − document discount + taxes + shipping/fees (shipping is not taxed).
+7. **Balance due** = total − amount paid (invoices and proformas).
+
+Because every printed figure is already rounded, the totals on the page always add up. Quantities and unit prices
+accept either `,` or `.` as the decimal separator.
+
+> InvoiceCraft is a document tool. It does **not** claim compliance with the invoicing or tax rules of any
+> jurisdiction. Users are responsible for the content of their documents (required fields, tax wording, numbering).
+
+## Privacy & data
+
+- No backend, no analytics, no third-party requests. Fonts are self-hosted.
+- Documents and default settings live in `localStorage` under `invoicecraft.documents.v1` and `invoicecraft.profile.v1`.
+- Logos are re-encoded as PNG (max 600 px) to keep storage small. Browsers typically allow ~5 MB per site.
+- Clearing site data deletes everything. Use **Export all** on `/app` for backups.
+- Imported JSON is validated and normalised field by field. Unknown fields are dropped, and logos must be PNG/JPEG data URLs.
+
+## Deployment
+
+The app is fully static (every route is prerendered), so it runs on any Node host or platform that supports Next.js.
+
+Set the public URL so canonical links, the sitemap and Open Graph tags are correct:
+
+```bash
+NEXT_PUBLIC_SITE_URL=https://invoices.example.com
+```
+
+### Vercel (recommended)
+
+1. Push the repository to GitHub, GitLab or Bitbucket.
+2. In Vercel, choose **Add New → Project** and import the repo. The framework is detected automatically.
+3. Add the `NEXT_PUBLIC_SITE_URL` environment variable and deploy.
+
+Or from the CLI:
+
+```bash
+npm i -g vercel
+vercel --prod
+```
+
+### Netlify
+
+Import the repository. Netlify’s Next.js runtime is detected automatically (build command `npm run build`).
+Add `NEXT_PUBLIC_SITE_URL` under **Site configuration → Environment variables**.
+
+### Any Node.js server / VPS
+
+```bash
+npm ci
+NEXT_PUBLIC_SITE_URL=https://invoices.example.com npm run build
+PORT=3000 npm start
+```
+
+Put it behind a reverse proxy (Nginx, Caddy) for HTTPS, and keep it running with a process manager such as `pm2` or systemd.
+
+### Docker
+
+```dockerfile
+FROM node:22-alpine AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+ARG NEXT_PUBLIC_SITE_URL
+ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
+RUN npm run build
+
+FROM node:22-alpine
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=build /app ./
+EXPOSE 3000
+CMD ["npm", "start"]
+```
+
+```bash
+docker build --build-arg NEXT_PUBLIC_SITE_URL=https://invoices.example.com -t invoicecraft .
+docker run -p 3000:3000 invoicecraft
+```
+
+## Known limitations
+
+- The embedded IBM Plex fonts cover Latin (including extended), Greek and Cyrillic. Right-to-left and CJK scripts
+  (e.g. Arabic, Chinese) are not yet supported in the PDF. For those, add a suitable font to `public/fonts` and
+  register it in `registerPdfFonts`.
+- Data is per browser and per device. Use JSON export/import to move it.
+- Browser printing differs slightly from the PDF (the browser controls page breaks and headers/footers). Turn off the
+  browser’s “Headers and footers” option for the cleanest print.
+
+## License & credits
+
+IBM Plex fonts © IBM Corp., licensed under the SIL Open Font License 1.1 (`public/fonts/OFL-LICENSE.txt`).

@@ -1,24 +1,16 @@
 import type { Metadata } from "next";
-import { EditorRoute } from "@/editor/EditorRoute";
-import { Footer } from "@/shell/Footer";
-import { Header } from "@/shell/Header";
-import "../article.css";
-import "@/editor/editor.css";
+import { Suspense } from "react";
+import { EditorRoute, EditorSkeleton } from "./editor-route";
 
 export const metadata: Metadata = {
   title: "Editor",
-  description: "Write an invoice, quotation or proforma on the paper itself. Totals, taxes and the payment code follow while you type.",
-  alternates: { canonical: "/editor/" },
+  robots: { index: false, follow: false },
 };
 
 export default function EditorPage() {
   return (
-    <>
-      <Header />
-      <main id="content">
-        <EditorRoute />
-      </main>
-      <Footer />
-    </>
+    <Suspense fallback={<EditorSkeleton />}>
+      <EditorRoute />
+    </Suspense>
   );
 }

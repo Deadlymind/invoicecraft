@@ -1,6 +1,6 @@
-import { builtIn, inheritText } from "./builtins";
-import { currencyForLanguage, currencySettingsFor } from "./currencies";
-import { addDaysIso, parseIsoDate, todayIso } from "./dates";
+import { builtIn, inheritText, markSample } from "./builtins";
+import { currencySettingsFor } from "./currencies";
+import { addDaysIso, todayIso } from "./dates";
 import { newId } from "./ids";
 import type {
   BusinessInfo,
@@ -19,10 +19,10 @@ import type {
   TemplateId,
 } from "./types";
 
-export const DOC_TYPES: { value: DocumentType; label: string; plural: string; prefix: string }[] = [
-  { value: "invoice", label: "Invoice", plural: "Invoices", prefix: "INV-" },
-  { value: "quote", label: "Quotation", plural: "Quotations", prefix: "QUO-" },
-  { value: "proforma", label: "Proforma Invoice", plural: "Proforma invoices", prefix: "PRO-" },
+export const DOC_TYPES: { value: DocumentType; label: string; prefix: string }[] = [
+  { value: "invoice", label: "Invoice", prefix: "INV-" },
+  { value: "quote", label: "Quotation", prefix: "QUO-" },
+  { value: "proforma", label: "Proforma Invoice", prefix: "PRO-" },
 ];
 
 export const STATUSES: { value: DocumentStatus; label: string }[] = [
@@ -33,18 +33,25 @@ export const STATUSES: { value: DocumentStatus; label: string }[] = [
   { value: "cancelled", label: "Cancelled" },
 ];
 
-export const TEMPLATES: { value: TemplateId; label: string }[] = [
-  { value: "ledger", label: "Ledger" },
-  { value: "modern", label: "Modern" },
-  { value: "classic", label: "Classic" },
-  { value: "minimal", label: "Minimal" },
+export const TEMPLATES: { value: TemplateId; label: string; description: string }[] = [
+  { value: "modern", label: "Modern", description: "Bold accent header, clean sans-serif" },
+  { value: "classic", label: "Classic", description: "Timeless serif with ruled lines" },
+  { value: "minimal", label: "Minimal", description: "Airy layout, quiet typography" },
 ];
-const TEMPLATE_IDS = TEMPLATES.map((template) => template.value);
 
-export const PLUM = "#7b2d7e";
 export const ACCENT_PRESETS = [
-  PLUM, "#4f46e5", "#2563eb", "#0891b2", "#0d9488", "#16a34a", "#ca8a04",
-  "#ea580c", "#dc2626", "#db2777", "#7c3aed", "#334155", "#111827",
+  "#4f46e5",
+  "#2563eb",
+  "#0891b2",
+  "#0d9488",
+  "#16a34a",
+  "#ca8a04",
+  "#ea580c",
+  "#dc2626",
+  "#db2777",
+  "#7c3aed",
+  "#334155",
+  "#111827",
 ];
 
 export function docTypeLabel(type: DocumentType): string {
@@ -71,29 +78,28 @@ export function emptyParty(): Party {
   return { name: "", contactName: "", email: "", phone: "", address: "", taxId: "", website: "" };
 }
 
-function emptyBusiness(): BusinessInfo {
+export function emptyBusiness(): BusinessInfo {
   return { ...emptyParty(), logo: "" };
 }
 
-function emptyPayment(): PaymentInfo {
+export function emptyPayment(): PaymentInfo {
   return { bankName: "", accountHolder: "", accountNumber: "", swift: "", routing: "", paymentLink: "", instructions: "" };
 }
 
 export function defaultOptions(): DocumentOptions {
-  return { dateFormat: "D MMM YYYY", showUnitColumn: true, showLogo: true, showPaymentCode: true, showStamp: false };
+  return { dateFormat: "D MMM YYYY", showUnitColumn: true, showLogo: true };
 }
 
-/** What a first document starts with. The currency follows the region the browser is set to. */
 export function defaultProfile(): Profile {
   return builtIn<Profile>({
     business: emptyBusiness(),
     payment: emptyPayment(),
-    currency: currencySettingsFor(typeof window === "undefined" ? "USD" : currencyForLanguage(navigator.language)),
+    currency: currencySettingsFor("USD"),
     taxes: [builtIn({ id: "tax-default", name: "Tax", rate: "10" }, "name")],
     notes: "Thank you for your business!",
     terms: "Payment is due within 14 days of the invoice date.",
-    template: "ledger",
-    accentColor: PLUM,
+    template: "modern",
+    accentColor: "#4f46e5",
     options: defaultOptions(),
   }, "notes", "terms");
 }
@@ -109,7 +115,7 @@ export function nextDocumentNumber(type: DocumentType, existing: Pick<InvoiceDoc
   // Follows the newest document of this type (the list is newest first) and the highest number with its prefix,
   // so "2026-015" is followed by "2026-016", and "2026-001" after "2025-120" by "2026-002", not "2025-121".
   let prefix: string | null = null;
-  let max = BigInt(0);
+  let max = 0;
   let width = 4;
   for (const d of existing) {
     if (d.type !== type) continue;
@@ -118,14 +124,13 @@ export function nextDocumentNumber(type: DocumentType, existing: Pick<InvoiceDoc
     const p = d.number.slice(0, m.index);
     if (prefix === null) prefix = p;
     if (p !== prefix) continue;
-    // Some number their invoices 20261222000123, which is more than a plain number can count.
-    const n = BigInt(m[1]);
+    const n = Number(m[1]);
     if (n >= max) {
       max = n;
       width = m[1].length;
     }
   }
-  return `${prefix ?? docTypePrefix(type)}${String(max + BigInt(1)).padStart(width, "0")}`;
+  return `${prefix ?? docTypePrefix(type)}${String(max + 1).padStart(width, "0")}`;
 }
 
 export function createDocument(
@@ -142,14 +147,10 @@ export function createDocument(
     type,
     status: "draft",
     title: "",
-    subject: "",
     number: nextDocumentNumber(type, existing),
     reference: "",
     issueDate,
     dueDate: addDaysIso(issueDate, type === "quote" ? 30 : 14),
-    paidOn: "",
-    reminders: [],
-    language: "",
     business: { ...profile.business },
     client: emptyParty(),
     items: [newLineItem(taxes.map((t) => t.id))],
@@ -169,6 +170,66 @@ export function createDocument(
   }, profile, type === "quote" ? undefined : profile);
 }
 
+/** Deterministic example used by the landing page and "load example". No dates or ids generated at render. */
+export function sampleDocument(template: TemplateId = "modern", accentColor = "#4f46e5"): InvoiceDocument {
+  return markSample({
+    id: "sample",
+    schemaVersion: 1,
+    type: "invoice",
+    status: "sent",
+    title: "",
+    number: "INV-0042",
+    reference: "PO-7781",
+    issueDate: "2026-12-01",
+    dueDate: "2026-12-15",
+    business: {
+      name: "Northwind Studio",
+      contactName: "Alex Morgan",
+      email: "hello@northwind.studio",
+      phone: "+1 (555) 014-2299",
+      address: "48 Harbor Street, Suite 5\nPortland, OR 97204\nUnited States",
+      taxId: "VAT 12-3456789",
+      website: "northwind.studio",
+      logo: "",
+    },
+    client: {
+      name: "Acme Robotics Ltd.",
+      contactName: "Jordan Lee",
+      email: "accounts@acme-robotics.com",
+      phone: "",
+      address: "221 Innovation Way\nAustin, TX 78701\nUnited States",
+      taxId: "",
+      website: "",
+    },
+    items: [
+      { id: "s1", description: "Brand identity design", details: "Logo, color system and typography guidelines", quantity: "1", unit: "project", unitPrice: "2400", discount: "", taxIds: ["t1"] },
+      { id: "s2", description: "Website design & development", details: "Responsive marketing site, 6 pages", quantity: "38", unit: "hrs", unitPrice: "95", discount: "10", taxIds: ["t1"] },
+      { id: "s3", description: "Hosting & maintenance", details: "12 months", quantity: "12", unit: "mo", unitPrice: "29.90", discount: "", taxIds: ["t1"] },
+    ],
+    taxes: [{ id: "t1", name: "Sales tax", rate: "8.25" }],
+    discount: { type: "percent", value: "" },
+    shipping: "",
+    amountPaid: "1000",
+    currency: currencySettingsFor("USD"),
+    payment: {
+      bankName: "First Harbor Bank",
+      accountHolder: "Northwind Studio LLC",
+      accountNumber: "US12 3456 7890 1234 5678",
+      swift: "FHBKUS44",
+      routing: "",
+      paymentLink: "",
+      instructions: "Please include the invoice number with your payment.",
+    },
+    notes: "Thank you for your business — it was a pleasure working with you.",
+    terms: "Payment is due within 14 days. Late payments may incur a 1.5% monthly fee.",
+    template,
+    accentColor,
+    options: defaultOptions(),
+    createdAt: "2026-12-01T09:00:00.000Z",
+    updatedAt: "2026-12-01T09:00:00.000Z",
+  });
+}
+
 /* ------------------------------------------------------------------ */
 /* Normalization: makes stored or imported JSON safe to use.           */
 /* ------------------------------------------------------------------ */
@@ -177,8 +238,6 @@ type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 const str = (v: unknown, fallback = ""): string =>
   typeof v === "string" ? v : typeof v === "number" && Number.isFinite(v) ? String(v) : fallback;
-const flag = (v: unknown, fallback: boolean): boolean => (typeof v === "boolean" ? v : fallback);
-const date = (v: unknown): string => (parseIsoDate(str(v)) ? str(v).trim() : "");
 const oneOf = <T extends string>(v: unknown, values: readonly T[], fallback: T): T =>
   typeof v === "string" && (values as readonly string[]).includes(v) ? (v as T) : fallback;
 
@@ -211,7 +270,7 @@ function normCurrency(v: unknown): CurrencySettings {
     symbolPosition: oneOf(o.symbolPosition, ["before", "after"] as const, base.symbolPosition),
     numberFormat: oneOf<NumberFormat>(
       o.numberFormat,
-      ["comma-dot", "dot-comma", "space-comma", "apostrophe-dot", "lakh-dot"] as const,
+      ["comma-dot", "dot-comma", "space-comma", "apostrophe-dot"] as const,
       base.numberFormat,
     ),
   };
@@ -258,10 +317,8 @@ function normOptions(v: unknown): DocumentOptions {
       ["YYYY-MM-DD", "DD/MM/YYYY", "MM/DD/YYYY", "D MMM YYYY", "MMM D, YYYY"] as const,
       d.dateFormat,
     ),
-    showUnitColumn: flag(o.showUnitColumn, d.showUnitColumn),
-    showLogo: flag(o.showLogo, d.showLogo),
-    showPaymentCode: flag(o.showPaymentCode, d.showPaymentCode),
-    showStamp: flag(o.showStamp, d.showStamp),
+    showUnitColumn: typeof o.showUnitColumn === "boolean" ? o.showUnitColumn : d.showUnitColumn,
+    showLogo: typeof o.showLogo === "boolean" ? o.showLogo : d.showLogo,
   };
 }
 
@@ -285,14 +342,10 @@ export function normalizeDocument(v: unknown): InvoiceDocument | null {
     type: oneOf<DocumentType>(v.type, ["invoice", "quote", "proforma"] as const, "invoice"),
     status: oneOf<DocumentStatus>(v.status, ["draft", "sent", "paid", "accepted", "cancelled"] as const, "draft"),
     title: str(v.title),
-    subject: str(v.subject),
     number: str(v.number),
     reference: str(v.reference),
-    issueDate: date(v.issueDate),
-    dueDate: date(v.dueDate),
-    paidOn: date(v.paidOn),
-    reminders: Array.isArray(v.reminders) ? v.reminders.map(date).filter(Boolean) : [],
-    language: /^[a-z]{2}$/.test(str(v.language)) ? str(v.language) : "",
+    issueDate: str(v.issueDate),
+    dueDate: str(v.dueDate),
     business: { ...normParty(business), logo: normLogo(business.logo) },
     client: normParty(v.client),
     items: normItems(v.items).map((it) => ({ ...it, taxIds: it.taxIds.filter((id) => taxIds.has(id)) })),
@@ -304,8 +357,7 @@ export function normalizeDocument(v: unknown): InvoiceDocument | null {
     payment: normPayment(v.payment),
     notes: str(v.notes),
     terms: str(v.terms),
-    // Documents from before there was a choice were drawn in the modern design.
-    template: oneOf<TemplateId>(v.template, TEMPLATE_IDS, "modern"),
+    template: oneOf<TemplateId>(v.template, ["modern", "classic", "minimal"] as const, "modern"),
     accentColor: normColor(v.accentColor, "#4f46e5"),
     options: normOptions(v.options),
     createdAt: str(v.createdAt) || now,
@@ -324,7 +376,7 @@ export function normalizeProfile(v: unknown): Profile {
     taxes: Array.isArray(v.taxes) ? normTaxes(v.taxes) : d.taxes,
     notes: typeof v.notes === "string" ? v.notes : d.notes,
     terms: typeof v.terms === "string" ? v.terms : d.terms,
-    template: oneOf<TemplateId>(v.template, TEMPLATE_IDS, d.template),
+    template: oneOf<TemplateId>(v.template, ["modern", "classic", "minimal"] as const, d.template),
     accentColor: normColor(v.accentColor, d.accentColor),
     options: normOptions(v.options),
   };

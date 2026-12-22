@@ -1,7 +1,7 @@
 export type DocumentType = "invoice" | "quote" | "proforma";
 export type DocumentStatus = "draft" | "sent" | "paid" | "accepted" | "cancelled";
-export type TemplateId = "ledger" | "modern" | "classic" | "minimal";
-export type NumberFormat = "comma-dot" | "dot-comma" | "space-comma" | "apostrophe-dot" | "lakh-dot";
+export type TemplateId = "modern" | "classic" | "minimal";
+export type NumberFormat = "comma-dot" | "dot-comma" | "space-comma" | "apostrophe-dot";
 export type SymbolPosition = "before" | "after";
 export type DateFormat = "YYYY-MM-DD" | "DD/MM/YYYY" | "MM/DD/YYYY" | "D MMM YYYY" | "MMM D, YYYY";
 export type DiscountType = "percent" | "fixed";
@@ -63,10 +63,6 @@ export interface DocumentOptions {
   dateFormat: DateFormat;
   showUnitColumn: boolean;
   showLogo: boolean;
-  /** Print the SEPA payment code when the document has what it needs. */
-  showPaymentCode: boolean;
-  /** Print the round stamp with the status. */
-  showStamp: boolean;
 }
 
 export interface InvoiceDocument {
@@ -76,18 +72,10 @@ export interface InvoiceDocument {
   status: DocumentStatus;
   /** Optional custom heading, e.g. "Tax Invoice". Empty uses the default for the type. */
   title: string;
-  /** One line on what the document is about, printed above the table. */
-  subject: string;
   number: string;
   reference: string;
   issueDate: string; // YYYY-MM-DD
   dueDate: string; // YYYY-MM-DD, "valid until" for quotes
-  /** The day the money arrived, once the status is "paid". YYYY-MM-DD or empty. */
-  paidOn: string;
-  /** The days a reminder was written, YYYY-MM-DD, oldest first. */
-  reminders: string[];
-  /** Language of the printed words, such as "de". Empty follows the language of the app. */
-  language: string;
   business: BusinessInfo;
   client: Party;
   items: LineItem[];
