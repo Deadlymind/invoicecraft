@@ -33,13 +33,13 @@ export const STATUSES: { value: DocumentStatus; label: string }[] = [
   { value: "cancelled", label: "Cancelled" },
 ];
 
-export const TEMPLATES: { value: TemplateId; label: string; description: string }[] = [
-  { value: "ledger", label: "Ledger", description: "Ruled columns, totals underlined twice" },
-  { value: "modern", label: "Modern", description: "Bold accent header, clean sans-serif" },
-  { value: "classic", label: "Classic", description: "Timeless serif with ruled lines" },
-  { value: "minimal", label: "Minimal", description: "Airy layout, quiet typography" },
+export const TEMPLATES: { value: TemplateId; label: string }[] = [
+  { value: "ledger", label: "Ledger" },
+  { value: "modern", label: "Modern" },
+  { value: "classic", label: "Classic" },
+  { value: "minimal", label: "Minimal" },
 ];
-const TEMPLATE_IDS: readonly TemplateId[] = ["ledger", "modern", "classic", "minimal"];
+const TEMPLATE_IDS = TEMPLATES.map((template) => template.value);
 
 export const PLUM = "#7b2d7e";
 export const ACCENT_PRESETS = [

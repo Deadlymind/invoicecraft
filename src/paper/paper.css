@@ -18,15 +18,21 @@
   width: 100%;
   background: #fff;
   overflow-wrap: anywhere;
-  font-variant-numeric: tabular-nums;
   text-align: start;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
+}
+/* In the money columns digits stand under digits. Those of Plex, in the other designs, are equally wide anyway. */
+.doc-sheet[data-design="ledger"] {
+  --paper-figures: "Figures", var(--paper-ledger);
 }
 /* These alphabets are not in Besley and Be Vietnam Pro, and a word is never set in two fonts. */
 .doc-sheet:is([lang="ru"], [lang="uk"]) {
   --paper-display: "IBM Plex Serif", Georgia, serif;
   --paper-ledger: "IBM Plex Sans", system-ui, sans-serif;
+}
+.doc-sheet[data-design="ledger"]:is([lang="ru"], [lang="uk"]) {
+  --paper-figures: var(--paper-ledger);
 }
 .doc-sheet[lang="vi"] {
   --paper-display: "IBM Plex Serif", Georgia, serif;
@@ -118,9 +124,28 @@ html[dir="rtl"] #print-portal[dir="rtl"] {
 /* The field is a little larger than its text, without moving the text. */
 .paper-typed textarea,
 .paper-number {
-  margin: -3px -4px;
-  padding: 3px 4px;
+  margin: -5px -4px;
+  padding: 5px 4px;
   width: calc(100% + 8px);
+}
+/* Description and details lie close together. They meet between the two texts and look like one field. */
+.paper-line [data-field="description"] {
+  margin-block: -8px -1px;
+  padding-block: 8px 1px;
+  border-radius: 2px 2px 0 0;
+}
+.paper-line [data-field="details"] {
+  margin-block: -1px -10px;
+  padding-block: 1px 10px;
+  border-radius: 0 0 2px 2px;
+}
+.paper-line:not(:hover, :focus-within) .paper-typed:has(+ [data-quiet]) [data-field="description"] {
+  margin-block: -5px;
+  padding-block: 5px;
+  border-radius: 2px;
+}
+.paper-line:not(:hover, :focus-within) [data-field="unit"]::placeholder {
+  color: transparent;
 }
 :is(.paper-typed textarea, .paper-number):hover {
   background: rgb(123 45 126 / 0.1);

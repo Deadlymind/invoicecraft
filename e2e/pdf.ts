@@ -31,6 +31,18 @@ export async function openReader(context: BrowserContext): Promise<Page> {
         const { data, width, height } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
         return window.jsQR(data, width, height)?.data ?? "";
       };
+      /* Pieces in different fonts that touch each other are one word, the way every reader copies them. */
+      const words = (items) => {
+        let text = "";
+        let last = null;
+        for (const { str, transform, width } of items) {
+          const [, , , , x, y] = transform;
+          const touching = last && Math.abs(y - last.y) < 1 && Math.abs(x - last.end) < 0.8;
+          text += (touching ? "" : " ") + str;
+          if (width) last = { y, end: x + width };
+        }
+        return text.replace(/\\s+/g, " ").trim();
+      };
       window.reader = {
         async read(data) {
           document.body.replaceChildren();
@@ -44,7 +56,7 @@ export async function openReader(context: BrowserContext): Promise<Page> {
             canvas.style.cssText = "display:block;margin:0 0 12px";
             document.body.append(canvas);
             await page.render({ canvasContext: canvas.getContext("2d"), canvas, viewport }).promise;
-            result.pages.push((await page.getTextContent()).items.map((item) => item.str).join(" ").replace(/\\s+/g, " "));
+            result.pages.push(words((await page.getTextContent()).items));
             result.codes.push(find(canvas));
             result.links.push(...(await page.getAnnotations()).flatMap((note) => note.url ?? []));
           }

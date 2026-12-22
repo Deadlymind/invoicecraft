@@ -22,6 +22,15 @@ async function ownDocument(page: Page): Promise<void> {
   await field(paper(page), "Quantity of line 1").fill("20");
   await expect(page).toHaveURL(/\/editor\/\?id=/);
 }
+/** Reads a PDF in a page of its own, takes a picture of it, and goes back to the app. */
+async function readFile(page: Page, file: Download, picture?: string): Promise<Awaited<ReturnType<typeof readPdf>>> {
+  const reader = await openReader(page.context());
+  const pdf = await readPdf(reader, await bytes(file));
+  if (picture) await shoot(reader, picture, true);
+  await reader.close();
+  await page.bringToFront();
+  return pdf;
+}
 const more = (page: Page) => page.getByRole("button", { name: "More actions" });
 const choose = async (page: Page, action: string) => {
   await more(page).click();
@@ -30,7 +39,7 @@ const choose = async (page: Page, action: string) => {
 
 /* The editor ----------------------------------------------------------- */
 
-test("an example is changed, undone, redone, downloaded and found again", async ({ page, context }) => {
+test("an example is changed, undone, redone, downloaded and found again", async ({ page }) => {
   const problems = watch(page);
   await open(page, "/editor/");
   const sheet = paper(page);
@@ -53,14 +62,11 @@ test("an example is changed, undone, redone, downloaded and found again", async 
 
   const file = await download(page, () => page.getByRole("button", { name: "Download PDF" }).click());
   expect(file.suggestedFilename()).toMatch(/invoice.*0042.*hotel.*halfpast\.pdf$/i);
-  const reader = await openReader(context);
-  const pdf = await readPdf(reader, await bytes(file));
+  const pdf = await readFile(page, file, "invoicecraft-pdf-ledger");
   expect(pdf.pages).toHaveLength(1);
   for (const text of ["Odd Hours Clock Repair", "Hotel Halfpast", "Winding the lobby clock", "€694.34", "INV-0042", "IE29 AIBK 9311 5212 3456 78"]) expect(pdf.pages[0]).toContain(text);
   expect(pdf.title).toBe("Invoice INV-0042");
   expect(pdf.codes[0]).toBe("BCD\n002\n1\nSCT\n\nOdd Hours Clock Repair\nIE29AIBK93115212345678\nEUR694.34\n\n\nINV-0042");
-  await shoot(reader, "invoicecraft-pdf-ledger", true);
-  await reader.close();
 
   await page.reload();
   await settle(page);
@@ -136,7 +142,8 @@ test("every part of the paper opens its fields where it was clicked", async ({ p
   await business.locator("input[type=file]").setInputFiles(png(300, 120, (x) => [123, 45, 126, x > 150 ? 255 : 0]));
   await expect(sheet.locator("img")).toBeVisible();
   await business.locator("input[type=file]").setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: Buffer.from("not a picture") });
-  await expect(page.getByText("Could not load the image.").or(page.getByText(/could not be read/i)).first()).toBeVisible();
+  await expect(page.getByText("This picture could not be read.")).toBeVisible();
+  await expect(sheet.locator("img")).toBeVisible();
   await page.keyboard.press("Escape");
 
   await sheet.getByRole("button", { name: "Tax, discount and order of line 2" }).click();
@@ -180,26 +187,25 @@ test("every part of the paper opens its fields where it was clicked", async ({ p
   await account.blur();
   await expect(account).toHaveValue("DE89 3704 0044 0532 0130 00");
   await page.keyboard.press("Escape");
+  const picture = await sheet.locator(".doc-code").screenshot();
   const reader = await openReader(context);
-  const code = await readCode(reader, await sheet.locator(".doc-code").screenshot());
+  const code = await readCode(reader, picture);
   await reader.close();
   expect(code).toMatch(/^BCD\n002\n1\nSCT\n\nOdd Hours Clock Repair\nDE89370400440532013000\nEUR\d+\.\d\d\n\n\nINV-00\d\d$/);
   expect(problems).toEqual([]);
 });
 
-test("design, currency, language and formats change the paper", async ({ page, context }) => {
+test("design, currency, language and formats change the paper", async ({ page }) => {
   const problems = watch(page);
   await ownDocument(page);
   const sheet = paper(page);
-  const reader = await openReader(context);
   for (const design of ["Modern", "Classic", "Minimal"]) {
     await page.locator(".design", { hasText: design }).click();
     await shoot(page, `invoicecraft-design-${design.toLowerCase()}`);
     const file = await download(page, () => page.getByRole("button", { name: "Download PDF" }).click());
-    const pdf = await readPdf(reader, await bytes(file));
+    const pdf = await readFile(page, file, `invoicecraft-pdf-${design.toLowerCase()}`);
     expect(pdf.pages[0]).toContain("€694.34");
     expect(pdf.codes[0]).toContain("EUR694.34");
-    await shoot(reader, `invoicecraft-pdf-${design.toLowerCase()}`, true);
   }
   await page.locator(".design", { hasText: "Ledger" }).click();
   await page.getByRole("button", { name: "Accent #1f7a4d" }).or(page.locator(".colour").nth(2)).first().click();
@@ -218,7 +224,7 @@ test("design, currency, language and formats change the paper", async ({ page, c
   await formats.getByRole("button", { name: "Done" }).click();
   await expect(formats).toBeHidden();
   const file = await download(page, () => page.getByRole("button", { name: "Download PDF" }).click());
-  const german = await readPdf(reader, await bytes(file));
+  const german = await readFile(page, file);
   expect(german.pages[0]).toContain("Rechnung");
   expect(german.pages[0]).toContain("694,34");
 
@@ -228,13 +234,12 @@ test("design, currency, language and formats change the paper", async ({ page, c
   await expect(sheet.locator(".doc-sheet")).toHaveAttribute("dir", "rtl");
   await formats.getByRole("button", { name: "Done" }).click();
   await shoot(page, "invoicecraft-editor-arabic-paper");
-  const arabic = await readPdf(reader, await bytes(await download(page, () => page.getByRole("button", { name: "Download PDF" }).click())));
+  const arabic = await readFile(page, await download(page, () => page.getByRole("button", { name: "Download PDF" }).click()), "invoicecraft-pdf-arabic");
   expect(arabic.pages).toHaveLength(1);
-  await shoot(reader, "invoicecraft-pdf-arabic", true);
   expect(problems).toEqual([]);
 });
 
-test("one document leads to the next", async ({ page, context }) => {
+test("one document leads to the next", async ({ page }) => {
   const problems = watch(page);
   await open(page, "/editor/?new=quote");
   const sheet = paper(page);
@@ -285,10 +290,8 @@ test("one document leads to the next", async ({ page, context }) => {
   await expect(reminder.locator(".doc-sheet")).toContainText("INV-0003");
   await shoot(page, "invoicecraft-reminder");
   const letter = await download(page, () => reminder.getByRole("button", { name: "Download the letter" }).click());
-  const reader = await openReader(context);
-  const pdf = await readPdf(reader, await bytes(letter));
+  const pdf = await readFile(page, letter, "invoicecraft-pdf-letter");
   expect(pdf.pages[0]).toContain("Station Mildly");
-  await shoot(reader, "invoicecraft-pdf-letter", true);
   await reminder.getByRole("button", { name: "Copy the text" }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("INV-0003");
   await reminder.getByRole("button", { name: "Close" }).click();
@@ -296,7 +299,7 @@ test("one document leads to the next", async ({ page, context }) => {
   expect(problems).toEqual([]);
 });
 
-test("a long invoice goes over several pages and prints without the interface", async ({ page, context }) => {
+test("a long invoice goes over several pages and prints without the interface", async ({ page }) => {
   await ownDocument(page);
   await page.evaluate(() => {
     const [doc] = JSON.parse(localStorage.getItem("invoicecraft.documents.v1") ?? "[]");
@@ -306,11 +309,9 @@ test("a long invoice goes over several pages and prints without the interface", 
   await page.reload();
   await settle(page);
   await expect(page.getByText("This is longer than one page.")).toBeVisible();
-  const reader = await openReader(context);
-  const pdf = await readPdf(reader, await bytes(await download(page, () => page.getByRole("button", { name: "Download PDF" }).click())));
+  const pdf = await readFile(page, await download(page, () => page.getByRole("button", { name: "Download PDF" }).click()), "invoicecraft-pdf-long");
   expect(pdf.pages.length).toBeGreaterThan(1);
   for (const [i, text] of pdf.pages.entries()) expect(text).toContain(`Page ${i + 1} of ${pdf.pages.length}`);
-  await shoot(reader, "invoicecraft-pdf-long", true);
 
   await page.emulateMedia({ media: "print" });
   await expect(page.locator("#print-area .doc-sheet")).toBeVisible();
@@ -349,6 +350,7 @@ test("the ledger adds up, and a paid invoice moves the sums", async ({ page }) =
   await details.getByLabel("Due date").fill(day(6));
   await page.keyboard.press("Escape");
   await choose(page, "Duplicate");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Invoice INV-0043");
   await page.getByRole("combobox", { name: "Status" }).selectOption("sent");
   await page.getByRole("link", { name: "My documents" }).first().click();
 
@@ -430,6 +432,7 @@ test.describe("on a phone", () => {
     await flow.getByRole("button", { name: "Edit the client" }).tap();
     const client = page.getByRole("dialog", { name: "Client" });
     await client.getByRole("textbox", { name: "Name", exact: true }).fill("Hotel Quarter Past");
+    await page.waitForTimeout(400);
     await shoot(page, "invoicecraft-phone-panel");
     await client.getByRole("button", { name: "Close" }).tap();
     await expect(flow).toContainText("Hotel Quarter Past");
@@ -454,7 +457,7 @@ test.describe("on a phone", () => {
 
 /* The front page ------------------------------------------------------- */
 
-test("the open invoice on the front page is changed with the keyboard and goes along to the editor", async ({ page, context }) => {
+test("the open invoice on the front page is changed with the keyboard and goes along to the editor", async ({ page }) => {
   const problems = watch(page);
   await open(page, "/");
   const sheet = page.locator(".open-sheet");
@@ -474,13 +477,12 @@ test("the open invoice on the front page is changed with the keyboard and goes a
   await sheet.getByRole("combobox", { name: "Language of the invoice" }).selectOption("en");
   await sheet.getByRole("combobox", { name: "Currency of the invoice" }).selectOption("JPY");
   await expect(sheet.locator(".open-total")).toContainText("¥");
+  await page.waitForTimeout(400);
   await shoot(page, "invoicecraft-home-yen");
   await sheet.getByRole("combobox", { name: "Currency of the invoice" }).selectOption("EUR");
   const file = await download(page, () => page.getByRole("button", { name: "Download this invoice" }).click());
-  const reader = await openReader(context);
-  const pdf = await readPdf(reader, await bytes(file));
-  expect(pdf.pages[0]).toContain("583.64");
-  await reader.close();
+  const pdf = await readFile(page, file);
+  expect(pdf.pages[0]).toContain("€583.64");
   await page.getByRole("button", { name: "Open it in the editor" }).click();
   await expect(page).toHaveURL(/\/editor\/\?id=/);
   await expect(paper(page)).toContainText("€583.64");
@@ -508,7 +510,7 @@ test("the front page moves a document on and pays an invoice", async ({ page }) 
   await expect(late).toHaveCount(before - 1);
   await expect.poll(() => page.evaluate(() => localStorage.getItem("invoicecraft.documents.v1"))).toBeNull();
 
-  await page.locator(".looks").getByRole("button", { name: "Use the design Classic" }).click();
+  await page.locator(".looks").getByRole("button", { name: "Use this design Classic" }).click();
   await expect(page).toHaveURL(/\/editor\/\?id=/);
   await expect(page.locator(".design input[value=classic]")).toBeChecked();
   expect(problems).toEqual([]);
@@ -516,21 +518,21 @@ test("the front page moves a document on and pays an invoice", async ({ page }) 
 
 test("figures are equally wide, so that sums stand under each other", async ({ page }) => {
   await open(page, "/");
-  const widths = await page.evaluate(() => {
-    const measure = (font: string, digits: string) => {
-      const span = document.createElement("span");
-      span.style.cssText = `position:absolute;white-space:pre;font:${font};font-variant-numeric:tabular-nums`;
-      span.textContent = digits;
-      document.body.append(span);
-      const { width } = span.getBoundingClientRect();
-      span.remove();
-      return Math.round(width * 10) / 10;
-    };
-    const style = getComputedStyle(document.documentElement);
-    return ["--font-vietnam", "--font-besley"].map((name) => [1, 4, 8].map((digit) => measure(`500 40px ${style.getPropertyValue(name)}`, String(digit).repeat(10))));
+  const widths = await page.evaluate(async () => {
+    const pen = document.createElement("canvas").getContext("2d");
+    if (!pen) throw new Error("no canvas");
+    const found: number[] = [];
+    for (const weight of [400, 500, 600]) {
+      const font = `${weight} 40px Figures`;
+      if (!(await document.fonts.load(font, "0123456789")).length) throw new Error(`no figures in ${weight}`);
+      pen.font = font;
+      for (let digit = 0; digit < 10; digit += 1) found.push(Math.round(pen.measureText(String(digit).repeat(10)).width));
+    }
+    return found;
   });
-  for (const [one, four, eight] of widths) {
-    expect(one).toBe(four);
-    expect(four).toBe(eight);
-  }
+  expect(widths).toHaveLength(30);
+  expect(new Set(widths).size).toBe(1);
+  // And the ledger on this page really uses them.
+  const amount = page.locator(".year .rows .money").nth(5);
+  expect(await amount.evaluate((cell) => getComputedStyle(cell).fontFamily)).toMatch(/^"?Figures/);
 });

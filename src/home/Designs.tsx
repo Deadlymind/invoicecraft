@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useMemo } from "react";
+import { type ReactNode, useId, useMemo } from "react";
 import { t } from "@/i18n";
 import { ACCENT_PRESETS, TEMPLATES } from "@/lib/defaults";
 import type { InvoiceDocument } from "@/lib/types";
@@ -37,14 +37,15 @@ export function Designs({ doc, words, onChange }: { doc: InvoiceDocument; words:
 }
 
 function Look({ name, onTake, children }: { name: string; onTake: () => void; children: ReactNode }) {
+  const id = useId();
   return (
     <li>
       <div className="look-sheet" aria-hidden="true">
         {children}
       </div>
       <div className="look-foot">
-        <h3>{name}</h3>
-        <button type="button" className="text-button" aria-label={t("Use the design {name}", { name: t(name) })} onClick={onTake}>
+        <h3 id={`${id}-name`}>{name}</h3>
+        <button type="button" className="text-button" id={`${id}-use`} aria-labelledby={`${id}-use ${id}-name`} onClick={onTake}>
           Use this design
         </button>
       </div>

@@ -9,6 +9,10 @@
 @font-face { font-family: "IBM Plex Serif"; src: url("/fonts/IBMPlexSerif-Italic.woff") format("woff"); font-weight: 400; font-style: italic; font-display: swap; }
 @font-face { font-family: "IBM Plex Serif"; src: url("/fonts/IBMPlexSerif-SemiBold.woff") format("woff"); font-weight: 500 600; font-display: swap; }
 @font-face { font-family: "IBM Plex Serif"; src: url("/fonts/IBMPlexSerif-Bold.woff") format("woff"); font-weight: 700; font-display: swap; }
+/* The digits of Be Vietnam Pro, all equally wide, for amounts that stand under each other: see scripts/figures.mjs. */
+@font-face { font-family: "Figures"; src: url("/fonts/figures-400.woff") format("woff"); font-weight: 400; font-display: swap; unicode-range: U+30-39; }
+@font-face { font-family: "Figures"; src: url("/fonts/figures-500.woff") format("woff"); font-weight: 500; font-display: swap; unicode-range: U+30-39; }
+@font-face { font-family: "Figures"; src: url("/fonts/figures-600.woff") format("woff"); font-weight: 600 700; font-display: swap; unicode-range: U+30-39; }
 
 :root {
   color-scheme: light;
@@ -35,6 +39,7 @@
 
   --display: var(--font-besley), "IBM Plex Serif", Georgia, serif;
   --text: var(--font-vietnam), "IBM Plex Sans", system-ui, sans-serif;
+  --figures: "Figures", var(--text);
   --wide: 1240px;
   --side: clamp(16px, 4vw, 56px);
   --quick: 0.16s ease-out;
@@ -76,6 +81,8 @@
 html:is(:lang(ru), :lang(uk)) {
   --display: "IBM Plex Serif", Georgia, serif;
   --text: "IBM Plex Sans", system-ui, sans-serif;
+  /* All digits of Plex are equally wide already. */
+  --figures: var(--text);
 }
 html:lang(vi) {
   --display: "IBM Plex Serif", Georgia, serif;
@@ -88,6 +95,7 @@ html:lang(vi) {
 }
 html {
   -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: rgb(123 45 126 / 0.14);
   scroll-behavior: smooth;
   scroll-padding-top: 88px;
 }
@@ -99,7 +107,6 @@ body {
   background: var(--ground);
   color: var(--ink);
   font: 400 1.0625rem/1.55 var(--text);
-  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
 main {
@@ -851,11 +858,20 @@ select.control {
   }
 }
 
+/* Amounts, whose digits stand under each other ------------------------ */
+
+.figures,
+.control[inputmode="decimal"],
+.flow-number {
+  font-family: var(--figures);
+}
+
 /* Digits that roll to their new value --------------------------------- */
 
 .rolling {
   position: relative;
   display: inline-block;
+  font-family: var(--figures);
   white-space: nowrap;
 }
 .rolling-face {

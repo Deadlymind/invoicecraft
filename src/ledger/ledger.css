@@ -67,8 +67,13 @@
   display: flex;
   gap: 12px;
 }
+/* "Last 12 months" needs more room than "EUR". */
 .sums-choices > .field {
   flex: 1 1 0;
+}
+.sums-choices > .field + .field {
+  flex: none;
+  width: 88px;
 }
 .sum-column {
   margin: 0;
@@ -106,7 +111,7 @@
   text-align: end;
 }
 .sum-total .rolling {
-  font: 700 min(2.5rem, calc(100cqi / (var(--letters) * 0.62))) / 1.15 var(--display);
+  font: 700 min(2.5rem, calc(100cqi / (var(--letters) * 0.66))) / 1.15 var(--display);
   letter-spacing: -0.015em;
 }
 
@@ -445,7 +450,17 @@ button.client:hover,
   text-align: center;
 }
 
-/* The lines */
+/* The lines. Amounts and dates stand under each other, digit under digit. */
+
+.rows :is(.money, .col-date, .col-number),
+.row-item :is(.row-amount, .row-number),
+.row-sums b,
+.tick,
+.client-sum,
+.chart-tip b,
+.year-table td {
+  font-family: var(--figures);
+}
 
 .rows {
   width: 100%;
@@ -612,8 +627,7 @@ button.client:hover,
   text-align: end;
 }
 .row-sum .money {
-  font-family: var(--display);
-  font-size: 1.08rem;
+  font-weight: 600;
 }
 .rows tfoot .hint {
   padding-block: 12px 18px;
@@ -624,11 +638,7 @@ button.client:hover,
 
 @media (max-width: 1080px) {
   .overview {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .sums {
-    border-inline-end: 0;
-    border-bottom: 1px solid var(--rule);
+    grid-template-columns: minmax(300px, 2fr) minmax(0, 4fr);
   }
   .col-paid {
     display: none;
@@ -637,12 +647,22 @@ button.client:hover,
     margin-inline-start: 0;
   }
 }
+@media (max-width: 760px) {
+  .overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sums {
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--rule);
+  }
+}
 
 /* Phones: every document takes two lines */
 
 @media (max-width: 860px) {
   .ledger-tools {
     flex-wrap: wrap;
+    gap: 8px;
   }
   .ledger-sheet {
     margin-inline: calc(var(--side) * -1);
@@ -650,27 +670,26 @@ button.client:hover,
     border-top: 10px solid var(--night);
     box-shadow: none;
   }
-  .chart > .segments {
-    justify-self: stretch;
+  .filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
   .search {
-    flex-basis: 100%;
     max-width: none;
   }
+  /* A finger moves this row sideways, where it is longer than the screen. */
   .views {
+    order: 1;
+    grid-column: 1 / -1;
     flex-wrap: nowrap;
     margin-inline: calc(clamp(12px, 2vw, 28px) * -1);
-    padding-inline: clamp(4px, 2vw, 20px);
+    padding-inline: clamp(4px, 1vw, 12px);
     overflow-x: auto;
     scrollbar-width: none;
   }
   .views button {
     min-height: 46px;
     padding-inline: 10px;
-  }
-  .filters {
-    flex-direction: column;
-    align-items: stretch;
   }
 }
 .row-list {
@@ -741,11 +760,25 @@ h2.row-group {
   padding-bottom: 6px;
   font-weight: 600;
 }
-.row-sums b {
-  font-family: var(--display);
-}
 
 @media (max-width: 560px) {
+  .ledger-tools,
+  .ledger-tools > .split,
+  .split > :first-child {
+    flex: 1 1 auto;
+  }
+  .ledger-tools .btn {
+    padding-inline: 12px;
+  }
+  .chart > .segments {
+    justify-self: stretch;
+  }
+  .filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .filters > .field {
+    order: 2;
+  }
   .month-names span:nth-child(even) {
     visibility: hidden;
   }

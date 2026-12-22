@@ -158,3 +158,13 @@ export function matchesSearch({ doc, total }: Entry, search: string): boolean {
   const text = plain([doc.number, doc.title, doc.subject, doc.reference, doc.client.name, doc.client.contactName, doc.client.email, doc.business.name, total.toFixed(2), ...doc.items.map((item) => item.description)].join(" "));
   return words.every((word) => text.includes(word));
 }
+
+/** Round numbers for the scale of a chart: 0, 500, 1000, 1500 and not 0, 437, 874. At most four steps. */
+export function scaleFor(largest: number): number[] {
+  if (!(largest > 0)) return [0, 1];
+  const rough = largest / 4;
+  const power = 10 ** Math.floor(Math.log10(rough));
+  const step = [1, 2, 2.5, 5, 10].map((n) => n * power).find((n) => largest / n <= 4) ?? 10 * power;
+  const top = Math.ceil(largest / step - 1e-9);
+  return Array.from({ length: top + 1 }, (_, i) => i * step);
+}

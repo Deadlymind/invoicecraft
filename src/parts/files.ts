@@ -4,7 +4,7 @@ import { t } from "@/i18n";
 import { fileName, save, toast } from "@/kit";
 import { calendarFile } from "@/lib/calendar";
 import { docTypeLabel } from "@/lib/defaults";
-import { buildExport, exportName, jsonBlob } from "@/lib/json-io";
+import { backupName, buildExport, exportName, jsonBlob } from "@/lib/json-io";
 import { computeTotals, formatMoney } from "@/lib/money";
 import { documentPdf } from "@/lib/pdf-export";
 import { StorageError, getDocuments, noteBackup, savedProfile } from "@/lib/store";
@@ -61,13 +61,12 @@ export async function sharePdf(doc: InvoiceDocument): Promise<void> {
 export const canShareFiles = (): boolean => typeof navigator !== "undefined" && Boolean(navigator.canShare?.({ files: [new File([""], "invoice.pdf", { type: "application/pdf" })] }));
 
 export function downloadJson(doc: InvoiceDocument): void {
-  save(jsonBlob(buildExport([doc])), fileName(exportName([doc]), "json"));
+  save(jsonBlob(buildExport([doc])), fileName(exportName(doc), "json"));
 }
 
 /** Every document and the saved defaults in one file. */
 export function downloadBackup(): void {
-  const documents = getDocuments();
-  save(jsonBlob(buildExport(documents, savedProfile())), fileName(exportName(documents), "json"));
+  save(jsonBlob(buildExport(getDocuments(), savedProfile())), fileName(backupName(), "json"));
   noteBackup();
 }
 

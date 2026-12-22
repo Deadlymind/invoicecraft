@@ -60,6 +60,8 @@
 /* The book ------------------------------------------------------------ */
 
 .desk {
+  --stub-room: 300px;
+  --sheet-room: 884px;
   padding-block: 20px 0;
 }
 .strip + .desk,
@@ -69,9 +71,8 @@
 .book {
   --stub: var(--tint);
   display: grid;
-  grid-template-columns: 306px minmax(0, 1fr);
-  max-width: 1190px;
-  margin-inline: auto;
+  /* The sheet stops growing where a line of an invoice still reads well. The stub takes the rest. */
+  grid-template-columns: minmax(var(--stub-room), 1fr) minmax(0, var(--sheet-room));
   /* More sheets below this one. */
   box-shadow: 6px 6px 0 -1px var(--sheet), 6px 6px 0 0 var(--rule), 12px 12px 0 -1px var(--sheet), 12px 12px 0 0 var(--rule);
 }
@@ -97,9 +98,8 @@
   pointer-events: none;
 }
 .desk-note {
-  max-width: 1190px;
-  margin: 26px auto 0;
-  padding-inline-start: 306px;
+  margin: 26px 0 0;
+  padding-inline-start: max(var(--stub-room), calc(100% - var(--sheet-room)));
   font-size: 0.95rem;
   color: var(--muted);
 }
@@ -152,10 +152,10 @@
 .stub-status .is-late {
   color: var(--late-ink);
 }
-/* Ink on dark paper has to be lighter than the paper. */
-.dark :is(.stub-stamp, .on-night) .doc-stamp {
+.stub-stamp .doc-stamp {
   mix-blend-mode: normal;
 }
+/* Ink on dark paper has to be lighter than the paper. */
 .dark .stub-stamp .doc-stamp {
   color: var(--accent) !important;
 }
@@ -243,6 +243,7 @@
 }
 .design-sheet {
   display: block;
+  width: 100%;
   aspect-ratio: 1 / 0.86;
   overflow: hidden;
   border: 1px solid var(--field);
@@ -371,10 +372,11 @@
 
 /* Tablets: the stub lies under the sheet ------------------------------- */
 
-@media (max-width: 1100px) {
+@media (max-width: 1180px) {
   .book {
     grid-template-columns: minmax(0, 1fr);
     max-width: 860px;
+    margin-inline: auto;
   }
   .book-paper {
     grid-column: 1;
@@ -405,6 +407,7 @@
   }
   .desk-note {
     max-width: 860px;
+    margin-inline: auto;
     padding-inline-start: 0;
   }
 }
@@ -656,6 +659,21 @@
   }
   .editor {
     padding-bottom: 0;
+  }
+}
+@media (min-width: 620px) and (max-width: 860px) {
+  .flow-line {
+    grid-template-columns: minmax(0, 1fr) auto 112px 132px auto;
+  }
+  .flow-words {
+    grid-column: 1;
+    align-self: start;
+  }
+  .flow-more {
+    order: 1;
+  }
+  .editor-phone .designs {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 @media (max-width: 460px) {

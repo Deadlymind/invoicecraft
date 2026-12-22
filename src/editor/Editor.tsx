@@ -85,7 +85,8 @@ export function Editor({ initial, stored, example, start }: Props) {
   const page = useRef<HTMLDivElement>(null);
   const [sheet, long] = useTallerThan(PAGE.height / PAGE.width);
   const wanted = useRef<string | null>(null);
-  const closed = useRef<{ key: string; at: number }>({ key: "", at: 0 });
+  /** The part whose fields were open when the pointer went down. */
+  const pressed = useRef("");
 
   // The cursor goes to a new line as soon as it is on the paper.
   useEffect(() => {
@@ -101,14 +102,12 @@ export function Editor({ initial, stored, example, start }: Props) {
 
   const keyOf = ({ part, line }: Pick<Open, "part" | "line">) => `${part} ${line ?? ""}`;
   const show = (next: Open) => {
-    // The click that closed a panel lands on its own part again. It should stay closed then.
-    if (closed.current.key === keyOf(next) && performance.now() - closed.current.at < 300) return;
-    setOpen(next);
+    // Pressing the part whose fields are open closes them. The click that ends the press must not open them again.
+    const again = pressed.current === keyOf(next);
+    pressed.current = "";
+    if (!again) setOpen(next);
   };
-  const close = (was: Open) => {
-    closed.current = { key: keyOf(was), at: performance.now() };
-    setOpen((now) => (now === was ? null : now));
-  };
+  const close = (was: Open) => setOpen((now) => (now === was ? null : now));
   /** Goes to a part of the paper and opens its fields, or puts the cursor there. */
   const goTo = (part: Part, index?: number) => {
     setSide("edit");
@@ -118,7 +117,10 @@ export function Editor({ initial, stored, example, start }: Props) {
       if (!target) return;
       target.scrollIntoView({ block: "center", behavior: "instant" });
       if (part === "items") target.focus();
-      else target.click();
+      else {
+        pressed.current = "";
+        target.click();
+      }
     });
   };
 
@@ -207,14 +209,27 @@ export function Editor({ initial, stored, example, start }: Props) {
   );
 
   return (
-    <div ref={page} className="editor">
+    <div
+      ref={page}
+      className="editor"
+      onPointerDownCapture={() => {
+        pressed.current = open ? keyOf(open) : "";
+      }}
+      onKeyDownCapture={() => {
+        pressed.current = "";
+      }}
+    >
       <div className="editor-bar">
         <div className="wrap">
           <Link href="/app/" className="icon-button" aria-label="My documents" title="My documents">
             <ArrowLeft className="turns" size={21} strokeWidth={1.9} aria-hidden="true" />
           </Link>
           <div className="editor-name">
-            <h1 translate="no">{name}</h1>
+            <h1 translate="no">
+              {/* A phone has room for the number only. What it is stands right below in large letters. */}
+              {phone && doc.number ? <span className="visually-hidden">{`${t(docTypeLabel(doc.type))} `}</span> : null}
+              {phone && doc.number ? doc.number : name}
+            </h1>
             {/* Saving happens all the time, so only a failure is read out. */}
             <p className={`editor-state is-${state}`} aria-live={state === "failed" ? "assertive" : "off"}>
               {SAVED[state]}

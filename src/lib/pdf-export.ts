@@ -33,6 +33,7 @@ async function render(doc: InvoiceDocument, words: Words, draw: (templates: type
     document.fonts.load('16px "Loadout Script"', "عہअক").catch(() => []),
   ]);
   fonts.registerFonts(`${window.location.origin}/fonts`);
+  await fonts.measureFonts();
   // pdf() is typed for <Document>. The templates return one.
   return pdf(draw(templates, view, logo) as unknown as Parameters<typeof pdf>[0]).toBlob();
 }

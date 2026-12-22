@@ -27,7 +27,7 @@ export async function processLogo(file: File): Promise<string> {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const el = new Image();
       el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error("This image format could not be loaded by your browser."));
+      el.onerror = () => reject(new Error("This picture could not be read. Save it as a PNG or JPG and try again."));
       el.src = address;
     });
 

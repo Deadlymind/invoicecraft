@@ -13,7 +13,41 @@ const SANS = ["IBM Plex Sans"];
 const SERIF = ["IBM Plex Serif"];
 
 export const familyOf = (template: TemplateId): string[] => ({ ledger: TEXT, modern: SANS, classic: SERIF, minimal: SANS })[template];
+/** The same for columns of amounts. The digits of Plex are all equally wide, those of Be Vietnam Pro are not. */
+export const figuresOf = (template: TemplateId): string[] => (template === "ledger" ? ["Figures", ...TEXT] : familyOf(template));
 export { DISPLAY };
+
+interface Reach {
+  /** How far the letters go up and down from the line they stand on, in parts of their size. */
+  up: number;
+  down: number;
+}
+const reaches = new Map<string, Reach>();
+
+/** Asks the font files themselves how tall their letters are. Has to happen before a page is laid out. */
+export async function measureFonts(): Promise<void> {
+  await Promise.all(
+    [DISPLAY, TEXT, SANS, SERIF].map(async ([fontFamily]) => {
+      if (reaches.has(fontFamily)) return;
+      const wanted = { fontFamily, fontWeight: 700 };
+      await Font.load(wanted);
+      const font = Font.getFont(wanted).data;
+      if (font) reaches.set(fontFamily, { up: font.ascent / font.unitsPerEm, down: -font.descent / font.unitsPerEm });
+    }),
+  );
+}
+const reachOf = (family: string[]): Reach => reaches.get(family[0] === "Figures" ? family[1] : family[0]) ?? { up: 1, down: 0.3 };
+
+/**
+ * Where a line of text stands in its box. The browser shares the spare height between above and below, the PDF
+ * library leaves all of it below. This is how far down the text has to move so that both sheets look the same.
+ */
+export const seat = (family: string[], lineHeight: number): number => {
+  const { up, down } = reachOf(family);
+  return (lineHeight - up - down) / 2;
+};
+/** From the foot of the box up to the line the letters stand on, in parts of the size. */
+export const below = (family: string[], lineHeight: number): number => seat(family, lineHeight) + reachOf(family).down;
 
 let registered = false;
 
@@ -33,6 +67,7 @@ export function registerFonts(base: string): void {
   family("IBM Plex Sans", { 400: "IBMPlexSans-Regular", 500: "IBMPlexSans-Medium", 600: "IBMPlexSans-SemiBold", 700: "IBMPlexSans-Bold" }, "IBMPlexSans-Italic");
   family("IBM Plex Serif", { 400: "IBMPlexSerif-Regular", 500: "IBMPlexSerif-SemiBold", 600: "IBMPlexSerif-SemiBold", 700: "IBMPlexSerif-Bold" }, "IBMPlexSerif-Italic");
   for (const [name, part] of [["Besley", "latin"], ["Besley Ext", "latin-ext"]]) family(name, { 700: `besley-${part}-700-normal` });
+  family("Figures", { 400: "figures-400", 500: "figures-500", 600: "figures-600" });
   for (const [name, part] of [["Be Vietnam Pro", "latin"], ["Be Vietnam Pro Ext", "latin-ext"], ["Be Vietnam Pro Vi", "vietnamese"]]) {
     family(name, { 400: `be-vietnam-pro-${part}-400-normal`, 500: `be-vietnam-pro-${part}-500-normal`, 600: `be-vietnam-pro-${part}-600-normal` });
   }

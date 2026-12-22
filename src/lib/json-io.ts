@@ -29,14 +29,9 @@ export function buildExport(documents: InvoiceDocument[], profile?: Profile | nu
   };
 }
 
-/** The name without its ending, for `fileName` of the kit. */
-export function exportName(documents: InvoiceDocument[]): string {
-  if (documents.length === 1) {
-    const [doc] = documents;
-    return `${t(docTypeLabel(doc.type)).toLowerCase()}-${doc.number || t("document")}`;
-  }
-  return `invoicecraft-${t("backup")}-${todayIso()}`;
-}
+/** The names without their ending, for `fileName` of the kit. */
+export const exportName = (doc: InvoiceDocument): string => `${t(docTypeLabel(doc.type)).toLowerCase()}-${doc.number || t("document")}`;
+export const backupName = (): string => `invoicecraft-${t("backup")}-${todayIso()}`;
 
 export const jsonBlob = (data: unknown): Blob => new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
 

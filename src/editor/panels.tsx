@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowDown, ArrowUp, Copy, ImagePlus, Plus, Trash2, X } from "lucide-react";
-import { type DragEvent, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { t } from "@/i18n";
 import { toast } from "@/kit";
 import { builtIn, editFields } from "@/lib/builtins";
@@ -92,13 +92,9 @@ function LogoField({ doc, edits: { update, setBusiness } }: Props) {
       setBusy(false);
     }
   };
-  const drop = (event: DragEvent) => {
-    event.preventDefault();
-    void take(event.dataTransfer.files[0]);
-  };
   const { logo } = doc.business;
   return (
-    <div className="full logo-field" onDragOver={(event) => event.preventDefault()} onDrop={drop}>
+    <div className="full logo-field">
       {logo && (
         // eslint-disable-next-line @next/next/no-img-element -- a small picture from the browser's own storage
         <img src={logo} alt={t("Business logo")} />

@@ -2,7 +2,7 @@
 
 import { type CSSProperties, useState } from "react";
 import { plural, t } from "@/i18n";
-import type { ClientFigures, Figures, MonthFigures } from "@/lib/ledger";
+import { type ClientFigures, type Figures, type MonthFigures, scaleFor } from "@/lib/ledger";
 import { type Dec, formatMoney } from "@/lib/money";
 import type { CurrencySettings } from "@/lib/types";
 import { useLocale } from "@/use-locale";
@@ -18,16 +18,6 @@ interface Props {
 
 const PARTS = ["paid", "open", "late"] as const;
 const NAMES = { paid: "Paid", open: "Open", late: "Late" } as const;
-
-/** Round numbers for the scale: 0, 500, 1000, 1500 and not 0, 437, 874. */
-export function scaleFor(largest: number): number[] {
-  if (!(largest > 0)) return [0, 1];
-  const rough = largest / 4;
-  const power = 10 ** Math.floor(Math.log10(rough));
-  const step = [1, 2, 2.5, 5, 10].map((n) => n * power).find((n) => largest / n <= 4) ?? 10 * power;
-  const top = Math.ceil(largest / step - 1e-9);
-  return Array.from({ length: top + 1 }, (_, i) => i * step);
-}
 
 export function monthName(month: string, lang: string, style: "short" | "long" = "short"): string {
   const date = new Date(`${month}-01T00:00:00Z`);

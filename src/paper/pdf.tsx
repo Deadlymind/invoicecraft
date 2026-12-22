@@ -4,9 +4,9 @@ import type { ReactNode } from "react";
 import type { Letter } from "@/lib/letter";
 import type { TemplateId } from "@/lib/types";
 import { accentText, onAccent, tint, type DocView } from "@/lib/view-model";
-import { DISPLAY, familyOf } from "./pdf-fonts";
-import { Text } from "./pdf-text";
-import { BORDER, CODE, COLS, HAIRLINE, INK, MARGIN, MUTED, PAGE, STAMP, STAMP_COLORS, stampSize, TEXT } from "./tokens";
+import { below, DISPLAY, familyOf, figuresOf } from "./pdf-fonts";
+import { Text, TypeContext } from "./pdf-text";
+import { BORDER, CODE, COLS, HAIRLINE, INK, MARGIN, MUTED, PAGE, QUIET, STAMP, STAMP_COLORS, stampSize, TEXT } from "./tokens";
 
 /** The same sheets as in designs.tsx and blocks.tsx, drawn as PDF pages. Change both together. */
 
@@ -58,7 +58,6 @@ function Label({ view, children, limit, align }: { view: DocView; children: Reac
 }
 
 const contact: Style = { fontSize: 8.5, color: MUTED };
-const figures: Style = { fontFeatureSettings: { tnum: 1 } };
 
 /* ------------------------------------------------------------------ */
 /* Table and totals                                                    */
@@ -66,7 +65,7 @@ const figures: Style = { fontFeatureSettings: { tnum: 1 } };
 
 function cell(view: DocView, width?: number, align: "start" | "end" = "end"): Style {
   const textAlign = align === "end" ? "right" : start(view);
-  return width ? { width, flexGrow: 0, flexShrink: 0, textAlign, paddingHorizontal: 6, ...figures } : { flexGrow: 1, flexShrink: 1, flexBasis: 0, textAlign, paddingHorizontal: 6 };
+  return width ? { width, flexGrow: 0, flexShrink: 0, textAlign, paddingHorizontal: 6, ...(align === "end" ? { fontFamily: figuresOf(view.template) } : {}) } : { flexGrow: 1, flexShrink: 1, flexBasis: 0, textAlign, paddingHorizontal: 6 };
 }
 
 function ruled(view: DocView, last = false): Style {
@@ -167,11 +166,12 @@ function LedgerTotals({ view }: { view: DocView }) {
     if (row.kind === last) {
       return (
         <View key={row.key} style={{ borderTopWidth: 1, borderTopColor: ink }}>
-          <View style={{ flexDirection: across(view), justifyContent: "space-between", alignItems: "center", paddingVertical: 5, paddingHorizontal: 6 }}>
-            <Text limit={100} style={{ fontWeight: 600, color: ink }}>
+          <View style={{ flexDirection: across(view), justifyContent: "space-between", alignItems: "flex-end", paddingVertical: 5, paddingHorizontal: 6 }}>
+            {/* Both stand on one line, the small word and the large sum. */}
+            <Text limit={100} style={{ fontWeight: 600, color: ink, marginBottom: below(DISPLAY, 1.2) * 19 - below(familyOf("ledger"), 1.3) * 9 }}>
               {row.label}
             </Text>
-            <Text style={{ fontFamily: DISPLAY, fontWeight: 700, fontSize: 19, lineHeight: 1.2, color: accentText(view.accent), ...figures }}>{row.value}</Text>
+            <Text style={{ fontFamily: DISPLAY, fontWeight: 700, fontSize: 19, lineHeight: 1.2, color: accentText(view.accent) }}>{row.value}</Text>
           </View>
           <DoubleRule color={ink} />
         </View>
@@ -197,6 +197,7 @@ function OtherTotals({ view }: { view: DocView }) {
     let line: Style = { paddingVertical: 4, paddingHorizontal: 6 };
     let text: Style = { fontSize: 9, color: TEXT };
     let value: Style = {};
+    let label: Style = {};
     if (total && template === "modern") {
       line = { backgroundColor: accent, padding: 8, borderRadius: 3, marginTop: 6 };
       text = { color: onAccent(accent), fontWeight: 700, fontSize: 11 };
@@ -204,9 +205,10 @@ function OtherTotals({ view }: { view: DocView }) {
       line = { borderTopWidth: 1, borderTopColor: ink, paddingVertical: 7, paddingHorizontal: 6, marginTop: 6 };
       text = { color: ink, fontWeight: 700, fontSize: 11 };
     } else if (total) {
-      line = { borderTopWidth: 1, borderTopColor: ink, paddingTop: 9, paddingBottom: 4, paddingHorizontal: 6, marginTop: 6 };
+      line = { borderTopWidth: 1, borderTopColor: ink, alignItems: "flex-end", paddingTop: 9, paddingBottom: 4, paddingHorizontal: 6, marginTop: 6 };
       text = { color: ink, fontWeight: 600, fontSize: 10 };
       value = { color: accentText(accent), fontSize: 15 };
+      label = { marginBottom: below(familyOf(template), 1.3) * (15 - 10) };
     } else if (row.kind === "balance") {
       line = { paddingTop: 6, paddingBottom: 4, paddingHorizontal: 6 };
       text = { color: template === "classic" ? ink : accentText(accent), fontWeight: 700, fontSize: 10.5 };
@@ -214,10 +216,10 @@ function OtherTotals({ view }: { view: DocView }) {
     return (
       <View key={row.key}>
         <View style={{ flexDirection: across(view), justifyContent: "space-between", alignItems: "center", ...line }}>
-          <Text limit={118} style={{ ...text, flexShrink: 1 }}>
+          <Text limit={118} style={{ ...text, ...label, flexShrink: 1 }}>
             {row.label}
           </Text>
-          <Text style={{ ...text, ...value, ...figures }}>{row.value}</Text>
+          <Text style={{ ...text, ...value }}>{row.value}</Text>
         </View>
         {total && template === "classic" && <DoubleRule color={ink} />}
       </View>
@@ -391,7 +393,7 @@ function LedgerHead({ view, logo }: HeadProps) {
             <Label view={view} limit={90}>
               {entry.label}
             </Label>
-            <Text limit={90} style={{ fontWeight: 500, color: ink, textAlign: start(view), ...figures }}>
+            <Text limit={90} style={{ fontWeight: 500, color: ink, textAlign: start(view) }}>
               {entry.value}
             </Text>
           </View>
@@ -419,12 +421,12 @@ function ModernHead({ view, logo }: HeadProps) {
         </View>
       </View>
       <View style={{ flexDirection: across(view), columnGap: 10, marginTop: 26 }}>
-        <Receiver view={view} style={card} name={{ fontWeight: 600, color: ink, fontSize: 9.5 }} />
+        <Receiver view={view} style={card} name={{ fontWeight: 600, color: ink, fontSize: 9.5 }} lines={{ ...contact, color: QUIET }} />
         <View style={card}>
           <Label view={view}>{view.copy.details}</Label>
           {view.meta.map((entry) => (
             <View key={entry.key} style={{ flexDirection: across(view), justifyContent: "space-between", columnGap: 8 }}>
-              <Text limit={62} style={{ color: MUTED, fontSize: 8.5, flexShrink: 1 }}>
+              <Text limit={62} style={{ color: QUIET, fontSize: 8.5, flexShrink: 1 }}>
                 {entry.label}
               </Text>
               <Text limit={68} style={{ color: ink, fontSize: 8.5, fontWeight: 500, textAlign: end(view) }}>
@@ -539,10 +541,13 @@ const HEADS: Record<TemplateId, (props: HeadProps) => ReactNode> = { ledger: Led
 
 function SheetPage({ view, children }: { view: DocView; children: ReactNode }) {
   const { top, bottom, x } = MARGIN[view.template];
+  const family = familyOf(view.template);
   return (
-    <Page size="A4" wrap style={{ paddingTop: top, paddingBottom: bottom, paddingHorizontal: x, fontFamily: familyOf(view.template), fontSize: 9, lineHeight: 1.3, color: TEXT }}>
-      {children}
-    </Page>
+    <TypeContext value={{ family, size: 9, lineHeight: 1.3 }}>
+      <Page size="A4" wrap style={{ paddingTop: top, paddingBottom: bottom, paddingHorizontal: x, fontFamily: family, fontSize: 9, color: TEXT }}>
+        {children}
+      </Page>
+    </TypeContext>
   );
 }
 

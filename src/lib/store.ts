@@ -196,13 +196,14 @@ export interface ImportResult {
 }
 
 const content = (doc: InvoiceDocument) => JSON.stringify({ ...doc, updatedAt: "" });
+const version = (doc: InvoiceDocument) => `${doc.id} ${doc.updatedAt}`;
 
 /** Takes documents over from a file. A backup that is opened twice changes nothing the second time. */
 export function importDocuments(incoming: readonly InvoiceDocument[]): ImportResult {
-  const before = getDocuments();
-  const next = [...before];
+  const next = [...getDocuments()];
   const fresh: InvoiceDocument[] = [];
-  let updated = 0;
+  /** What each updated document was before. */
+  const replaced = new Map<string, InvoiceDocument>();
   let known = 0;
   for (const doc of incoming) {
     const at = next.findIndex((d) => d.id === doc.id);
@@ -213,12 +214,17 @@ export function importDocuments(incoming: readonly InvoiceDocument[]): ImportRes
       else fresh.push(twin ? { ...doc, id: newId() } : doc);
     } else if (content(next[at]) === content(doc) || next[at].updatedAt >= doc.updatedAt) known += 1;
     else {
+      replaced.set(version(doc), next[at]);
       next[at] = doc;
-      updated += 1;
     }
   }
-  if (fresh.length || updated) commitDocs([...fresh, ...next]);
-  return { added: fresh.length, updated, known, undo: () => commitDocs(before) };
+  if (fresh.length || replaced.size) commitDocs([...fresh, ...next]);
+  const undo = () => {
+    // What somebody has done since then stays: only documents that are still as they came from the file go back.
+    const added = new Set(fresh.map(version));
+    commitDocs(getDocuments().filter((doc) => !added.has(version(doc))).map((doc) => replaced.get(version(doc)) ?? doc));
+  };
+  return { added: fresh.length, updated: replaced.size, known, undo };
 }
 
 export function newDocument(type: DocumentType): InvoiceDocument {

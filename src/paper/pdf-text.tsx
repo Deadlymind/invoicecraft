@@ -1,7 +1,11 @@
 import { Image, Text as VectorText, View } from "@react-pdf/renderer";
 import type { Style } from "@react-pdf/stylesheet";
-import type { ReactNode } from "react";
+import { createContext, type ReactNode, use } from "react";
+import { seat } from "./pdf-fonts";
 import { TEXT } from "./tokens";
+
+/** What the page is set in, for the texts that say nothing else. */
+export const TypeContext = createContext<{ family: string[]; size: number; lineHeight: number }>({ family: ["IBM Plex Sans"], size: 9, lineHeight: 1.3 });
 
 /** Every letter the embedded IBM Plex files can draw: Latin, Greek, Cyrillic, punctuation and currency signs. */
 const COVERED =
@@ -83,18 +87,36 @@ interface Props {
   limit?: number;
 }
 
+/** The same text where a browser would put it: with the spare height of the line above and below. */
+function seated(style: Style, page: { family: string[]; size: number; lineHeight: number }): Style {
+  const lineHeight = Number(style.lineHeight) || page.lineHeight;
+  const fontSize = Number(style.fontSize) || page.size;
+  const family = style.fontFamily ? [style.fontFamily].flat() : page.family;
+  const by = seat(family, lineHeight) * fontSize;
+  // Said for every text: what a page says about its lines counts in points and would fit only one size. And the
+  // library multiplies the two where they stand together, so the size has to be there as well.
+  const placed: Style = { ...style, fontSize, lineHeight };
+  const inside = Number(style.paddingVertical ?? 0);
+  if (inside <= Math.abs(by)) return { ...placed, marginTop: Number(style.marginTop ?? 0) + by, marginBottom: Number(style.marginBottom ?? 0) - by };
+  // A cell with rules and a background stays where it is, and only its text moves.
+  delete placed.paddingVertical;
+  return { ...placed, paddingTop: inside + by, paddingBottom: inside - by };
+}
+
 export function Text({ children, style, fixed, render, limit = 136 }: Props) {
+  const page = use(TypeContext);
   const text = render ? render({ pageNumber: 2, totalPages: 2 }) : [children].flat().join("");
+  const merged: Style = Object.assign({}, ...[style].flat());
   if (typeof document === "undefined" || isCovered(text)) {
+    const placed = seated(merged, page);
     return render ? (
-      <VectorText style={style} fixed={fixed} render={render} />
+      <VectorText style={placed} fixed={fixed} render={render} />
     ) : (
-      <VectorText style={style} fixed={fixed}>
+      <VectorText style={placed} fixed={fixed}>
         {children}
       </VectorText>
     );
   }
-  const merged: Style = Object.assign({}, ...[style].flat());
   const width = typeof merged.width === "number" ? merged.width - 2 * Number(merged.paddingHorizontal || 0) : limit;
   if (render) {
     return <View fixed={fixed} style={style} render={(info) => drawLines(render({ pageNumber: info.pageNumber, totalPages: "totalPages" in info ? Number(info.totalPages) : 1 }), merged, width)} />;

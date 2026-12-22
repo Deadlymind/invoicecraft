@@ -1,0 +1,81 @@
+import { describe, expect, test } from "vitest";
+import { isBuiltIn } from "./builtins";
+import { currencySettingsFor } from "./currencies";
+import { createDocument, defaultProfile, QUOTE_TERMS } from "./defaults";
+import { copyDocument, repeatDocument, switchType, withCurrency, withStatus } from "./documents";
+import { computeTotals } from "./money";
+import { openInvoice } from "./sample";
+import type { InvoiceDocument } from "./types";
+
+const profile = defaultProfile();
+const paid: InvoiceDocument = { ...openInvoice("2026-10-05"), status: "paid", paidOn: "2026-10-20", reminders: ["2026-10-30"], amountPaid: "539.36" };
+
+describe("a copy", () => {
+  const copy = copyDocument(paid, { number: "INV-0043", today: "2026-12-22", profile });
+  test("is a new, unpaid document of today with the same time to pay", () => {
+    expect(copy).toMatchObject({ number: "INV-0043", status: "draft", issueDate: "2026-12-22", dueDate: "2027-01-05", paidOn: "", reminders: [], amountPaid: "" });
+    expect(copy.id).not.toBe(paid.id);
+    expect(copy.items.map((item) => item.id)).not.toEqual(paid.items.map((item) => item.id));
+    expect(copy.items.map((item) => item.description)).toEqual(paid.items.map((item) => item.description));
+  });
+  test("shares nothing with the original", () => {
+    copy.client.name = "Somebody else";
+    expect(paid.client.name).toBe("Hotel Halfpast");
+  });
+});
+
+describe("an invoice made from a quotation", () => {
+  const quote: InvoiceDocument = { ...createDocument("quote", profile, []), title: "Estimate", number: "QUO-0007", issueDate: "2026-11-01", dueDate: "2026-12-01" };
+  const invoice = copyDocument(quote, { type: "invoice", number: "INV-0001", today: "2026-12-22", profile });
+  test("refers to the quotation and is due in two weeks", () => {
+    expect(invoice).toMatchObject({ type: "invoice", title: "", reference: "QUO-0007", issueDate: "2026-12-22", dueDate: "2027-01-05" });
+  });
+  test("gets the terms of an invoice, but only when nobody wrote others", () => {
+    expect(quote.terms).toBe(QUOTE_TERMS);
+    expect(invoice.terms).toBe(profile.terms);
+    expect(isBuiltIn(invoice, "terms")).toBe(true);
+    const own = copyDocument({ ...quote, terms: "Half in advance" }, { type: "invoice", number: "INV-0001", today: "2026-12-22", profile });
+    expect(own.terms).toBe("Half in advance");
+  });
+});
+
+describe("the same again next month", () => {
+  test("moves both dates and the month in the texts", () => {
+    const rent: InvoiceDocument = { ...paid, issueDate: "2026-12-31", dueDate: "2027-01-14", subject: "Rent for December 2026", items: [{ ...paid.items[0], description: "Rent 12/2026", details: "Dec 2026, December 20266, 112/2026" }] };
+    const next = repeatDocument(rent, "INV-0043", "en");
+    expect(next).toMatchObject({ number: "INV-0043", status: "draft", issueDate: "2027-01-31", dueDate: "2027-02-14", subject: "Rent for January 2027", amountPaid: "", reminders: [] });
+    expect(next.items[0]).toMatchObject({ description: "Rent 01/2027", details: "Jan 2027, December 20266, 112/2026" });
+  });
+  test("in the language of the document too", () => {
+    expect(repeatDocument({ ...paid, issueDate: "2026-02-28", subject: "Miete Februar 2026" }, "7", "de").subject).toBe("Miete März 2026");
+  });
+});
+
+describe("changing the kind before it goes out", () => {
+  const invoice = createDocument("invoice", profile, []);
+  test("takes the number, the terms and the time to pay along", () => {
+    const quote = switchType(invoice, "quote", [invoice], profile);
+    expect(quote).toMatchObject({ type: "quote", number: "QUO-0001", terms: QUOTE_TERMS });
+    expect(switchType(quote, "invoice", [quote], profile)).toMatchObject({ type: "invoice", number: "INV-0001", terms: profile.terms, dueDate: invoice.dueDate });
+  });
+  test("leaves what somebody wrote", () => {
+    const own = { ...invoice, number: "2026-15", terms: "Cash only", dueDate: "2027-06-01" };
+    expect(switchType(own, "quote", [], profile)).toMatchObject({ number: "2026-15", terms: "Cash only", dueDate: "2027-06-01" });
+  });
+});
+
+test("another number format keeps every amount", () => {
+  const english = { ...currencySettingsFor("EUR"), numberFormat: "comma-dot" as const };
+  const doc: InvoiceDocument = { ...paid, currency: english, shipping: "1,250", discount: { type: "fixed", value: "10.125" }, items: [{ ...paid.items[0], quantity: "1.250", unitPrice: "1,200" }] };
+  const german = withCurrency(doc, { ...english, numberFormat: "dot-comma" });
+  // "1.250" would be one thousand two hundred and fifty now.
+  expect(german).toMatchObject({ shipping: "1250", discount: { value: "10,125" }, items: [{ quantity: "1,25", unitPrice: "1200" }] });
+  expect(computeTotals(german).balanceDue.toFixed(2)).toBe(computeTotals(doc).balanceDue.toFixed(2));
+});
+
+test("the day of payment is noted once and forgotten when it was a mistake", () => {
+  const now = withStatus({ ...paid, status: "sent", paidOn: "" }, "paid", "2026-12-22");
+  expect(now.paidOn).toBe("2026-12-22");
+  expect(withStatus(now, "paid", "2026-12-24").paidOn).toBe("2026-12-22");
+  expect(withStatus(now, "sent", "2026-12-24").paidOn).toBe("");
+});

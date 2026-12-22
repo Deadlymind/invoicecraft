@@ -8,6 +8,8 @@ export const PAGE = { width: 595.28, height: 841.89 };
 
 export const TEXT = "#1f2937";
 export const MUTED = "#6b7280";
+/** The same on a tinted ground, where the lighter grey would be hard to read. */
+export const QUIET = "#5b6270";
 export const BORDER = "#e5e7eb";
 export const HAIRLINE = "#eceef1";
 export const INK: Record<TemplateId, string> = { ledger: "#2b1a30", modern: "#111827", classic: "#111827", minimal: "#111827" };

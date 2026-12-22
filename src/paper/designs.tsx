@@ -4,7 +4,7 @@ import { accentText, onAccent, tint, type DocView } from "@/lib/view-model";
 import type { TemplateId } from "@/lib/types";
 import { box, DISPLAY, Footnotes, Hint, Label, Lines, Logo, pt, Sheet, Subject, Summary, Table } from "./blocks";
 import { Region } from "./edit";
-import { BORDER, INK, MUTED } from "./tokens";
+import { BORDER, INK, MUTED, QUIET } from "./tokens";
 
 /** The heads of the four designs. Everything below the head is shared: see blocks.tsx. */
 
@@ -20,10 +20,10 @@ function Sender({ view, style, name }: { view: DocView; style?: CSSProperties; n
   );
 }
 
-function Receiver({ view, style, name, lines = contact, label = true }: { view: DocView; style?: CSSProperties; name: CSSProperties; lines?: CSSProperties; label?: boolean }) {
+function Receiver({ view, style, name, lines = contact }: { view: DocView; style?: CSSProperties; name: CSSProperties; lines?: CSSProperties }) {
   return (
     <Region part="client" label={t("Edit the client")} style={{ minWidth: 0, ...style }}>
-      {label && <Label view={view}>{view.labels.billTo}</Label>}
+      <Label view={view}>{view.labels.billTo}</Label>
       {view.client.name ? <div style={name}>{view.client.name}</div> : <Hint>{t("Who is it for?")}</Hint>}
       <Lines lines={view.client.lines} style={lines} />
     </Region>
@@ -85,12 +85,12 @@ function ModernHead({ view }: { view: DocView }) {
         </Region>
       </div>
       <div style={{ display: "flex", gap: pt(10), marginTop: pt(26) }}>
-        <Receiver view={view} style={card} name={{ fontWeight: 600, color: ink, fontSize: pt(9.5) }} />
+        <Receiver view={view} style={card} name={{ fontWeight: 600, color: ink, fontSize: pt(9.5) }} lines={{ ...contact, color: QUIET }} />
         <Region part="details" label={t("Edit dates and reference")} style={card}>
           <Label view={view}>{view.copy.details}</Label>
           {view.meta.map((entry) => (
             <div key={entry.key} style={{ display: "flex", justifyContent: "space-between", gap: pt(8), fontSize: pt(8.5) }}>
-              <span style={{ color: MUTED }}>{entry.label}</span>
+              <span style={{ color: QUIET }}>{entry.label}</span>
               <span style={{ color: ink, fontWeight: 500, textAlign: "end" }}>{entry.value}</span>
             </div>
           ))}
@@ -123,7 +123,6 @@ function ClassicHead({ view }: { view: DocView }) {
         {view.business.lines.length > 0 && (
           <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", columnGap: pt(12), maxWidth: pt(440), margin: `${pt(4)} auto 0`, ...contact }}>
             {view.business.lines.map((line, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: two lines can read the same
               <span key={i}>{line}</span>
             ))}
           </div>

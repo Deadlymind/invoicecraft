@@ -24,6 +24,7 @@ export function Sheet({ view, children }: { view: DocView; children: ReactNode }
       lang={view.lang}
       dir={view.rtl ? "rtl" : "ltr"}
       className="doc-sheet"
+      data-design={view.template}
       style={{ minHeight: pt(PAGE.height), padding: box(top, x, bottom), color: TEXT, fontFamily: FAMILY[view.template], fontSize: pt(9), lineHeight: /^(ar|ur|hi|bn)$/.test(view.lang) ? 1.65 : 1.3 }}
     >
       {children}
@@ -33,7 +34,6 @@ export function Sheet({ view, children }: { view: DocView; children: ReactNode }
 
 export function Lines({ lines, style }: { lines: string[]; style?: CSSProperties }) {
   return lines.map((line, i) => (
-    // biome-ignore lint/suspicious/noArrayIndexKey: two lines of an address can read the same
     <div key={i} style={style}>
       {line}
     </div>
@@ -73,6 +73,7 @@ const cell = (width: number | undefined, align: "start" | "end" = "end"): CSSPro
   // Digits stand under digits, in both writing directions.
   textAlign: align === "end" ? "right" : "start",
   direction: align === "end" ? "ltr" : undefined,
+  fontFamily: align === "end" ? "var(--paper-figures)" : undefined,
   paddingInline: pt(6),
   minWidth: 0,
 });
@@ -99,7 +100,7 @@ export function Table({ view }: { view: DocView }) {
   return (
     <div className="doc-table" style={{ marginTop: pt(view.subject || tools ? 12 : 22) }}>
       <div style={{ display: "flex", paddingBlock: ledger ? 0 : pt(6), fontSize: pt(8), fontWeight: 600, ...head }}>
-        <div style={{ ...cell(undefined, "start"), ...(ledger ? { paddingBlock: pt(6) } : {}) }}>{copy.description}</div>
+        <div style={{ ...cell(undefined, "start"), ...(ledger ? { paddingBlock: pt(7) } : {}) }}>{copy.description}</div>
         <div style={{ ...cell(COLS.qty), ...ruled(view) }}>{copy.quantity}</div>
         {columns.unit && <div style={{ ...cell(COLS.unit, "start"), ...ruled(view) }}>{copy.unit}</div>}
         <div style={{ ...cell(COLS.price), ...ruled(view) }}>{copy.price}</div>
@@ -306,7 +307,7 @@ export function Footnotes({ view }: { view: DocView }) {
               <Label view={view}>{copy.payment}</Label>
               {view.payment.map((entry) => (
                 <div key={entry.label} style={{ ...small, display: view.code ? "block" : "flex" }}>
-                  <span style={{ width: pt(88), flex: "none", color: MUTED }}>{entry.label}</span> <bdi>{entry.value}</bdi>
+                  <span style={{ width: pt(88), flex: "none", color: MUTED }}>{entry.label}</span> <bdi style={{ display: "inline-block", maxWidth: "100%" }}>{entry.value}</bdi>
                 </div>
               ))}
               {view.paymentLink && <div style={{ ...small, marginTop: pt(3), color: accentText(view.accent) }}>{view.paymentLink}</div>}

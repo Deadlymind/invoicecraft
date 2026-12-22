@@ -40,7 +40,6 @@ export interface DocView {
   logo: string;
   business: { name: string; lines: string[] };
   client: { name: string; lines: string[] };
-  hasClient: boolean;
   columns: { unit: boolean; discount: boolean; tax: boolean };
   items: {
     id: string;
@@ -165,7 +164,6 @@ export function buildDocView(original: InvoiceDocument, words: Words = appWords(
   const matrix = transfer.ok ? qrMatrix(transfer.text) : null;
 
   const title = doc.title.trim() || typeLabel;
-  const clientLines = partyLines(doc.client);
 
   return {
     lang,
@@ -181,8 +179,7 @@ export function buildDocView(original: InvoiceDocument, words: Words = appWords(
     meta,
     logo: doc.options.showLogo ? doc.business.logo : "",
     business: { name: doc.business.name.trim(), lines: partyLines(doc.business) },
-    client: { name: doc.client.name.trim(), lines: clientLines },
-    hasClient: Boolean(doc.client.name.trim() || clientLines.length),
+    client: { name: doc.client.name.trim(), lines: partyLines(doc.client) },
     columns: { unit: showUnit, discount: showDiscount, tax: showTaxColumn },
     items,
     summary,
