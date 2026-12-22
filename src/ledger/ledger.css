@@ -41,6 +41,8 @@
   max-width: 78ch;
 }
 .ledger-sheet {
+  /* From the edge of the sheet to its text. */
+  --inner: clamp(16px, 2vw, 28px);
   background: var(--sheet);
   border-inline-start: 14px solid var(--night);
   box-shadow: 6px 6px 0 -1px var(--sheet), 6px 6px 0 0 var(--rule), 12px 12px 0 -1px var(--sheet), 12px 12px 0 0 var(--rule);
@@ -60,7 +62,7 @@
   display: grid;
   align-content: space-between;
   gap: 20px;
-  padding: 22px clamp(16px, 2vw, 28px) 26px;
+  padding: 22px var(--inner) 26px;
   border-inline-end: 1px solid var(--rule);
 }
 .sums-choices {
@@ -381,7 +383,7 @@ button.client:hover,
   flex-wrap: wrap;
   align-items: center;
   gap: 12px 18px;
-  padding: 14px clamp(12px, 2vw, 28px);
+  padding: 14px var(--inner);
 }
 .search {
   position: relative;
@@ -398,6 +400,18 @@ button.client:hover,
 }
 .search .control {
   padding-inline-start: 37px;
+}
+/* The cross that empties the field, in the colour of the other icons. */
+.search input::-webkit-search-cancel-button {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  background: var(--muted);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M18 6 6 18M6 6l12 12' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  cursor: pointer;
+}
+.search input::-webkit-search-cancel-button:hover {
+  background: var(--ink);
 }
 .views {
   display: flex;
@@ -436,7 +450,7 @@ button.client:hover,
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin: 0 clamp(12px, 2vw, 28px) 12px;
+  margin: 0 var(--inner) 12px;
   padding-inline-start: 13px;
   border: 1.5px solid var(--accent);
   border-radius: 3px;
@@ -473,7 +487,7 @@ button.client:hover,
   vertical-align: top;
 }
 .rows :is(th, td):first-child {
-  padding-inline-start: clamp(12px, 2vw, 28px);
+  padding-inline-start: var(--inner);
 }
 .rows thead th {
   padding-block: 0;
@@ -633,7 +647,7 @@ button.client:hover,
   padding-block: 12px 18px;
 }
 .rows-more {
-  margin: 16px clamp(12px, 2vw, 28px) 24px;
+  margin: 16px var(--inner) 24px;
 }
 
 @media (max-width: 1080px) {
@@ -664,7 +678,9 @@ button.client:hover,
     flex-wrap: wrap;
     gap: 8px;
   }
+  /* The sheet reaches the edges of the screen, and its text starts where the heading above it does. */
   .ledger-sheet {
+    --inner: var(--side);
     margin-inline: calc(var(--side) * -1);
     border-inline-start: 0;
     border-top: 10px solid var(--night);
@@ -674,6 +690,9 @@ button.client:hover,
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
   }
+  .chart {
+    padding-inline: var(--inner);
+  }
   .search {
     max-width: none;
   }
@@ -682,8 +701,8 @@ button.client:hover,
     order: 1;
     grid-column: 1 / -1;
     flex-wrap: nowrap;
-    margin-inline: calc(clamp(12px, 2vw, 28px) * -1);
-    padding-inline: clamp(4px, 1vw, 12px);
+    margin-inline: calc(var(--inner) * -1);
+    padding-inline: calc(var(--inner) - 10px);
     overflow-x: auto;
     scrollbar-width: none;
   }
@@ -698,7 +717,7 @@ button.client:hover,
   list-style: none;
 }
 h2.row-group {
-  padding: 16px 16px 5px;
+  padding: 16px var(--inner) 5px;
   border-top: 1px solid var(--rule);
   font-size: 1.08rem;
   line-height: 1.3;
@@ -709,9 +728,13 @@ h2.row-group {
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: baseline;
   gap: 1px 10px;
-  padding: 11px 16px 12px;
+  padding: 11px var(--inner) 12px;
   border-top: 1px solid var(--hair);
   line-height: 1.35;
+}
+/* An example has no menu beside its lines. */
+.row-item.is-plain {
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 .row-item strong {
   font-weight: 600;
@@ -750,7 +773,7 @@ h2.row-group {
   display: none;
 }
 .row-sums {
-  padding: 14px 16px 20px;
+  padding: 14px var(--inner) 20px;
   border-top: 1.5px solid var(--ink);
 }
 .row-sums > p:not(.hint) {

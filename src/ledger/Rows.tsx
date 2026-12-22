@@ -86,7 +86,7 @@ export function Rows({ entries, today, example = false, onPaid }: RowsProps) {
             {group.heading && <h2 className="row-group">{t(group.heading)}</h2>}
             <ul className="row-list">
               {group.entries.map((entry) => (
-                <li key={entry.doc.id} className="row-item">
+                <li key={entry.doc.id} className={example ? "row-item is-plain" : "row-item"}>
                   <Link href={addressOf(entry, example)} className="row-link">
                     <strong data-user-content>{entry.doc.client.name.trim() || t("No client yet")}</strong>
                   </Link>
@@ -134,16 +134,18 @@ export function Rows({ entries, today, example = false, onPaid }: RowsProps) {
             <th scope="col" className="money">
               {t("Open")}
             </th>
-            <th scope="col" className="col-tools">
-              <span className="visually-hidden">{t("Actions")}</span>
-            </th>
+            {!example && (
+              <th scope="col" className="col-tools">
+                <span className="visually-hidden">{t("Actions")}</span>
+              </th>
+            )}
           </tr>
         </thead>
         {groups.map((group) => (
           <tbody key={group.heading}>
             {group.heading && (
               <tr className="row-group">
-                <th colSpan={8} scope="rowgroup">
+                <th colSpan={example ? 7 : 8} scope="rowgroup">
                   {t(group.heading)}
                 </th>
               </tr>
@@ -153,7 +155,7 @@ export function Rows({ entries, today, example = false, onPaid }: RowsProps) {
             ))}
           </tbody>
         ))}
-        <Sums entries={entries} />
+        <Sums entries={entries} example={example} />
       </table>
       {more}
     </div>
@@ -196,13 +198,17 @@ function Row({ entry, today, lang, example, onPaid }: { entry: Entry; today: str
       <td className={`money ${added ? "" : "quiet"}`}>{money(entry.total)}</td>
       <td className="money col-paid">{added && !entry.paid.isZero() ? money(entry.paid) : ""}</td>
       <td className="money">{added && !entry.open.isZero() ? money(entry.open) : ""}</td>
-      <td className="col-tools">{!example && <RowTools entry={entry} />}</td>
+      {!example && (
+        <td className="col-tools">
+          <RowTools entry={entry} />
+        </td>
+      )}
     </tr>
   );
 }
 
 /** Closes the money columns below the last line, once for every currency. */
-function Sums({ entries, phone = false }: { entries: readonly Entry[]; phone?: boolean }) {
+function Sums({ entries, phone = false, example = false }: { entries: readonly Entry[]; phone?: boolean; example?: boolean }) {
   const added = entries.filter(counts);
   const codes = [...new Set(added.map((entry) => entry.doc.currency.code))].sort();
   const sums = codes.map((code) => {
@@ -235,12 +241,12 @@ function Sums({ entries, phone = false }: { entries: readonly Entry[]; phone?: b
           <td className="money">{sum.total}</td>
           <td className="money col-paid">{sum.paid}</td>
           <td className="money">{sum.open}</td>
-          <td className="col-tools" />
+          {!example && <td className="col-tools" />}
         </tr>
       ))}
       {note && (
         <tr>
-          <td colSpan={8} className="hint">
+          <td colSpan={example ? 7 : 8} className="hint">
             {note}
           </td>
         </tr>

@@ -224,33 +224,29 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-  margin: 0;
-  padding: 0;
-  border: 0;
 }
 .design {
   position: relative;
-  display: grid;
-  gap: 5px;
-  cursor: pointer;
+  min-width: 0;
 }
 .design input {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
   margin: 0;
   opacity: 0;
   cursor: pointer;
 }
 .design-sheet {
-  display: block;
-  width: 100%;
   aspect-ratio: 1 / 0.86;
   overflow: hidden;
   border: 1px solid var(--field);
   background: #fff;
-  pointer-events: none;
 }
 .design-name {
+  display: block;
+  margin-top: 5px;
   font-size: 0.92rem;
   font-weight: 500;
   line-height: 1.3;
@@ -532,7 +528,8 @@
 }
 .flow-line {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  /* The amounts take at least the same room, so that the fields and the menus of all lines stand under each other. */
+  grid-template-columns: auto minmax(0, 1fr) minmax(86px, auto);
   align-items: center;
   gap: 8px 12px;
   padding-block: 10px 12px;
@@ -544,6 +541,7 @@
 }
 .flow-more {
   align-self: start;
+  justify-self: end;
   margin-inline-end: -10px;
 }
 .flow-count {

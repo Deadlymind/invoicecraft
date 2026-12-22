@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { type Download, expect, type Locator, type Page, test } from "@playwright/test";
 import { openReader, readCode, readPdf } from "./pdf";
 import { png } from "./samples";
-import { overflow, settle, shoot, sizes, watch } from "./site";
+import { overflow, report, settle, shoot, sizes, watch } from "./site";
 
 const paper = (page: Page) => page.locator(".book-paper");
 const field = (within: Locator, name: string) => within.getByRole("textbox", { name, exact: true });
@@ -31,6 +31,23 @@ async function readFile(page: Page, file: Download, picture?: string): Promise<A
   await page.bringToFront();
   return pdf;
 }
+
+// What the page was like when something went wrong, beside the other pictures.
+test.afterEach(async ({ page }, info) => {
+  if (info.status === info.expectedStatus) return;
+  const name = `failed-${info.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 60)}`;
+  await shoot(page, name).catch(() => undefined);
+  const state = await page
+    .evaluate(() => ({
+      address: location.href,
+      focus: document.activeElement?.outerHTML.slice(0, 200),
+      open: [...document.querySelectorAll("dialog[open], :popover-open")].map((element) => element.textContent?.slice(0, 80)),
+      title: document.querySelector("h1")?.textContent,
+    }))
+    .catch(() => null);
+  report(name, { state, errors: info.errors.map((error) => error.message?.slice(0, 600)) });
+});
+
 const more = (page: Page) => page.getByRole("button", { name: "More actions" });
 const choose = async (page: Page, action: string) => {
   await more(page).click();
@@ -151,7 +168,7 @@ test("every part of the paper opens its fields where it was clicked", async ({ p
   await line.getByRole("textbox", { name: "Unit" }).fill("evenings");
   await line.getByRole("textbox", { name: "Discount %" }).fill("10");
   await expect(line).toContainText("€14.00");
-  await expect(sheet).toContainText("10%");
+  await expect(field(sheet, "Discount of line 2 in percent")).toHaveValue("10%");
   await shoot(page, "invoicecraft-panel-line");
   await line.getByRole("button", { name: "Duplicate" }).click();
   await expect(sheet.locator(".paper-line")).toHaveCount(4);
@@ -199,16 +216,26 @@ test("design, currency, language and formats change the paper", async ({ page })
   const problems = watch(page);
   await ownDocument(page);
   const sheet = paper(page);
+  const designs = page.getByRole("radiogroup", { name: "Design" });
+  const chosen = sheet.locator(".doc-sheet");
+  // The small sheets are large enough to tell the designs apart.
+  for (const box of await Promise.all((await designs.locator(".design-sheet").all()).map((small) => small.boundingBox()))) expect(box?.width ?? 0).toBeGreaterThan(100);
   for (const design of ["Modern", "Classic", "Minimal"]) {
-    await page.locator(".design", { hasText: design }).click();
+    await designs.locator(".design", { hasText: design }).click();
+    await expect(chosen).toHaveAttribute("data-design", design.toLowerCase());
     await shoot(page, `invoicecraft-design-${design.toLowerCase()}`);
     const file = await download(page, () => page.getByRole("button", { name: "Download PDF" }).click());
     const pdf = await readFile(page, file, `invoicecraft-pdf-${design.toLowerCase()}`);
     expect(pdf.pages[0]).toContain("€694.34");
     expect(pdf.codes[0]).toContain("EUR694.34");
   }
-  await page.locator(".design", { hasText: "Ledger" }).click();
-  await page.getByRole("button", { name: "Accent #1f7a4d" }).or(page.locator(".colour").nth(2)).first().click();
+  // With the keys of a group of choices, the way everybody knows them.
+  await designs.getByRole("radio", { name: "Minimal" }).focus();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  await expect(chosen).toHaveAttribute("data-design", "ledger");
+  await page.locator(".stub .colour").nth(2).click();
 
   await page.getByRole("button", { name: "Change currency or language" }).click();
   const formats = page.getByRole("dialog", { name: "Currency, language and formats" });
@@ -404,9 +431,45 @@ test("a backup goes out and comes back", async ({ page }) => {
   await page.locator("input[type=file]").first().setInputFiles(backup);
   await expect(page.getByText("1 document added")).toBeVisible();
   await expect(page.locator(".rows .row")).toHaveCount(1);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText("This is the year of a made-up clock workshop")).toBeVisible();
   await page.locator("input[type=file]").first().setInputFiles({ name: "holiday.json", mimeType: "application/json", buffer: Buffer.from("{ sun") });
   await expect(page.getByText("holiday.json could not be opened.")).toBeVisible();
   await shoot(page, "invoicecraft-ledger-error");
+});
+
+test("everything can be deleted again", async ({ page }) => {
+  await open(page, "/privacy/");
+  const clear = page.getByRole("button", { name: "Clear saved work" });
+  await expect(page.getByText("Nothing is saved in this browser yet.")).toBeVisible();
+  await expect(clear).toBeDisabled();
+  await ownDocument(page);
+  await open(page, "/privacy/");
+  await expect(page.getByText("There is 1 document in this browser.")).toBeVisible();
+  await clear.click();
+  await page.getByRole("dialog", { name: "Clear saved work" }).getByRole("button", { name: "Keep it" }).click();
+  expect(await kept(page)).toHaveLength(1);
+  await clear.click();
+  await page.getByRole("dialog", { name: "Clear saved work" }).getByRole("button", { name: "Delete everything" }).click();
+  await expect(clear).toBeDisabled();
+  expect(await kept(page)).toEqual([]);
+});
+
+test("without storage the app still opens, and says that it cannot save", async ({ page }) => {
+  // As in a browser that is told to refuse the data of websites.
+  await page.addInitScript(() =>
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new DOMException("Access is denied for this document.", "SecurityError");
+      },
+    }),
+  );
+  await open(page, "/editor/");
+  await field(paper(page), "Quantity of line 1").fill("20");
+  await expect(paper(page)).toContainText("€694.34");
+  await expect(page.getByText("Not saved", { exact: true })).toBeVisible();
+  const file = await download(page, () => page.getByRole("button", { name: "Download PDF" }).click());
+  expect((await bytes(file)).subarray(0, 5).toString()).toBe("%PDF-");
 });
 
 /* On a phone ----------------------------------------------------------- */

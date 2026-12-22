@@ -1,0 +1,157 @@
+<style>
+  .card {
+    position: relative;
+    width: 1200px;
+    height: 630px;
+    overflow: hidden;
+    background: var(--ground);
+    color: var(--ink);
+  }
+  .card-sheet {
+    position: absolute;
+    inset-block: 38px -60px;
+    inset-inline: 42px 64px;
+    padding: 28px 54px 0;
+    background: var(--sheet);
+    box-shadow: 9px 9px 0 -1.5px var(--sheet), 9px 9px 0 0 var(--rule), 18px 18px 0 -1.5px var(--sheet), 18px 18px 0 0 var(--rule);
+  }
+  .card-name {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    padding-bottom: 16px;
+    border-bottom: 3px solid var(--ink);
+    font: 700 35px/1 var(--font-besley), serif;
+    letter-spacing: -0.01em;
+  }
+  .card-name img {
+    width: 54px;
+    height: 54px;
+  }
+  /* The subject line of the invoice. Two lines in every language. */
+  .card-text {
+    display: grid;
+    align-content: safe center;
+    height: 194px;
+    margin: 0;
+    font: 800 80px/1.05 var(--display);
+    letter-spacing: -0.024em;
+    text-wrap: balance;
+  }
+  .card-text:is(:lang(es), :lang(de), :lang(tr), :lang(nl), :lang(pt)) {
+    font-size: 67px;
+  }
+  .card-text:is(:lang(fr), :lang(it), :lang(pl)) {
+    font-size: 61px;
+  }
+  .card-text:lang(id) {
+    font-size: 58px;
+  }
+  .card-text:lang(vi) {
+    font-size: 72px;
+    line-height: 1.2;
+  }
+  .card-text:lang(ru) {
+    font-size: 62px;
+    line-height: 1.12;
+  }
+  .card-text:lang(uk) {
+    font-size: 56px;
+    line-height: 1.12;
+  }
+  .card-text:is(:lang(ar), :lang(ur), :lang(hi), :lang(bn)) {
+    font: 800 64px/1.42 "Loadout Script", sans-serif;
+    letter-spacing: 0;
+  }
+  .card-text:is(:lang(ja), :lang(ko), :lang(zh)) {
+    font: 800 76px/1.2 "Noto Serif CJK JP", "Noto Sans CJK JP", serif;
+    letter-spacing: 0;
+    word-break: auto-phrase;
+  }
+  .card-text:lang(ko) {
+    font-family: "Noto Serif CJK KR", "Noto Sans CJK KR", serif;
+    word-break: keep-all;
+  }
+  .card-text:lang(zh) {
+    font-family: "Noto Serif CJK SC", "Noto Sans CJK SC", serif;
+  }
+  .card-rows {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 116px 158px 236px;
+    border-top: 3px solid var(--ink);
+    font: 500 29px/50px var(--font-vietnam), sans-serif;
+    font-family: "Figures", var(--font-vietnam), sans-serif;
+  }
+  .card-rows > :not(.card-total, .card-stamp) {
+    height: 50px;
+    border-bottom: 1.5px solid var(--hair);
+  }
+  .card-rows > i {
+    display: flex;
+    align-items: center;
+  }
+  .card-rows > i > svg {
+    width: 36px;
+    height: 36px;
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .card-rows > b {
+    padding-inline: 16px;
+    border-inline-start: 1.5px solid var(--hair);
+    font-weight: 500;
+    text-align: right;
+    direction: ltr;
+  }
+  .card-rows > .card-sum {
+    background: var(--tint);
+    font-weight: 600;
+  }
+  .card-total {
+    grid-column: 2 / -1;
+    padding-block: 10px 8px;
+    border-top: 3px solid var(--ink);
+    border-bottom: 9px double var(--ink);
+    color: var(--accent);
+    font: 700 86px/1 var(--font-besley), serif;
+    letter-spacing: -0.02em;
+    text-align: right;
+    direction: ltr;
+  }
+  .card-stamp {
+    position: absolute;
+    inset-block-start: 14px;
+    inset-inline-start: 168px;
+    width: 222px;
+    height: 222px;
+    fill: none;
+    stroke: var(--paid);
+    transform: rotate(-12deg);
+    mix-blend-mode: multiply;
+  }
+</style>
+<div class="card">
+  <div class="card-sheet">
+    <div class="card-name"><img src="/icon.svg" alt="" />{{name}}</div>
+    <p class="card-text" data-fit>{{text}}</p>
+    <div class="card-rows">
+      <i><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" /></svg></i>
+      <b>13</b><b>18.00</b><b class="card-sum">234.00</b>
+      <i><svg viewBox="0 0 24 24"><path d="M16 7h.01M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20M20 7l2 .5-2 .5M10 18v3M14 17.75V21M7 18a6 6 0 0 0 3.84-10.61" /></svg></i>
+      <b>1</b><b>140.00</b><b class="card-sum">140.00</b>
+      <i><svg viewBox="0 0 24 24"><path d="M12 2.5 14.4 14a2.45 2.45 0 1 1-4.8 0zM12 18.4v3.1" /></svg></i>
+      <b>1</b><b>64.50</b><b class="card-sum">64.50</b>
+      <div class="card-total">€539.36</div>
+      <svg class="card-stamp" viewBox="0 0 200 200">
+        <circle cx="100" cy="100" r="90" stroke-width="5.5" />
+        <circle cx="100" cy="100" r="77" stroke-width="2" />
+        <path d="M2 66h196v68H2z" fill="#fff" stroke-width="4" />
+        <path d="m68 101 22 21 43-45" stroke-width="13" />
+      </svg>
+    </div>
+  </div>
+</div>

@@ -317,17 +317,19 @@ svg {
 }
 .site-nav {
   display: flex;
-  gap: 4px 22px;
+  flex-wrap: wrap;
+  gap: 0 22px;
   font-weight: 500;
 }
-.site-nav a {
-  padding-block: 8px;
+.site-head .site-nav a {
+  padding: 8px 0;
+  font-size: 1em;
   text-decoration-color: transparent;
 }
-.site-nav a:hover {
+.site-head .site-nav a:hover {
   text-decoration-color: currentColor;
 }
-.site-nav a[aria-current="page"] {
+.site-head .site-nav a[aria-current="page"] {
   text-decoration-color: var(--accent);
   text-decoration-thickness: 3px;
 }
@@ -378,7 +380,7 @@ svg {
     gap: 0 20px;
     font-size: 0.98rem;
   }
-  .site-nav a {
+  .site-head .site-nav a {
     padding-block: 9px;
   }
 }

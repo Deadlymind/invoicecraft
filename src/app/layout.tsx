@@ -33,7 +33,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${besley.variable} ${vietnam.variable}`}>
+    <html lang="en" suppressHydrationWarning data-scroll-behavior="smooth" className={`${besley.variable} ${vietnam.variable}`}>
       <body>
         <Arrive />
         <Shell>{children}</Shell>

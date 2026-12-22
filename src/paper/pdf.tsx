@@ -387,7 +387,7 @@ function LedgerHead({ view, logo }: HeadProps) {
         </View>
       </View>
       <View style={{ flexDirection: across(view), marginTop: 26, borderTopWidth: 1.2, borderTopColor: ink }}>
-        <Receiver view={view} style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, paddingTop: 7 }} name={{ fontWeight: 600, fontSize: 10.5, color: ink }} />
+        <Receiver view={view} style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, paddingTop: 7, ...(view.rtl ? { paddingLeft: 14 } : { paddingRight: 14 }) }} name={{ fontWeight: 600, fontSize: 10.5, color: ink }} />
         {view.meta.map((entry) => (
           <View key={entry.key} style={{ paddingTop: 7, paddingHorizontal: 10, maxWidth: 110, ...rule }}>
             <Label view={view} limit={90}>

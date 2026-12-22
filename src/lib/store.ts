@@ -31,10 +31,10 @@ function emit() {
   for (const l of listeners) l();
 }
 
-function safeParse(raw: string | null): unknown {
-  if (!raw) return null;
+/** What is stored under a key, or null when there is nothing readable or the browser forbids storage altogether. */
+function read(key: string): unknown {
   try {
-    return JSON.parse(raw);
+    return JSON.parse(window.localStorage.getItem(key) ?? "null");
   } catch {
     return null;
   }
@@ -42,10 +42,10 @@ function safeParse(raw: string | null): unknown {
 
 function readDocs(): InvoiceDocument[] {
   if (typeof window === "undefined") return EMPTY;
-  const parsed = safeParse(window.localStorage.getItem(DOCS_KEY));
+  const parsed = read(DOCS_KEY);
   if (!Array.isArray(parsed)) return [];
   const docs = parsed.map(normalizeDocument).filter((d): d is InvoiceDocument => d !== null);
-  const saved = safeParse(window.localStorage.getItem(DOCS_KEY + ".builtins"));
+  const saved = read(DOCS_KEY + ".builtins");
   if (Array.isArray(saved)) {
     docs.forEach((doc, i) => {
       const entry = saved[i];
@@ -237,9 +237,9 @@ export function newDocument(type: DocumentType): InvoiceDocument {
 
 function readProfile(): { saved: boolean; profile: Profile } {
   if (profileCache === null) {
-    const raw = safeParse(window.localStorage.getItem(PROFILE_KEY));
+    const raw = read(PROFILE_KEY);
     const profile = raw ? normalizeProfile(raw) : defaultProfile();
-    if (raw) restoreMarkers(profile, safeParse(window.localStorage.getItem(PROFILE_KEY + ".builtins")));
+    if (raw) restoreMarkers(profile, read(PROFILE_KEY + ".builtins"));
     profileCache = { saved: Boolean(raw), profile };
   }
   return profileCache;
@@ -298,9 +298,9 @@ export function saveProfileFromDocument(doc: InvoiceDocument) {
 export function getBackupState(): BackupState {
   if (typeof window === "undefined") return NO_BACKUP;
   if (backupCache === null) {
-    const raw = safeParse(window.localStorage.getItem(BACKUP_KEY));
-    const read = raw && typeof raw === "object" ? (raw as Partial<BackupState>) : {};
-    backupCache = { at: typeof read.at === "string" ? read.at : "", quietUntil: typeof read.quietUntil === "string" ? read.quietUntil : "" };
+    const raw = read(BACKUP_KEY);
+    const { at, quietUntil } = raw && typeof raw === "object" ? (raw as Partial<BackupState>) : {};
+    backupCache = { at: typeof at === "string" ? at : "", quietUntil: typeof quietUntil === "string" ? quietUntil : "" };
   }
   return backupCache;
 }
@@ -318,9 +318,13 @@ export const noteBackup = (): void => setBackupState({ at: new Date().toISOStrin
 export const remindOfBackupLater = (): void => setBackupState({ ...getBackupState(), quietUntil: quietFor(new Date()) });
 
 export function clearAllData() {
-  for (const key of KEYS) {
-    window.localStorage.removeItem(key);
-    window.localStorage.removeItem(key + ".builtins");
+  try {
+    for (const key of KEYS) {
+      window.localStorage.removeItem(key);
+      window.localStorage.removeItem(key + ".builtins");
+    }
+  } catch {
+    // Without storage there is nothing to delete either.
   }
   docsCache = null;
   profileCache = null;
@@ -334,6 +338,11 @@ export function clearAllData() {
 
 export function useDocuments(): InvoiceDocument[] {
   return useSyncExternalStore(subscribe, getDocuments, () => EMPTY);
+}
+
+/** The saved defaults for new documents, or null. */
+export function useSavedProfile(): Profile | null {
+  return useSyncExternalStore(subscribe, savedProfile, () => null);
 }
 
 export function useBackupState(): BackupState {

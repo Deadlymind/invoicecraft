@@ -12,7 +12,7 @@ const contact: CSSProperties = { fontSize: pt(8.5), color: MUTED };
 
 function Sender({ view, style, name }: { view: DocView; style?: CSSProperties; name: CSSProperties }) {
   return (
-    <Region part="business" label={t("Edit your details")} style={{ minWidth: 0, ...style }}>
+    <Region part="business" label={t("Edit your details")} style={{ minWidth: view.business.name ? 0 : pt(200), ...style }}>
       <Logo src={view.logo} maxHeight={52} maxWidth={170} />
       {view.business.name ? <div style={{ ...name, marginTop: view.logo ? pt(8) : 0 }}>{view.business.name}</div> : <Hint>{t("Your name or company")}</Hint>}
       <Lines lines={view.business.lines} style={contact} />
@@ -48,8 +48,8 @@ function LedgerHead({ view }: { view: DocView }) {
           )}
         </Region>
       </div>
-      <div style={{ display: "flex", marginTop: pt(26), borderTop: `${pt(1.2)} solid ${ink}` }}>
-        <Receiver view={view} style={{ flex: 1, paddingTop: pt(7), paddingInlineEnd: pt(12) }} name={{ fontWeight: 600, fontSize: pt(10.5), color: ink }} />
+      <div style={{ display: "flex", gap: pt(14), marginTop: pt(26), borderTop: `${pt(1.2)} solid ${ink}` }}>
+        <Receiver view={view} style={{ flex: 1, paddingTop: pt(7) }} name={{ fontWeight: 600, fontSize: pt(10.5), color: ink }} />
         <Region part="details" label={t("Edit dates and reference")} style={{ display: "flex", flex: "none", maxWidth: "60%" }}>
           {view.meta.map((entry) => (
             <div key={entry.key} style={column}>

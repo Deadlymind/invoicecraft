@@ -1,7 +1,7 @@
 "use client";
 
 import { Pipette } from "lucide-react";
-import { useDeferredValue, useState } from "react";
+import { useDeferredValue, useId, useState } from "react";
 import { t } from "@/i18n";
 import { ACCENT_PRESETS, TEMPLATES } from "@/lib/defaults";
 import type { InvoiceDocument } from "@/lib/types";
@@ -11,22 +11,25 @@ import type { Edits } from "./useDocument";
 
 /** Design and colour. Each design is shown with the visitor's own document. */
 export function Look({ doc, view, edits: { set } }: { doc: InvoiceDocument; view: DocView; edits: Edits }) {
+  const id = useId();
   // The small sheets may be a moment behind while somebody is typing.
   const shown = useDeferredValue(view);
   return (
     <>
-      <fieldset className="designs">
-        <legend className="visually-hidden">Design</legend>
+      <div className="designs" role="radiogroup" aria-label={t("Design")}>
         {TEMPLATES.map(({ value, label }) => (
-          <label key={value} className="design">
-            <input type="radio" name="design" value={value} checked={doc.template === value} onChange={() => set({ template: value })} />
-            <span className="design-sheet" aria-hidden="true">
+          <div key={value} className="design">
+            <div className="design-sheet" aria-hidden="true">
               <Paper view={{ ...shown, template: value }} />
-            </span>
-            <span className="design-name">{label}</span>
-          </label>
+            </div>
+            <label className="design-name" htmlFor={`${id}-${value}`}>
+              {label}
+            </label>
+            {/* Lies over the small sheet and its name, so that both can be pressed. */}
+            <input type="radio" id={`${id}-${value}`} name="design" value={value} checked={doc.template === value} onChange={() => set({ template: value })} />
+          </div>
         ))}
-      </fieldset>
+      </div>
       <Colours value={doc.accentColor} onChange={(accentColor, step) => set({ accentColor }, step)} />
     </>
   );

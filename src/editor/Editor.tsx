@@ -37,6 +37,8 @@ import { type SaveState, useDocument } from "./useDocument";
 import "./editor.css";
 
 interface Open {
+  /** Every opening is a new one, also of the same part. */
+  id: number;
   part: Part;
   anchor: HTMLElement;
   /** For the panel of one line. */
@@ -87,6 +89,7 @@ export function Editor({ initial, stored, example, start }: Props) {
   const wanted = useRef<string | null>(null);
   /** The part whose fields were open when the pointer went down. */
   const pressed = useRef("");
+  const openings = useRef(0);
 
   // The cursor goes to a new line as soon as it is on the paper.
   useEffect(() => {
@@ -101,11 +104,15 @@ export function Editor({ initial, stored, example, start }: Props) {
   };
 
   const keyOf = ({ part, line }: Pick<Open, "part" | "line">) => `${part} ${line ?? ""}`;
-  const show = (next: Open) => {
+  const show = (next: Omit<Open, "id">) => {
     // Pressing the part whose fields are open closes them. The click that ends the press must not open them again.
     const again = pressed.current === keyOf(next);
     pressed.current = "";
-    if (!again) setOpen(next);
+    if (again) return;
+    // The browser closes a panel by itself and only tells afterwards. A key that is pressed in between
+    // must get a new panel, never the one that has just been hidden.
+    openings.current += 1;
+    setOpen({ ...next, id: openings.current });
   };
   const close = (was: Open) => setOpen((now) => (now === was ? null : now));
   /** Goes to a part of the paper and opens its fields, or puts the cursor there. */
@@ -276,6 +283,8 @@ export function Editor({ initial, stored, example, start }: Props) {
                 </section>
                 <section className="stub-block" aria-label={t("What comes next")}>
                   <NextSteps next={next} />
+                </section>
+                <section className="stub-block" aria-label={t("Money, dates and language")}>
                   <Formats doc={doc} onFormats={callbacks.formats} />
                 </section>
               </>
@@ -318,7 +327,7 @@ export function Editor({ initial, stored, example, start }: Props) {
       {field}
 
       {open && (
-        <Panel key={keyOf(open)} title={TITLES[open.part]} anchor={open.anchor} onClose={() => close(open)}>
+        <Panel key={open.id} title={TITLES[open.part]} anchor={open.anchor} onClose={() => close(open)}>
           {open.part === "details" && <DetailsPanel doc={printed} edits={edits} />}
           {open.part === "business" && <BusinessPanel doc={printed} edits={edits} />}
           {open.part === "client" && <ClientPanel doc={printed} edits={edits} />}
