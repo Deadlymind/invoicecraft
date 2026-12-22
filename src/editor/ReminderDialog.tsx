@@ -4,16 +4,17 @@ import { Copy, Download, Mail } from "lucide-react";
 import { useMemo, useState } from "react";
 import { languages } from "@/app/language";
 import { t } from "@/i18n";
-import { copy, fileName, save, toast } from "@/kit";
+import { copy } from "@/kit";
 import { formatDate } from "@/lib/dates";
 import { type Tone, TONES, letterText, reminderLetter, suggestedPayBy, suggestedTone } from "@/lib/letter";
-import { letterPdf } from "@/lib/pdf-export";
+import { warmUpPdf } from "@/lib/pdf-export";
 import type { InvoiceDocument } from "@/lib/types";
 import { buildDocView } from "@/lib/view-model";
 import type { Words } from "@/lib/words";
 import { LetterSheet } from "@/paper/LetterSheet";
 import { Dialog } from "@/parts/Dialog";
 import { Segments, TextField } from "@/parts/Fields";
+import { downloadLetter } from "@/parts/files";
 
 interface Props {
   doc: InvoiceDocument;
@@ -31,23 +32,13 @@ export function ReminderDialog({ doc, words, today, onSent, onClose }: Props) {
   const [before] = useState(doc.reminders);
   const [tone, setTone] = useState<Tone>(() => suggestedTone(before.length));
   const [payBy, setPayBy] = useState(() => suggestedPayBy(today, suggestedTone(before.length)));
-  const [making, setMaking] = useState(false);
   const view = useMemo(() => buildDocView(doc, words), [doc, words]);
   const letter = useMemo(() => reminderLetter(doc, { tone, today, payBy: payBy || today, words }), [doc, tone, today, payBy, words]);
   const day = (iso: string) => formatDate(iso, doc.options.dateFormat, words.lang);
   const last = before.at(-1);
 
   const download = async () => {
-    setMaking(true);
-    try {
-      save(await letterPdf(doc, letter, day(today), words), fileName(`${letter.subject} ${doc.client.name}`, "pdf"));
-      onSent();
-    } catch (error) {
-      console.error(error);
-      toast.error(t("The PDF could not be made."), { description: t("Check your connection and try again. The part that draws it has to be loaded once.") });
-    } finally {
-      setMaking(false);
-    }
+    if (await downloadLetter(doc, letter, day(today), words)) onSent();
   };
   const mail = `mailto:${encodeURIComponent(doc.client.email.trim())}?subject=${encodeURIComponent(letter.subject)}&body=${encodeURIComponent(letterText(letter))}`;
 
@@ -58,9 +49,9 @@ export function ReminderDialog({ doc, words, today, onSent, onClose }: Props) {
       onClose={onClose}
       footer={
         <>
-          <button type="button" className="btn btn-main" aria-disabled={making} onClick={() => !making && download()}>
+          <button type="button" className="btn btn-main" onClick={() => void download()} onPointerEnter={warmUpPdf} onFocus={warmUpPdf}>
             <Download size={18} strokeWidth={2} aria-hidden="true" />
-            {making ? "Making the PDF" : "Download the letter"}
+            Download the letter
           </button>
           <a className="btn" href={mail} onClick={onSent}>
             <Mail size={18} strokeWidth={1.9} aria-hidden="true" />

@@ -188,10 +188,10 @@ export function Editor({ initial, stored, example, start }: Props) {
   const undoButtons = (
     <>
       <button type="button" className="icon-button" aria-label="Undo" title="Undo" disabled={!canUndo} onClick={undo}>
-        <Undo2 size={20} strokeWidth={1.9} aria-hidden="true" />
+        <Undo2 className="turns" size={20} strokeWidth={1.9} aria-hidden="true" />
       </button>
       <button type="button" className="icon-button" aria-label="Redo" title="Redo" disabled={!canRedo} onClick={redo}>
-        <Redo2 size={20} strokeWidth={1.9} aria-hidden="true" />
+        <Redo2 className="turns" size={20} strokeWidth={1.9} aria-hidden="true" />
       </button>
     </>
   );

@@ -20,6 +20,16 @@ export type Shelf = {
 export type News = { savedAt?: number | null; pending?: boolean; refused?: boolean };
 
 export const asideOf = (name: string): string => `${name}~other`;
+
+const isPlain = (one: unknown): one is Record<string, unknown> => typeof one === "object" && one !== null && (Array.isArray(one) || Object.getPrototypeOf(one) === Object.prototype);
+/** Some pages build a new object with the same contents on every render. That is no change. */
+const same = (a: unknown, b: unknown): boolean => {
+  if (Object.is(a, b)) return true;
+  if (!isPlain(a) || !isPlain(b) || Array.isArray(a) !== Array.isArray(b)) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((key) => key in b && Object.is(a[key], b[key]));
+};
+
 const longest = 5_000;
 /** Changes this soon after opening come from the app itself, not from a person. */
 const settling = 1_000;
@@ -45,9 +55,11 @@ export class Keeper<T> {
   private openedAt = Number.POSITIVE_INFINITY;
   /** Another tab has saved its own changes since this one last did. */
   private theirs = false;
+  private readonly options: Options;
   private readonly now: () => number;
 
-  constructor(private readonly options: Options) {
+  constructor(options: Options) {
+    this.options = options;
     this.now = options.now ?? Date.now;
   }
 
@@ -61,12 +73,15 @@ export class Keeper<T> {
       let other = fitting(second);
       if (other && this.now() - other.at > asideFor) {
         other = undefined;
-        await shelf.remove([asideOf(name)]);
+        await shelf.remove([asideOf(name)]).catch(() => undefined);
       }
       if (other && (!newest || other.at > newest.at)) {
         [newest, other] = [other, newest];
-        if (other) await shelf.write([[name, newest], [asideOf(name), other]]);
-        else await shelf.replace(asideOf(name), undefined, name).then(() => shelf.remove([asideOf(name)]));
+        const both = [[name, newest], ...(other ? [[asideOf(name), other] as const] : [])] as const;
+        await shelf
+          .write(both as readonly (readonly [string, unknown])[])
+          .then(() => (other ? undefined : shelf.remove([asideOf(name)])))
+          .catch(() => undefined);
       }
       return { newest, other };
     } finally {
@@ -76,6 +91,7 @@ export class Keeper<T> {
 
   /** The newest value, or null when there is nothing worth keeping. */
   change(value: T | null): void {
+    if (value !== null && same(value, this.value)) return;
     clearTimeout(this.timer);
     this.value = value;
     if (value === null) {
@@ -121,6 +137,16 @@ export class Keeper<T> {
       () => tell({ refused: true, pending: false }),
     );
     if (saved.byHand && !this.theirs) announce?.(name);
+  }
+
+  /** Goes on with the other version. What was current is put aside and handed back. */
+  async swap(other: Kept<T>): Promise<Kept<T> | undefined> {
+    const { name, shelf } = this.options;
+    const current = this.take()?.kept ?? ((await shelf.read(name)) as Kept<T> | undefined);
+    this.theirs = false;
+    const next = { ...other, at: this.now() };
+    await shelf.write(current ? [[name, next], [asideOf(name), { ...current, at: next.at - 1 }]] : [[name, next]]);
+    return current;
   }
 
   async forget(): Promise<void> {

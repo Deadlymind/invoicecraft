@@ -39,6 +39,9 @@ describe("the printed document", () => {
     const typed = JSON.parse(JSON.stringify(sample)) as InvoiceDocument;
     expect(buildDocView(typed, words).items[0].description).toBe("Winding the lobby clock");
   });
+  test("is plain data, so that a worker can print it", () => {
+    expect(structuredClone(view())).toEqual(view());
+  });
   test("has a name that every computer accepts", () => {
     expect(documentFileName(sample, english)).toBe("Invoice-INV-0042-Hotel-Halfpast");
     expect(documentFileName({ ...sample, number: "2026/12:7", client: { ...sample.client, name: " A <b> | c? " } }, english)).toBe("Invoice-2026127-A-b-c");

@@ -598,6 +598,26 @@
   font-weight: 400;
   color: var(--muted);
 }
+/* A long price or amount gets a row of its own before it becomes too small to read. */
+@media (max-width: 619px) {
+  .is-long > .flow-price {
+    grid-column: 2 / -1;
+  }
+  .is-long > .flow-amount {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 380px) {
+  .flow-count .flow-number {
+    width: clamp(40px, calc(var(--breadth) * 1em + 8px), 92px);
+  }
+  .flow-price {
+    --beside: 8px;
+  }
+  .flow-price .flow-number {
+    padding-inline: 4px;
+  }
+}
 .flow-add {
   margin-block: 14px 6px;
 }

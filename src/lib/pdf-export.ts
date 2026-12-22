@@ -1,6 +1,8 @@
 "use client";
 
-import { createElement, type ReactElement } from "react";
+import { isCovered } from "@/paper/letters";
+import type { PrintJob } from "@/paper/press";
+import type { Delivery, Order } from "@/paper/press.worker";
 import type { Letter } from "./letter";
 import type { InvoiceDocument } from "./types";
 import { buildDocView } from "./view-model";
@@ -15,34 +17,67 @@ function measureImage(src: string): Promise<{ width: number; height: number } | 
   });
 }
 
-/** The PDF library is large, so it comes when somebody asks for a PDF, or a moment before. */
-function engine() {
-  return Promise.all([import("@react-pdf/renderer"), import("@/paper/pdf"), import("@/paper/pdf-fonts")]);
-}
-/** Fetches the library ahead of time, for example when the pointer reaches the button. */
-export function warmUpPdf(): void {
-  engine().catch(() => undefined);
+let press: Worker | null = null;
+let last = 0;
+const waiting = new Map<number, { done: (file: Blob) => void; fail: (why: Error) => void }>();
+
+/** Everybody who waits is told, and the next PDF tries a new worker. */
+function giveUp(): void {
+  press?.terminate();
+  press = null;
+  for (const { fail } of waiting.values()) fail(new Error("The worker did not start."));
+  waiting.clear();
 }
 
-async function render(doc: InvoiceDocument, words: Words, draw: (templates: typeof import("@/paper/pdf"), view: ReturnType<typeof buildDocView>, logo: Awaited<ReturnType<typeof measureImage>>) => ReactElement): Promise<Blob> {
+/** The worker brings the large PDF library along, so that the page never has to load it. */
+function start(): Worker {
+  if (press) return press;
+  press = new Worker(new URL("../paper/press.worker.ts", import.meta.url), { type: "module" });
+  press.onerror = giveUp;
+  press.onmessage = ({ data }: MessageEvent<Delivery>) => {
+    const one = waiting.get(data.id);
+    waiting.delete(data.id);
+    if ("file" in data) one?.done(data.file);
+    else one?.fail(new Error(data.problem));
+  };
+  return press;
+}
+
+/** Gets everything ready ahead of time, for example when the pointer reaches the button. */
+export function warmUpPdf(): void {
+  try {
+    start();
+  } catch {
+    // A browser without workers makes the PDF on the page.
+  }
+}
+
+async function make(job: PrintJob): Promise<Blob> {
+  // Letters that none of the embedded fonts has are drawn by the browser, and only the page itself can do that.
+  if (isCovered(JSON.stringify({ ...job, view: { ...job.view, logo: "" } }))) {
+    try {
+      const worker = start();
+      return await new Promise<Blob>((done, fail) => {
+        last += 1;
+        waiting.set(last, { done, fail });
+        worker.postMessage({ id: last, job } satisfies Order);
+      });
+    } catch {
+      // Once more on the page. If it cannot be done at all, that says why.
+    }
+  } else {
+    await document.fonts.load('16px "Loadout Script"', "عہअক").catch(() => []);
+  }
+  const { print } = await import("@/paper/press");
+  return print(job);
+}
+
+async function jobFor(doc: InvoiceDocument, words: Words): Promise<PrintJob> {
   const view = buildDocView(doc, words);
-  const [[{ pdf }, templates, fonts], logo] = await Promise.all([
-    engine(),
-    view.logo ? measureImage(view.logo) : null,
-    // Scripts that are drawn as pictures need their font first. A name can be in another script than the document.
-    document.fonts.load('16px "Loadout Script"', "عہअক").catch(() => []),
-  ]);
-  fonts.registerFonts(`${window.location.origin}/fonts`);
-  await fonts.measureFonts();
-  // pdf() is typed for <Document>. The templates return one.
-  return pdf(draw(templates, view, logo) as unknown as Parameters<typeof pdf>[0]).toBlob();
+  return { view, logo: view.logo ? await measureImage(view.logo) : null, fonts: `${window.location.origin}/fonts` };
 }
 
 /** Builds the PDF of a document entirely in the browser. */
-export function documentPdf(doc: InvoiceDocument, words: Words = appWords()): Promise<Blob> {
-  return render(doc, words, ({ DocumentPdf }, view, logo) => createElement(DocumentPdf, { view, logo }));
-}
+export const documentPdf = async (doc: InvoiceDocument, words: Words = appWords()): Promise<Blob> => make(await jobFor(doc, words));
 
-export function letterPdf(doc: InvoiceDocument, letter: Letter, date: string, words: Words = appWords()): Promise<Blob> {
-  return render(doc, words, ({ LetterPdf }, view, logo) => createElement(LetterPdf, { view, logo, letter, date }));
-}
+export const letterPdf = async (doc: InvoiceDocument, letter: Letter, date: string, words: Words = appWords()): Promise<Blob> => make({ ...(await jobFor(doc, words)), letter: { letter, date } });

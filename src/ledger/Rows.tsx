@@ -16,6 +16,7 @@ import { menuOf, useActions } from "@/editor/actions";
 import { downloadPdf, sayWhy } from "@/parts/files";
 import { usePhone } from "@/parts/hooks";
 import { Menu, MenuItem } from "@/parts/Menu";
+import { Amount } from "@/parts/Rolling";
 import { STANDING_ICONS, StandingMark } from "@/parts/Standing";
 import { useLocale } from "@/use-locale";
 import { settingsOf } from "./Overview";
@@ -90,7 +91,9 @@ export function Rows({ entries, today, example = false, onPaid }: RowsProps) {
                   <Link href={addressOf(entry, example)} className="row-link">
                     <strong data-user-content>{entry.doc.client.name.trim() || t("No client yet")}</strong>
                   </Link>
-                  <span className="row-amount">{formatMoney(entry.standing === "late" || entry.standing === "open" ? entry.open : entry.total, entry.doc.currency)}</span>
+                  <span className="row-amount">
+                    <Amount>{formatMoney(entry.standing === "late" || entry.standing === "open" ? entry.open : entry.total, entry.doc.currency)}</Amount>
+                  </span>
                   <span className="row-number">{nameOf(entry)}</span>
                   <StandingMark entry={entry} today={today} lang={lang} />
                   <PaidButton entry={entry} onPaid={onPaid} />
@@ -175,7 +178,7 @@ function PaidButton({ entry, onPaid }: { entry: Entry; onPaid: RowsProps["onPaid
 
 function Row({ entry, today, lang, example, onPaid }: { entry: Entry; today: string; lang: string; example: boolean; onPaid: RowsProps["onPaid"] }) {
   const { doc, standing } = entry;
-  const money = (value: Dec) => formatMoney(value, doc.currency);
+  const money = (value: Dec) => <Amount>{formatMoney(value, doc.currency)}</Amount>;
   const about = doc.subject.trim() || doc.items.find((item) => item.description.trim())?.description || "";
   const added = counts(entry);
   return (
@@ -196,8 +199,8 @@ function Row({ entry, today, lang, example, onPaid }: { entry: Entry; today: str
         <PaidButton entry={entry} onPaid={onPaid} />
       </td>
       <td className={`money ${added ? "" : "quiet"}`}>{money(entry.total)}</td>
-      <td className="money col-paid">{added && !entry.paid.isZero() ? money(entry.paid) : ""}</td>
-      <td className="money">{added && !entry.open.isZero() ? money(entry.open) : ""}</td>
+      <td className="money col-paid">{added && !entry.paid.isZero() && money(entry.paid)}</td>
+      <td className="money">{added && !entry.open.isZero() && money(entry.open)}</td>
       {!example && (
         <td className="col-tools">
           <RowTools entry={entry} />
@@ -224,7 +227,9 @@ function Sums({ entries, phone = false, example = false }: { entries: readonly E
         {sums.map((sum) => (
           <p key={sum.code}>
             <span>{sum.label}</span>
-            <b>{sum.total}</b>
+            <b>
+              <Amount>{sum.total}</Amount>
+            </b>
           </p>
         ))}
         {note && <p className="hint">{note}</p>}
@@ -238,9 +243,15 @@ function Sums({ entries, phone = false, example = false }: { entries: readonly E
           <th scope="row" colSpan={4}>
             {sum.label}
           </th>
-          <td className="money">{sum.total}</td>
-          <td className="money col-paid">{sum.paid}</td>
-          <td className="money">{sum.open}</td>
+          <td className="money">
+            <Amount>{sum.total}</Amount>
+          </td>
+          <td className="money col-paid">
+            <Amount>{sum.paid}</Amount>
+          </td>
+          <td className="money">
+            <Amount>{sum.open}</Amount>
+          </td>
           {!example && <td className="col-tools" />}
         </tr>
       ))}

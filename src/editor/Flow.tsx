@@ -7,6 +7,7 @@ import { ZERO, parseDecimal } from "@/lib/money";
 import type { LineItem } from "@/lib/types";
 import type { DocView } from "@/lib/view-model";
 import { Region, TypedNumber, TypedText } from "@/paper/edit";
+import { isLongLine } from "@/paper/measure";
 import { ToolsContext } from "@/paper/tools";
 import { Rolling } from "@/parts/Rolling";
 
@@ -14,7 +15,7 @@ const Pen = () => <Pencil className="flow-pen" size={17} strokeWidth={1.9} aria-
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flow-row">
+    <div>
       <div className="flow-label">{label}</div>
       <div className="flow-value">{children}</div>
       <Pen />
@@ -163,7 +164,7 @@ function FlowLine({ item, index, view }: { item: LineItem; index: number; view: 
     event.currentTarget.closest(".flow-line")?.querySelector<HTMLInputElement>('[data-field="quantity"]')?.focus();
   };
   return (
-    <div className="flow-line" data-line={item.id}>
+    <div className={isLongLine(shown.plainPrice, shown.plainAmount) ? "flow-line is-long" : "flow-line"} data-line={item.id}>
       <div className="flow-words">
         <TypedText single field="description" label={t("Description of line {line}", place)} placeholder={t("What did you do?")} onKeyDown={toNumbers} onChange={(description) => set({ description }, "description")} style={{ fontWeight: 600 }}>
           {item.description}

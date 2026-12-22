@@ -5,6 +5,7 @@ import { plural, t } from "@/i18n";
 import { type ClientFigures, type Figures, type MonthFigures, scaleFor } from "@/lib/ledger";
 import { type Dec, formatMoney } from "@/lib/money";
 import type { CurrencySettings } from "@/lib/types";
+import { Amount } from "@/parts/Rolling";
 import { useLocale } from "@/use-locale";
 import type { Picked } from "./Overview";
 
@@ -67,7 +68,7 @@ export function Months({ months, currency, picked, onPick }: Props) {
   const tick = new Intl.NumberFormat(lang, { notation: top < 1e15 ? "compact" : "scientific", maximumFractionDigits: 1 });
   const shown = at === null ? null : months[at];
   return (
-    <figure className="months" translate="no" aria-label={t("Invoiced by month")}>
+    <figure translate="no" aria-label={t("Invoiced by month")}>
       <Legend />
       <div className="plot" onPointerLeave={() => setAt(null)}>
         {scale.map((value) => (
@@ -105,12 +106,16 @@ export function Months({ months, currency, picked, onPick }: Props) {
               <span key={part}>
                 <i className={`ink is-${part}`} />
                 {t(NAMES[part])}
-                <b>{formatMoney(shown[part], currency)}</b>
+                <b>
+                  <Amount>{formatMoney(shown[part], currency)}</Amount>
+                </b>
               </span>
             ))}
             <span className="tip-total">
               {plural(shown.invoices, "{count} invoice", "{count} invoices")}
-              <b>{formatMoney(shown.invoiced, currency)}</b>
+              <b>
+                <Amount>{formatMoney(shown.invoiced, currency)}</Amount>
+              </b>
             </span>
           </div>
         )}
@@ -145,7 +150,9 @@ export function Clients({ clients, currency, picked, onPick }: Props) {
             <>
               <span className="client-name">{name}</span>
               <Stack figures={client} top={top} along="width" />
-              <span className="client-sum">{formatMoney(client.invoiced, currency)}</span>
+              <span className="client-sum">
+                <Amount>{formatMoney(client.invoiced, currency)}</Amount>
+              </span>
             </>
           );
           return (
@@ -173,7 +180,7 @@ export function Clients({ clients, currency, picked, onPick }: Props) {
 /** The same figures to read, for everybody who prefers numbers or cannot see the bars. */
 export function YearTable({ months, currency }: Props) {
   const lang = useLocale();
-  const plain = (value: Dec) => (value.isZero() ? "" : formatMoney(value, currency, { showSymbol: false }));
+  const plain = (value: Dec) => !value.isZero() && <Amount>{formatMoney(value, currency, { showSymbol: false })}</Amount>;
   return (
     <div className="year-table" translate="no" tabIndex={0} role="region" aria-label={t("Invoiced by month")}>
       <table>

@@ -101,6 +101,11 @@
 .open-facts strong {
   font-weight: 600;
 }
+/* A part of the address stays in one piece, and a new line begins between two of them. */
+.open-facts bdi > :is(strong, span) {
+  display: inline-block;
+  margin-inline-end: 0.3em;
+}
 
 .open-sheet h1 {
   margin-block: clamp(18px, min(2.6vw, 3.6vh), 38px) clamp(12px, min(1.8vw, 2.4vh), 26px);
@@ -389,6 +394,14 @@
   .open-price .open-number {
     height: 44px;
   }
+  /* A long price or amount gets a row of its own before it becomes too small to read. */
+  .open-row.is-long > .open-price {
+    grid-column: 2 / -1;
+  }
+  .open-row.is-long > .open-amount {
+    grid-column: 1 / -1;
+    padding-top: 6px;
+  }
   .open-amount {
     align-items: flex-end;
   }
@@ -425,6 +438,26 @@
   }
   .open-actions .btn {
     width: 100%;
+  }
+}
+@media (max-width: 380px) {
+  .open-row {
+    grid-template-columns: auto minmax(0, 80px) minmax(0, 1fr);
+  }
+  .open-quantity {
+    margin-inline-end: 8px;
+  }
+  .open-quantity .open-number {
+    width: clamp(40px, calc(var(--breadth) * 1em + 8px), 92px);
+  }
+  .open-row > .open-price {
+    --beside: 8px;
+  }
+  .open-price .open-number {
+    padding-inline: 4px;
+  }
+  .open-row:not(.is-long) > .open-amount {
+    padding-inline-start: 8px;
   }
 }
 
@@ -538,7 +571,7 @@
   gap: 20px 40px;
 }
 .looks-head h2 {
-  max-width: 17ch;
+  max-width: 21ch;
 }
 .looks-colours {
   display: flex;
@@ -636,7 +669,7 @@
 }
 
 /* The colours are in a line of their own, so the heading may take the whole width. */
-@media (max-width: 1140px) {
+@media (max-width: 1340px) {
   .looks-head h2 {
     max-width: none;
   }

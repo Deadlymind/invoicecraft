@@ -112,7 +112,7 @@ export function Table({ view }: { view: DocView }) {
           : { borderBottom: `${pt(1)} solid ${INK.minimal}`, color: MUTED };
   const row: CSSProperties = { display: "flex", paddingBlock: ledger ? 0 : pt(8), borderBottom: `${pt(0.6)} solid ${ledger ? tint(accent, 0.2) : template === "classic" ? BORDER : HAIRLINE}`, color: TEXT };
   return (
-    <div className="doc-table" style={{ marginTop: pt(view.subject || tools ? 12 : 22) }}>
+    <div style={{ marginTop: pt(view.subject || tools ? 12 : 22) }}>
       <div style={{ display: "flex", paddingBlock: ledger ? 0 : pt(6), fontSize: pt(cols.head), fontWeight: 600, ...head }}>
         <div style={{ ...cell(undefined, "start"), ...(ledger ? { paddingBlock: pt(7) } : {}) }}>{copy.description}</div>
         <div style={{ ...cell(cols.qty), ...ruled(view) }}>{copy.quantity}</div>

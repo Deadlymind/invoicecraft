@@ -1,19 +1,20 @@
 "use client";
 
 import { Download, Minus, PenLine, Plus } from "lucide-react";
-import { useState } from "react";
 import { languages } from "@/app/language";
 import { t } from "@/i18n";
-import { fileName, save, toast } from "@/kit";
+import { toast } from "@/kit";
 import { CURRENCIES, currencyName, currencyStyle } from "@/lib/currencies";
 import { withCurrency } from "@/lib/documents";
 import { ZERO, computeTotals, formatMoney, formatPercent, parseDecimal } from "@/lib/money";
-import { documentPdf, warmUpPdf } from "@/lib/pdf-export";
+import { warmUpPdf } from "@/lib/pdf-export";
 import type { InvoiceDocument, LineItem } from "@/lib/types";
 import { localizedDocument } from "@/lib/builtins";
-import { buildDocView, documentFileName } from "@/lib/view-model";
+import { buildDocView } from "@/lib/view-model";
 import { loadWords, type Words } from "@/lib/words";
 import { TypedNumber } from "@/paper/edit";
+import { isLongLine } from "@/paper/measure";
+import { downloadPdf } from "@/parts/files";
 import { Rolling } from "@/parts/Rolling";
 import { ShortSelect } from "@/parts/ShortSelect";
 import { useTake } from "./take";
@@ -32,8 +33,8 @@ interface Props {
  */
 export function OpenInvoice({ doc, words, onChange, shown }: Props) {
   const take = useTake();
-  const [making, setMaking] = useState(false);
   const view = buildDocView(doc, words);
+  const address = view.client.lines.slice(1, 3);
   const tax = doc.taxes[0];
   const format = doc.currency.numberFormat;
   const totals = computeTotals(doc);
@@ -50,18 +51,6 @@ export function OpenInvoice({ doc, words, onChange, shown }: Props) {
   const count = (item: LineItem, by: number) => {
     const next = (parseDecimal(item.quantity, format) ?? ZERO).plus(by);
     setLine(item.id, { quantity: (next.isNegative() ? ZERO : next).toFixed().replace(".", /-comma$/.test(format) ? "," : ".") });
-  };
-
-  const download = async () => {
-    if (making) return;
-    setMaking(true);
-    try {
-      save(await documentPdf(doc, words), fileName(documentFileName(doc, words), "pdf"));
-    } catch {
-      toast.error(t("The PDF could not be made."), { description: t("Check your connection and try again. The part that draws it has to be loaded once.") });
-    } finally {
-      setMaking(false);
-    }
   };
 
   return (
@@ -84,7 +73,13 @@ export function OpenInvoice({ doc, words, onChange, shown }: Props) {
             <dt>{view.labels.billTo}</dt>
             <dd>
               <bdi>
-                <strong>{view.client.name}</strong>, {view.client.lines.slice(1, 3).join(", ")}
+                <strong>{view.client.name}</strong>
+                {address.map((line, i) => (
+                  <span key={i}>
+                    {line}
+                    {i < address.length - 1 && ","}
+                  </span>
+                ))}
               </bdi>
             </dd>
           </div>
@@ -134,7 +129,7 @@ export function OpenInvoice({ doc, words, onChange, shown }: Props) {
             {doc.items.map((item, index) => {
               const line = view.items[index];
               return (
-                <div key={item.id} className="open-row" role="row" data-shown={shown === item.id || undefined}>
+                <div key={item.id} className={isLongLine(line.plainPrice, line.plainAmount) ? "open-row is-long" : "open-row"} role="row" data-shown={shown === item.id || undefined}>
                   <span role="cell" className="open-what">
                     <strong>
                       <bdi>{line.description}</bdi>
@@ -178,9 +173,9 @@ export function OpenInvoice({ doc, words, onChange, shown }: Props) {
             <div className="open-pitch">
               <p>{words.t("Write invoices, quotations and proformas on the paper itself. Free, without an account, and nothing leaves your browser.")}</p>
               <div className="open-actions">
-                <button type="button" className="btn btn-main" onClick={download} onPointerEnter={warmUpPdf} onFocus={warmUpPdf} aria-disabled={making}>
+                <button type="button" className="btn btn-main" onClick={() => void downloadPdf(doc)} onPointerEnter={warmUpPdf} onFocus={warmUpPdf}>
                   <Download size={19} strokeWidth={2} aria-hidden="true" />
-                  {making ? t("Making the PDF") : t("Download this invoice")}
+                  {t("Download this invoice")}
                 </button>
                 <button type="button" className="btn" onClick={() => take(doc)}>
                   <PenLine size={18} strokeWidth={2} aria-hidden="true" />

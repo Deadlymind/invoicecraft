@@ -37,9 +37,6 @@
 .ledger .strip {
   padding-block: 0 14px;
 }
-.ledger .strip p {
-  max-width: 78ch;
-}
 .ledger-sheet {
   /* From the edge of the sheet to its text. */
   --inner: clamp(16px, 2vw, 28px);
@@ -605,6 +602,9 @@ button.client:hover,
   align-items: flex-start;
   gap: 7px;
 }
+.col-standing .standing {
+  white-space: nowrap;
+}
 .standing svg {
   margin-top: 0.16em;
   color: var(--muted);
@@ -710,19 +710,14 @@ button.client:hover,
   .search {
     max-width: none;
   }
-  /* A finger moves this row sideways, where it is longer than the screen. */
   .views {
     order: 1;
     grid-column: 1 / -1;
-    flex-wrap: nowrap;
-    margin-inline: calc(var(--inner) * -1);
-    padding-inline: calc(var(--inner) - 10px);
-    overflow-x: auto;
-    scrollbar-width: none;
+    margin-inline: -8px;
   }
   .views button {
-    min-height: 46px;
-    padding-inline: 10px;
+    min-height: 44px;
+    padding-inline: 8px;
   }
 }
 .row-list {

@@ -15,6 +15,8 @@ import { useLocale } from "@/use-locale";
 import type { Edits } from "./useDocument";
 
 const CUSTOM = "custom";
+/** Amounts are printed from left to right. In a list of a page that runs the other way these two signs keep them so. */
+const asPrinted = (amount: string) => `\u2066${amount}\u2069`;
 
 /** How amounts, dates and words are written on this document. */
 export function FormatsDialog({ doc, edits: { update, set, setOptions }, onClose }: { doc: InvoiceDocument; edits: Edits; onClose: () => void }) {
@@ -59,7 +61,7 @@ export function FormatsDialog({ doc, edits: { update, set, setOptions }, onClose
           }}
           options={[{ value: "", label: t("Same as the app") }, ...Object.entries(languages).map(([value, label]) => ({ value, label }))]}
         />
-        <SelectField asWritten label="Number format" value={currency.numberFormat} onValue={(numberFormat: NumberFormat) => setCurrency({ numberFormat })} options={NUMBER_FORMATS} />
+        <SelectField asWritten label="Number format" value={currency.numberFormat} onValue={(numberFormat: NumberFormat) => setCurrency({ numberFormat })} options={NUMBER_FORMATS.map(({ value, label }) => ({ value, label: asPrinted(label) }))} />
         <SelectField asWritten label="Date format" value={options.dateFormat} onValue={(dateFormat: DateFormat) => setOptions({ dateFormat })} options={DATE_FORMATS.map(({ value }) => ({ value, label: formatDate("2026-12-17", value, spoken) }))} />
         <TextField label="Currency code" translate="no" value={currency.code} onValue={(code) => setCurrency({ code: code.toUpperCase().slice(0, 6) }, "currency-code")} />
         <TextField
@@ -75,14 +77,14 @@ export function FormatsDialog({ doc, edits: { update, set, setOptions }, onClose
           label="Symbol position"
           value={currency.symbolPosition}
           onValue={(symbolPosition: SymbolPosition) => setCurrency({ symbolPosition })}
-          options={(["before", "after"] as const).map((value) => ({ value, label: formatMoney(parseDecimal("100") ?? ZERO, { ...currency, symbolPosition: value }) }))}
+          options={(["before", "after"] as const).map((value) => ({ value, label: asPrinted(formatMoney(parseDecimal("100") ?? ZERO, { ...currency, symbolPosition: value })) }))}
         />
         <SelectField
           asWritten
           label="Decimal places"
           value={String(currency.decimals)}
           onValue={(decimals) => setCurrency({ decimals: Number(decimals) })}
-          options={[0, 1, 2, 3, 4].map((decimals) => ({ value: String(decimals), label: `${decimals} (${formatMoney(ZERO, { ...currency, decimals }, { showSymbol: false })})` }))}
+          options={[0, 1, 2, 3, 4].map((decimals) => ({ value: String(decimals), label: asPrinted(`${decimals} (${formatMoney(ZERO, { ...currency, decimals }, { showSymbol: false })})`) }))}
         />
         <div className="full plain-group">
           <Switch label="Show unit column when units are entered" checked={options.showUnitColumn} onValue={(showUnitColumn) => setOptions({ showUnitColumn })} />

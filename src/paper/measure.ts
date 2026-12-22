@@ -21,6 +21,9 @@ export function breadth(text: string): number {
   return sum;
 }
 
+/** Whether price and amount need more than half of the screen of a phone each, before they get too small to read. */
+export const isLongLine = (price: string, amount: string): boolean => breadth(price) > 5.3 || breadth(amount) > 5.8;
+
 const widest = (texts: string[]): number => texts.reduce((most, text) => Math.max(most, breadth(text)), 0);
 
 /** The largest size, up to the usual one, at which a sum stays on one line. */

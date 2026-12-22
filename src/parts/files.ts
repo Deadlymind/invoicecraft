@@ -6,7 +6,8 @@ import { calendarFile } from "@/lib/calendar";
 import { docTypeLabel } from "@/lib/defaults";
 import { backupName, buildExport, exportName, jsonBlob } from "@/lib/json-io";
 import { computeTotals, formatMoney } from "@/lib/money";
-import { documentPdf } from "@/lib/pdf-export";
+import type { Letter } from "@/lib/letter";
+import { documentPdf, letterPdf } from "@/lib/pdf-export";
 import { StorageError, getDocuments, noteBackup, savedProfile } from "@/lib/store";
 import type { InvoiceDocument } from "@/lib/types";
 import { ublInvoice } from "@/lib/ubl";
@@ -32,31 +33,57 @@ export async function pdfFile(doc: InvoiceDocument): Promise<File> {
   return new File([await documentPdf(doc, words)], fileName(documentFileName(doc, words), "pdf"), { type: "application/pdf" });
 }
 
-export async function downloadPdf(doc: InvoiceDocument): Promise<void> {
+const making = new Set<string>();
+
+/** Makes a PDF, or says why that did not work. Pressing the button again meanwhile does not start a second one. */
+async function make(name: string, work: () => Promise<File>): Promise<File | null> {
+  if (making.has(name)) return null;
+  making.add(name);
+  // Usually the file is there before anybody could read this. The first time on a slow connection it is not.
+  const patience = window.setTimeout(() => toast(t("Making the PDF"), { id: "making", duration: Infinity }), 700);
   try {
-    const file = await pdfFile(doc);
-    save(file, file.name);
+    return await work();
   } catch (error) {
     console.error(error);
     toast.error(t("The PDF could not be made."), { description: t("Check your connection and try again. The part that draws it has to be loaded once.") });
+    return null;
+  } finally {
+    window.clearTimeout(patience);
+    making.delete(name);
+    if (!making.size) toast.dismiss("making");
   }
+}
+
+export async function downloadPdf(doc: InvoiceDocument): Promise<void> {
+  const file = await make(doc.id, () => pdfFile(doc));
+  if (file) save(file, file.name);
+}
+
+/** The reminder letter as a file. True when it was made. */
+export async function downloadLetter(doc: InvoiceDocument, letter: Letter, date: string, words: Words): Promise<boolean> {
+  const name = fileName(`${letter.subject} ${doc.client.name}`, "pdf");
+  const file = await make(`letter ${doc.id}`, async () => new File([await letterPdf(doc, letter, date, words)], name, { type: "application/pdf" }));
+  if (file) save(file, name);
+  return file !== null;
 }
 
 /** Opens the share sheet of the phone with the PDF. */
 export async function sharePdf(doc: InvoiceDocument): Promise<void> {
-  try {
-    const file = await pdfFile(doc);
-    const share = () => navigator.share({ files: [file], title: file.name });
-    try {
-      await share();
-    } catch (error) {
-      // Making the file can take longer than the browser remembers the tap. Then a second one is needed.
-      if (error instanceof DOMException && error.name === "NotAllowedError") toast(t("The PDF is ready."), { action: { label: t("Share"), onClick: () => void share().catch(() => undefined) } });
-      else if (!(error instanceof DOMException && error.name === "AbortError")) throw error;
-    }
-  } catch (error) {
+  const file = await make(doc.id, () => pdfFile(doc));
+  if (!file) return;
+  const share = () => navigator.share({ files: [file], title: file.name });
+  const failed = (error: unknown) => {
+    // Closing the share sheet again is no mistake.
+    if (error instanceof DOMException && error.name === "AbortError") return;
     console.error(error);
-    toast.error(t("The PDF could not be made."), { description: t("Check your connection and try again. The part that draws it has to be loaded once.") });
+    toast.error(t("The PDF could not be shared."), { action: { label: t("Download PDF"), onClick: () => save(file, file.name) } });
+  };
+  try {
+    await share();
+  } catch (error) {
+    // Making the file can take longer than the browser remembers the tap. Then a second one is needed.
+    if (error instanceof DOMException && error.name === "NotAllowedError") toast(t("The PDF is ready."), { action: { label: t("Share"), onClick: () => void share().catch(failed) } });
+    else failed(error);
   }
 }
 

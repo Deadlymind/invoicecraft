@@ -1,6 +1,6 @@
 // What people do with InvoiceCraft: write, change, undo, download, find it again.
 import { readFileSync } from "node:fs";
-import { type Download, expect, type Locator, type Page, test } from "@playwright/test";
+import { type Download, expect, type Locator, type Page, test, type Worker } from "@playwright/test";
 import { breadth } from "../src/paper/measure";
 import { cut } from "./fits";
 import { openReader, readCode, readPdf } from "./pdf";
@@ -344,7 +344,21 @@ test("a long invoice goes over several pages and prints without the interface", 
   await page.reload();
   await settle(page);
   await expect(page.getByText("This is longer than one page.")).toBeVisible();
-  const pdf = await readFile(page, await download(page, () => page.getByRole("button", { name: "Download PDF" }).click()), "invoicecraft-pdf-long");
+  await page.evaluate(() => {
+    const tasks: number[] = [];
+    Object.assign(window, { tasks });
+    new PerformanceObserver((list) => tasks.push(...list.getEntries().map(({ duration }) => duration))).observe({ type: "longtask" });
+  });
+  const file = await download(page, () => page.getByRole("button", { name: "Download PDF" }).click());
+  // It is drawn beside the page, which goes on working meanwhile.
+  const longest = await page.evaluate(() => Math.max(0, ...(window as unknown as { tasks: number[] }).tasks));
+  const fonts = (where: Page | Worker) => where.evaluate(() => performance.getEntriesByType("resource").filter(({ name }) => name.includes("/fonts/be-vietnam-pro")).length);
+  expect(page.workers()).toHaveLength(1);
+  report("invoicecraft-beside-the-page", { longest, inWorker: await fonts(page.workers()[0]), onPage: await fonts(page) });
+  expect(await fonts(page.workers()[0])).toBeGreaterThan(0);
+  expect(await fonts(page)).toBe(0);
+  expect(longest).toBeLessThan(250);
+  const pdf = await readFile(page, file, "invoicecraft-pdf-long");
   expect(pdf.pages.length).toBeGreaterThan(1);
   for (const [i, text] of pdf.pages.entries()) expect(text).toContain(`Page ${i + 1} of ${pdf.pages.length}`);
 
@@ -519,6 +533,24 @@ test("without storage the app still opens, and says that it cannot save", async 
   expect((await bytes(file)).subarray(0, 5).toString()).toBe("%PDF-");
 });
 
+/* Offline -------------------------------------------------------------- */
+
+test.describe("without a connection", () => {
+  test.use({ serviceWorkers: "allow" });
+  test("an invoice is still changed and downloaded", async ({ page, context }) => {
+    await open(page, "/editor/");
+    await page.waitForFunction(() => document.documentElement.dataset.offline === "ready", undefined, { timeout: 50_000 });
+    await context.setOffline(true);
+    await page.reload();
+    await settle(page);
+    await field(paper(page), "Quantity of line 1").fill("20");
+    const file = await download(page, () => page.getByRole("button", { name: "Download PDF" }).click());
+    await context.setOffline(false);
+    const pdf = await readFile(page, file);
+    expect(pdf.pages[0]).toContain("€694.34");
+  });
+});
+
 /* On a phone ----------------------------------------------------------- */
 
 test.describe("on a phone", () => {
@@ -663,7 +695,7 @@ test("figures are equally wide, so that sums stand under each other", async ({ p
 /* Every size and direction ---------------------------------------------- */
 
 const pages = ["/", "/app/", "/editor/"];
-const everywhere = ".open-sheet, .doc-sheet, .sums, .filters, .stub, .flow, .phone-bar";
+const everywhere = ".open-sheet, .doc-sheet, .sums, .filters, .strip, .rows-sheet, .row-list, .row-sums, .looks-head, .stub, .flow, .phone-bar";
 for (const [name, view] of Object.entries({ narrow: { width: 1024, height: 768 }, small: { width: 360, height: 740 } })) {
   test(`nothing is cut in a ${name} window`, async ({ page }) => {
     await page.setViewportSize(view);
@@ -672,6 +704,14 @@ for (const [name, view] of Object.entries({ narrow: { width: 1024, height: 768 }
       expect(await overflow(page), route).toEqual([]);
       expect(await cut(page, everywhere), route).toEqual([]);
       await shoot(page, `invoicecraft-${name}-${nameOf(route)}`, true);
+    }
+    // Larger sums still stand in full size, or get a line to themselves.
+    for (const [address, price, line] of [["/", "Price: Winding the lobby clock", ".open-row"], ["/editor/", "Price of line 1", ".flow-line, .doc-sheet"]]) {
+      await open(page, address);
+      await page.getByRole("textbox", { name: price }).first().fill("98765.43");
+      await page.keyboard.press("Tab");
+      expect(await cut(page, line), address).toEqual([]);
+      await shoot(page, `invoicecraft-${name}-${nameOf(address)}-large-sum`);
     }
   });
 }

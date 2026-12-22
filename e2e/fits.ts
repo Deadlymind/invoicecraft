@@ -1,7 +1,7 @@
 // Finds words and numbers that do not fit into their place.
 import type { Page } from "@playwright/test";
 
-/** Texts that are wider than the box they stand in, and fields and lists that show only a part of what is chosen. */
+/** Texts that are wider than the box they stand in, fields and lists that show only a part of what is chosen, and parts that have to be moved sideways. */
 export const cut = (page: Page, scope: string): Promise<string[]> =>
   page.evaluate((scope) => {
     const found = new Set<string>();
@@ -14,6 +14,9 @@ export const cut = (page: Page, scope: string): Promise<string[]> =>
     for (const root of document.querySelectorAll<HTMLElement>(scope)) {
       for (const field of root.querySelectorAll("input")) {
         if (field.clientWidth && field.scrollWidth > field.clientWidth + 1) found.add(`${field.getAttribute("aria-label") ?? field.labels?.[0]?.textContent}: ${field.value}`);
+      }
+      for (const element of [root, ...root.querySelectorAll<HTMLElement>("*")]) {
+        if (element.clientWidth && element.scrollWidth > element.clientWidth + 1 && /^(auto|scroll)$/.test(getComputedStyle(element).overflowX)) found.add(`${element.className || element.tagName} moves sideways`);
       }
       for (const list of root.querySelectorAll("select")) {
         const style = getComputedStyle(list);
