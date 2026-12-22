@@ -1,6 +1,6 @@
 // What people do with InvoiceCraft: write, change, undo, download, find it again.
 import { readFileSync } from "node:fs";
-import { type Download, expect, type Locator, type Page, test, type Worker } from "@playwright/test";
+import { type Download, expect, type Locator, type Page, test } from "@playwright/test";
 import { breadth } from "../src/paper/measure";
 import { cut } from "./fits";
 import { openReader, readCode, readPdf } from "./pdf";
@@ -352,11 +352,12 @@ test("a long invoice goes over several pages and prints without the interface", 
   const file = await download(page, () => page.getByRole("button", { name: "Download PDF" }).click());
   // It is drawn beside the page, which goes on working meanwhile.
   const longest = await page.evaluate(() => Math.max(0, ...(window as unknown as { tasks: number[] }).tasks));
-  const fonts = (where: Page | Worker) => where.evaluate(() => performance.getEntriesByType("resource").filter(({ name }) => name.includes("/fonts/be-vietnam-pro")).length);
   expect(page.workers()).toHaveLength(1);
-  report("invoicecraft-beside-the-page", { longest, inWorker: await fonts(page.workers()[0]), onPage: await fonts(page) });
-  expect(await fonts(page.workers()[0])).toBeGreaterThan(0);
-  expect(await fonts(page)).toBe(0);
+  const fonts = () => performance.getEntriesByType("resource").filter(({ name }) => name.includes("/fonts/be-vietnam-pro")).length;
+  const [inWorker, onPage] = [await page.workers()[0].evaluate(fonts), await page.evaluate(fonts)];
+  report("invoicecraft-beside-the-page", { longest, inWorker, onPage });
+  expect(inWorker).toBeGreaterThan(0);
+  expect(onPage).toBe(0);
   expect(longest).toBeLessThan(250);
   const pdf = await readFile(page, file, "invoicecraft-pdf-long");
   expect(pdf.pages.length).toBeGreaterThan(1);
