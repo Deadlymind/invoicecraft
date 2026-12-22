@@ -10,10 +10,7 @@ import { BORDER, CODE, COLS, HAIRLINE, INK, MARGIN, MUTED, PAGE, STAMP, STAMP_CO
 
 /** The same sheets as in designs.tsx and blocks.tsx, drawn as PDF pages. Change both together. */
 
-export interface LogoSize {
-  width: number;
-  height: number;
-}
+export type LogoSize = { width: number; height: number };
 type Row = "row" | "row-reverse";
 const across = (view: DocView): Row => (view.rtl ? "row-reverse" : "row");
 const start = (view: DocView) => (view.rtl ? "right" : "left");
