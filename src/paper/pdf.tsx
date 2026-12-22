@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import type { Letter } from "@/lib/letter";
 import type { TemplateId } from "@/lib/types";
 import { accentText, onAccent, tint, type DocView } from "@/lib/view-model";
-import { besideLabel, type Columns, columnsOf, fitted, fittedWords, sumsWidth } from "./measure";
+import { besideLabel, type Columns, columnsOf, fitted, fittedWords, goesOn, sumsWidth } from "./measure";
 import { below, DISPLAY, familyOf, figuresOf } from "./pdf-fonts";
 import { Text, TypeContext } from "./pdf-text";
 import { BORDER, CODE, HAIRLINE, INK, MARGIN, MUTED, PAGE, QUIET, STAMP, STAMP_COLORS, stampSize, TEXT } from "./tokens";
@@ -125,7 +125,7 @@ function Table({ view }: { view: DocView }) {
       {view.items.map((item, index) => (
         <View
           key={item.id}
-          wrap={false}
+          wrap={goesOn(`${item.description}\n${item.details}`, cols.size, room)}
           style={{
             flexDirection: across(view),
             paddingVertical: ledger ? 0 : 8,
@@ -330,7 +330,7 @@ function Footnotes({ view }: { view: DocView }) {
   return (
     <>
       {above && (
-        <View wrap={false} style={{ flexDirection: across(view), columnGap: 24, marginTop: 26 }}>
+        <View wrap={goesOn(view.notes, 8.5, 200) || goesOn(view.paymentInstructions, 8.5, 200)} style={{ flexDirection: across(view), columnGap: 24, marginTop: 26 }}>
           {hasPayment && (
             <View style={{ ...rest, flexGrow: 1.35, flexDirection: across(view), columnGap: 14 }}>
               <Code view={view} />

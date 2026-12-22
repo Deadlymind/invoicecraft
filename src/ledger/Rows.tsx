@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { plural, t } from "@/i18n";
-import { toast } from "@/kit";
 import { formatDate } from "@/lib/dates";
 import { docTypeLabel } from "@/lib/defaults";
 import { type Entry, type SortKey, type Standing, counts, sortEntries } from "@/lib/ledger";
@@ -14,6 +13,7 @@ import { setDocumentStatus } from "@/lib/store";
 import type { DocumentStatus } from "@/lib/types";
 import { menuOf, useActions } from "@/editor/actions";
 import { downloadPdf, sayWhy } from "@/parts/files";
+import { sayWithUndo } from "@/parts/undo";
 import { usePhone } from "@/parts/hooks";
 import { Menu, MenuItem } from "@/parts/Menu";
 import { Amount } from "@/parts/Rolling";
@@ -40,8 +40,7 @@ const addressOf = (entry: Entry, example: boolean): string => (example ? `/edito
 
 function changeStatus(entry: Entry, status: DocumentStatus, message: string): void {
   try {
-    const back = setDocumentStatus(entry.doc.id, status);
-    toast.success(message, { action: { label: t("Undo"), onClick: back } });
+    sayWithUndo(message, setDocumentStatus(entry.doc.id, status));
   } catch (error) {
     sayWhy(error, "Could not save the document.");
   }
@@ -168,7 +167,8 @@ export function Rows({ entries, today, example = false, onPaid }: RowsProps) {
 function PaidButton({ entry, onPaid }: { entry: Entry; onPaid: RowsProps["onPaid"] }) {
   if (!onPaid || (entry.standing !== "late" && entry.standing !== "open")) return null;
   return (
-    <button type="button" className="row-paid" onClick={() => onPaid(entry)}>
+    // The next line moves up at once, so the second click of a double-click would pay that one as well.
+    <button type="button" className="row-paid" onClick={(event) => event.detail < 2 && onPaid(entry)}>
       <Check size={15} strokeWidth={2.4} aria-hidden="true" />
       {t("Mark as paid")}
       <span className="visually-hidden">{entry.doc.number}</span>
@@ -281,7 +281,8 @@ function RowTools({ entry }: { entry: Entry }) {
   );
 }
 
-export const markAsPaid = (entry: Entry): void => changeStatus(entry, "paid", t("{document} is paid", { document: nameOf(entry) }));
+export const paidMessage = (entry: Entry): string => t("{document} is paid", { document: nameOf(entry) });
+export const markAsPaid = (entry: Entry): void => changeStatus(entry, "paid", paidMessage(entry));
 
 const always = () => true;
 
@@ -295,7 +296,7 @@ function RowMenu({ entry }: { entry: Entry }) {
   const steps: { status: DocumentStatus; standing: Standing; label: string; message: string }[] = [];
   const name = nameOf(entry);
   if (doc.status === "draft") steps.push({ status: "sent", standing: doc.type === "invoice" ? "open" : "waiting", label: t("Mark as sent"), message: t("{document} is marked as sent", { document: name }) });
-  if (doc.type === "invoice" && standing !== "paid" && standing !== "cancelled") steps.push({ status: "paid", standing: "paid", label: t("Mark as paid"), message: t("{document} is paid", { document: name }) });
+  if (doc.type === "invoice" && standing !== "paid" && standing !== "cancelled") steps.push({ status: "paid", standing: "paid", label: t("Mark as paid"), message: paidMessage(entry) });
   if (doc.type !== "invoice" && (standing === "waiting" || standing === "expired")) steps.push({ status: "accepted", standing: "accepted", label: t("Mark as accepted"), message: t("{document} is accepted", { document: name }) });
   if (doc.status !== "draft") steps.push({ status: "draft", standing: "draft", label: t("Back to draft"), message: t("{document} is a draft again", { document: name }) });
   if (doc.status !== "cancelled" && doc.status !== "draft" && standing !== "paid") steps.push({ status: "cancelled", standing: "cancelled", label: t("Mark as cancelled"), message: t("{document} is cancelled", { document: name }) });

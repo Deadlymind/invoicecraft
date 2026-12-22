@@ -19,6 +19,7 @@ import { SelectField } from "@/parts/Fields";
 import { downloadBackup } from "@/parts/files";
 import { useToday, useWords } from "@/parts/hooks";
 import { Menu, MenuItem } from "@/parts/Menu";
+import { sayWithUndo, useLastUndo } from "@/parts/undo";
 import { useLocale } from "@/use-locale";
 import { monthName } from "./Chart";
 import { Overview, type Picked } from "./Overview";
@@ -51,7 +52,7 @@ async function openFiles(files: File[]): Promise<void> {
       ].filter(Boolean);
       const text = t("Opened {file}", { file: file.name });
       const description = parts.join(". ");
-      if (added || updated) toast.success(text, { description, action: { label: t("Undo"), onClick: undo } });
+      if (added || updated) sayWithUndo(text, undo, description);
       else toast(text, { description });
     } catch (error) {
       toast.error(t("{file} could not be opened.", { file: file.name }), {
@@ -110,12 +111,15 @@ function Ledger() {
 
   const { pick, field } = useIntake({ accept: ".json,application/json", multiple: true, onFiles: (files) => openFiles(files), dropText: t("Drop a backup here") });
   const start = (kind: DocumentType) => router.push(`/editor/?new=${kind}`);
+  const undo = useLastUndo();
   useCommands([
     { id: "new-invoice", title: t("New invoice"), group: t("My documents"), run: () => start("invoice") },
     { id: "new-quote", title: t("New quotation"), group: t("My documents"), also: "offer estimate", run: () => start("quote") },
     { id: "new-proforma", title: t("New proforma invoice"), group: t("My documents"), run: () => start("proforma") },
     { id: "open-backup", title: t("Open a backup"), group: t("My documents"), keys: "mod+o", also: "import json", run: pick },
     { id: "backup", title: t("Download a backup"), group: t("My documents"), keys: "mod+s", also: "export all json", run: downloadBackup, when: !example },
+    // In the search field these keys take back what was typed there.
+    { id: "undo", title: t("Undo"), group: t("My documents"), keys: "mod+z", run: () => undo?.(), when: undo !== undefined, whileWriting: false },
   ]);
 
   // The clock is read once, when the page opens. A reminder that appears while somebody works helps nobody.

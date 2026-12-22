@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useMemo } from "react";
+import { Suspense, useEffect, useMemo } from "react";
 import { todayIso } from "@/lib/dates";
 import { nextDocumentNumber } from "@/lib/defaults";
 import { newId } from "@/lib/ids";
@@ -98,7 +98,26 @@ function Blank() {
   );
 }
 
+/** The kit keeps the whole app on the device once the ledger has been opened. The editor is as good a reason. */
+function useWholeAppOffline(): void {
+  useEffect(() => {
+    const sparing = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+    if (!("serviceWorker" in navigator) || sparing) return;
+    let active = true;
+    navigator.serviceWorker.ready.then(
+      (registration) => {
+        if (active) registration.active?.postMessage({ loadout: "keep" });
+      },
+      () => undefined,
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
+}
+
 export function EditorRoute() {
+  useWholeAppOffline();
   return (
     <Suspense fallback={<Blank />}>
       <Chosen />

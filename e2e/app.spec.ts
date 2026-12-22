@@ -52,6 +52,15 @@ test.afterEach(async ({ page }, info) => {
   report(name, { state, errors: info.errors.map((error) => error.message?.slice(0, 600)) });
 });
 
+/** The messages of a window do not stand on its buttons. */
+const apart = async (dialog: Locator) => {
+  await expect(async () => {
+    const message = await dialog.locator(".k-toast").last().boundingBox();
+    const foot = await dialog.locator(".dialog-foot").boundingBox();
+    if (!message || !foot) throw new Error("no message or no buttons");
+    expect(message.y + message.height <= foot.y || message.y >= foot.y + foot.height, JSON.stringify({ message, foot })).toBe(true);
+  }).toPass({ timeout: 3000 });
+};
 const more = (page: Page) => page.getByRole("button", { name: "More actions" });
 const choose = async (page: Page, action: string) => {
   await more(page).click();
@@ -74,6 +83,7 @@ test("an example is changed, undone, redone, downloaded and found again", async 
   await page.keyboard.type("20");
   // 20 × 18 + 140 + 64.50 = 564.50, and 23 % of it is 129.84.
   await expect(sheet).toContainText("€694.34");
+  await expect(page.locator(".editor-total")).toContainText("€694.34");
   await shoot(page, "invoicecraft-editor-selection");
   await page.keyboard.press("ControlOrMeta+z");
   await expect(sheet).toContainText("€539.36");
@@ -329,7 +339,10 @@ test("one document leads to the next", async ({ page }) => {
   expect(pdf.pages[0]).toContain("Station Mildly");
   await reminder.getByRole("button", { name: "Copy the text" }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("INV-0003");
-  await reminder.getByRole("button", { name: "Close" }).click();
+  // Messages stand in front of an open window, so they can be read and closed there.
+  await expect(reminder.getByRole("region", { name: "Messages" })).toContainText("Copied the letter");
+  await apart(reminder);
+  await reminder.locator(".dialog-head").getByRole("button", { name: "Close" }).click();
   await expect.poll(async () => (await kept(page)).find((doc) => doc.number === "INV-0003")?.reminders).toHaveLength(1);
   expect(problems).toEqual([]);
 });
@@ -367,6 +380,22 @@ test("a long invoice goes over several pages and prints without the interface", 
   await expect(page.locator("#print-area .doc-sheet")).toBeVisible();
   await expect(page.getByRole("button", { name: "Download PDF" })).toBeHidden();
   await shoot(page, "invoicecraft-print", true);
+});
+
+test("not a word is lost when a text is longer than a page", async ({ page }) => {
+  await ownDocument(page);
+  await page.evaluate(() => {
+    const [doc] = JSON.parse(localStorage.getItem("invoicecraft.documents.v1") ?? "[]");
+    const steps = (name: string) => Array.from({ length: 90 }, (_, i) => `${name} ${i + 1} of 90: wait for the next full hour`).join("\n");
+    doc.items[1].details = steps("Step");
+    doc.notes = steps("Note");
+    localStorage.setItem("invoicecraft.documents.v1", JSON.stringify([doc]));
+  });
+  await page.reload();
+  await settle(page);
+  const pdf = await readFile(page, await download(page, () => page.getByRole("button", { name: "Download PDF" }).click()), "invoicecraft-pdf-wordy");
+  const words = pdf.pages.join("\n");
+  expect(["Step", "Note"].flatMap((name) => Array.from({ length: 90 }, (_, i) => `${name} ${i + 1} of 90`).filter((line) => !words.includes(line)))).toEqual([]);
 });
 
 test("very long names and sums keep to their places", async ({ page }) => {
@@ -453,6 +482,12 @@ test("the ledger adds up, and a paid invoice moves the sums", async ({ page }) =
   await expect(sums.locator("div", { hasText: "Late" })).toContainText("€0.00");
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.locator(".row.is-late")).toHaveCount(1);
+  // The same without a mouse.
+  await page.locator(".row.is-late").getByRole("button", { name: "Mark as paid" }).press("Enter");
+  await expect(page.locator(".row.is-paid")).toHaveCount(1);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(page.locator(".row.is-late")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0);
 
   // Search, a dead end, and the way out of it.
   await page.keyboard.press("/");
@@ -465,8 +500,21 @@ test("the ledger adds up, and a paid invoice moves the sums", async ({ page }) =
   await expect(page.locator(".rows .row")).toHaveCount(1);
   await page.getByRole("group", { name: "Show" }).getByRole("button", { name: /^All/ }).click();
 
-  // Deleting can be taken back.
+  // Deleting can be taken back. The menu is seen beside its button, and at no moment anywhere else.
+  await page.evaluate(() => {
+    const places = new Set<string>();
+    Object.assign(window, { places });
+    const look = () => {
+      const menu = document.querySelector(".menu:popover-open");
+      if (menu?.checkVisibility({ visibilityProperty: true })) places.add(`${Math.round(menu.getBoundingClientRect().left)}, ${Math.round(menu.getBoundingClientRect().top)}`);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
   await page.locator(".rows .row").first().getByRole("button", { name: /^More actions/ }).click();
+  await expect(page.getByRole("menuitem").first()).toBeFocused();
+  await page.waitForTimeout(100);
+  expect(await page.evaluate(() => [...(window as unknown as { places: Set<string> }).places])).toHaveLength(1);
   await shoot(page, "invoicecraft-ledger-menu");
   await page.getByRole("menuitem", { name: "Delete document" }).click();
   await expect(page.locator(".rows .row")).toHaveCount(1);
@@ -579,6 +627,21 @@ test.describe("on a phone", () => {
     await shoot(page, "invoicecraft-phone-panel");
     await client.getByRole("button", { name: "Close" }).tap();
     await expect(flow).toContainText("Hotel Quarter Past");
+    // The windows come up from the lower edge, with their buttons in reach of a thumb.
+    await more(page).tap();
+    await page.getByRole("menuitem", { name: "Write a reminder" }).tap();
+    const reminder = page.getByRole("dialog", { name: "Write a reminder" });
+    await page.waitForTimeout(400);
+    await shoot(page, "invoicecraft-phone-reminder");
+    await reminder.getByRole("button", { name: "Copy the text" }).tap();
+    await apart(reminder);
+    await shoot(page, "invoicecraft-phone-message");
+    await reminder.locator(".dialog-head").getByRole("button", { name: "Close" }).tap();
+    await more(page).tap();
+    await page.getByRole("menuitem", { name: "Currency, language and formats" }).tap();
+    await page.waitForTimeout(400);
+    await shoot(page, "invoicecraft-phone-formats");
+    await page.getByRole("dialog", { name: "Currency, language and formats" }).getByRole("button", { name: "Done" }).tap();
     await page.locator(".segments label", { hasText: "Paper" }).tap();
     await expect(page.locator(".doc-sheet").first()).toBeVisible();
     await shoot(page, "invoicecraft-phone-paper", true);
@@ -649,6 +712,12 @@ test("the front page moves a document on and pays an invoice", async ({ page }) 
   const late = year.locator(".row.is-late");
   const before = await late.count();
   expect(before).toBeGreaterThan(0);
+  // A double-click pays one invoice, not also the next one that moves up under the pointer.
+  await late.first().getByRole("button", { name: "Mark as paid" }).dblclick();
+  await expect(page.locator(".k-toast")).toHaveCount(1);
+  await expect(late).toHaveCount(before - 1);
+  await page.locator(".k-toast").getByRole("button", { name: "Undo" }).click();
+  await expect(late).toHaveCount(before);
   await late.first().getByRole("button", { name: "Mark as paid" }).click();
   await expect(late).toHaveCount(before - 1);
   await expect.poll(() => page.evaluate(() => localStorage.getItem("invoicecraft.documents.v1"))).toBeNull();

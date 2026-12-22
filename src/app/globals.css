@@ -313,6 +313,15 @@ svg {
   }
 }
 
+/* One line across the page that says something about it, with one or two things to do. */
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 22px;
+  padding-block: 12px;
+}
+
 /* Header and footer --------------------------------------------------- */
 
 .site-head {
@@ -875,6 +884,18 @@ select.control {
   gap: 10px;
   padding: 14px 22px;
   border-top: 1px solid var(--hair);
+}
+/* What a window has to say stands below it, or above its buttons where there is no room, and never on them. */
+@supports (bottom: anchor(top)) {
+  .dialog {
+    anchor-name: --window;
+  }
+  .dialog-foot {
+    anchor-name: --window-foot;
+  }
+  .dialog:has(.dialog-foot) {
+    --k-toast-bottom: max(16px, min(anchor(--window-foot top, 84px) + 12px, (96px - anchor(--window bottom, 0px)) * 1000));
+  }
 }
 @media (max-width: 720px) {
   .dialog {

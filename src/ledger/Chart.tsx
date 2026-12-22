@@ -5,6 +5,7 @@ import { plural, t } from "@/i18n";
 import { type ClientFigures, type Figures, type MonthFigures, scaleFor } from "@/lib/ledger";
 import { type Dec, formatMoney } from "@/lib/money";
 import type { CurrencySettings } from "@/lib/types";
+import { breadth } from "@/paper/measure";
 import { Amount } from "@/parts/Rolling";
 import { useLocale } from "@/use-locale";
 import type { Picked } from "./Overview";
@@ -41,10 +42,10 @@ function Legend() {
 const share = (value: Dec, top: number): string => `${Math.max(0, Math.min(100, (value.toNumber() / top) * 100))}%`;
 
 /** The stacked parts of one bar. What is zero leaves no gap behind. */
-function Stack({ figures, top, along }: { figures: Figures; top: number; along: "height" | "width" }) {
+function Stack({ figures, top }: { figures: Figures; top: number }) {
   return (
     <span className="stack" aria-hidden="true">
-      {PARTS.map((part) => (figures[part].greaterThan(0) ? <span key={part} className={`ink is-${part}`} style={along === "height" ? { height: share(figures[part], top) } : { width: share(figures[part], top) }} /> : null))}
+      {PARTS.map((part) => figures[part].greaterThan(0) && <span key={part} className={`ink is-${part}`} style={{ "--share": share(figures[part], top) } as CSSProperties} />)}
     </span>
   );
 }
@@ -66,14 +67,15 @@ export function Months({ months, currency, picked, onPick }: Props) {
   const top = scale[scale.length - 1];
   // "2K" up to thousands of billions, and beyond that "2E16", which still fits beside the chart.
   const tick = new Intl.NumberFormat(lang, { notation: top < 1e15 ? "compact" : "scientific", maximumFractionDigits: 1 });
+  const labels = scale.map((value) => tick.format(value));
   const shown = at === null ? null : months[at];
   return (
-    <figure translate="no" aria-label={t("Invoiced by month")}>
+    <figure translate="no" aria-label={t("Invoiced by month")} style={{ "--ticks": Math.max(...labels.map(breadth)).toFixed(2) } as CSSProperties}>
       <Legend />
       <div className="plot" onPointerLeave={() => setAt(null)}>
-        {scale.map((value) => (
+        {scale.map((value, i) => (
           <span key={value} className="tick" style={{ bottom: `${(value / top) * 100}%` }} aria-hidden="true">
-            <span>{tick.format(value)}</span>
+            <span>{labels[i]}</span>
           </span>
         ))}
         <div className="bars">
@@ -94,7 +96,7 @@ export function Months({ months, currency, picked, onPick }: Props) {
                 onBlur={() => setAt(null)}
                 onClick={() => (onPick ? onPick(chosen ? {} : { month: month.month }) : setAt(i))}
               >
-                <Stack figures={month} top={top} along="height" />
+                <Stack figures={month} top={top} />
               </button>
             );
           })}
@@ -149,7 +151,7 @@ export function Clients({ clients, currency, picked, onPick }: Props) {
           const inside = (
             <>
               <span className="client-name">{name}</span>
-              <Stack figures={client} top={top} along="width" />
+              <Stack figures={client} top={top} />
               <span className="client-sum">
                 <Amount>{formatMoney(client.invoiced, currency)}</Amount>
               </span>

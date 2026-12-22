@@ -31,6 +31,14 @@ export const fitted = (usual: number, text: string, room: number): number => (te
 /** The same for a date or a reference number, which may break at a space. Very long ones break anywhere before they become unreadable. */
 export const fittedWords = (usual: number, text: string, room: number): number => Math.max(6.5, Math.min(...text.split(" ").map((word) => fitted(usual, word, room))));
 
+/** About how many lines a text takes at a size in a room, both in points. */
+const linesOf = (text: string, size: number, room: number): number => text.split("\n").reduce((sum, line) => sum + Math.max(1, Math.ceil((breadth(line) * size) / room)), 0);
+/**
+ * Whether a block with this text may be split between two pages. Otherwise it moves to the next one in one piece,
+ * and one that is higher than a whole page would lose everything below the edge.
+ */
+export const goesOn = (text: string, size: number, room: number): boolean => linesOf(text, size, room) > 45;
+
 /** The space beside the text of a cell, on both sides together. */
 const PAD = 12;
 /** What the description keeps, however large the amounts are. */

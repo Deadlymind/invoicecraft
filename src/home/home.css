@@ -106,6 +106,9 @@
   display: inline-block;
   margin-inline-end: 0.3em;
 }
+.open-facts bdi > strong {
+  margin-inline-end: 0.6em;
+}
 
 .open-sheet h1 {
   margin-block: clamp(18px, min(2.6vw, 3.6vh), 38px) clamp(12px, min(1.8vw, 2.4vh), 26px);
@@ -279,12 +282,6 @@
   }
 }
 @media (max-width: 1080px) {
-  .open-foot {
-    grid-template-columns: minmax(0, 1fr) minmax(330px, 400px);
-  }
-  .open-notes {
-    flex-direction: column;
-  }
   .open-row {
     grid-template-columns: minmax(0, 1fr) 100px 120px 140px;
   }
@@ -299,8 +296,34 @@
   .open-sums {
     order: -1;
   }
-  .open-notes {
-    flex-direction: row;
+}
+/* Two buttons side by side have no room beside the sums, so they stand below everything else. */
+@media (min-width: 861px) and (max-width: 1300px) {
+  .open-foot {
+    grid-template-columns: auto minmax(0, 1fr) minmax(330px, 400px);
+    column-gap: 24px;
+  }
+  .open-notes,
+  .open-pitch {
+    display: contents;
+  }
+  .open-code {
+    grid-area: 1 / 1;
+    margin-top: 22px;
+  }
+  .open-pitch p {
+    grid-area: 1 / 2;
+    margin-top: 22px;
+  }
+  .open-foot:not(:has(.open-code)) .open-pitch p {
+    grid-column: 1 / 3;
+  }
+  .open-sums {
+    grid-area: 1 / 3;
+  }
+  .open-actions {
+    grid-area: 2 / 1 / auto / -1;
+    margin-top: 20px;
   }
 }
 /* Digits stand under digits on a sheet that is written from right to left, too. */
@@ -482,7 +505,7 @@
   padding-bottom: clamp(40px, 6vw, 88px);
 }
 .journey h2 {
-  font-size: clamp(1.9rem, 1.2rem + 2vw, 2.8rem);
+  font-size: clamp(1.9rem, 1.2rem + 1.8vw, 2.8rem);
 }
 .journey ol {
   margin: clamp(24px, 3vw, 44px) 0 0;
@@ -668,6 +691,12 @@
   padding-block: 6px;
 }
 
+@media (min-width: 901px) and (max-width: 1080px) {
+  .journey > .wrap {
+    grid-template-columns: minmax(0, 6fr) minmax(0, 7fr);
+    column-gap: 36px;
+  }
+}
 /* The colours are in a line of their own, so the heading may take the whole width. */
 @media (max-width: 1340px) {
   .looks-head h2 {

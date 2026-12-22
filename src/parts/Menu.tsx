@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, type LucideIcon } from "lucide-react";
-import { createContext, type KeyboardEvent, type ReactNode, use, useId, useRef, useState } from "react";
+import { createContext, type KeyboardEvent, type ReactNode, use, useEffect, useId, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { useHydrated } from "@/lib/store";
 
@@ -41,6 +41,24 @@ export function Menu({ label, button, className = "btn", children }: MenuProps) 
   const ready = useHydrated();
   const items = () => [...(popup.current?.querySelectorAll<HTMLElement>("[role^=menuitem]:not(:disabled)") ?? [])];
 
+  // It goes along with its button when the page scrolls, and closes when the button is out of sight.
+  useEffect(() => {
+    if (!open) return;
+    const follow = (event: Event) => {
+      const [list, from] = [popup.current, trigger.current];
+      if (!list || !from || event.target === list) return;
+      const { top, bottom } = from.getBoundingClientRect();
+      if (bottom < 0 || top > innerHeight) list.hidePopover();
+      else placeBeside(list, from);
+    };
+    window.addEventListener("scroll", follow, { capture: true, passive: true });
+    window.addEventListener("resize", follow);
+    return () => {
+      window.removeEventListener("scroll", follow, { capture: true });
+      window.removeEventListener("resize", follow);
+    };
+  }, [open]);
+
   const move = (event: KeyboardEvent) => {
     const list = items();
     const at = list.indexOf(document.activeElement as HTMLElement);
@@ -70,13 +88,18 @@ export function Menu({ label, button, className = "btn", children }: MenuProps) 
             aria-label={label}
             className="menu"
             onKeyDown={move}
-            // Filled before it is shown, so that it can be measured and placed.
-            onBeforeToggle={(event) => event.newState === "open" && flushSync(() => setOpen(true))}
+            // Filled before it is shown, so that it can be measured, and only visible once it has its place.
+            onBeforeToggle={(event) => {
+              if (event.newState !== "open") return;
+              event.currentTarget.style.visibility = "hidden";
+              flushSync(() => setOpen(true));
+            }}
             onToggle={(event) => {
               const opened = event.newState === "open";
               setOpen(opened);
               if (!opened || !trigger.current) return;
               placeBeside(event.currentTarget, trigger.current);
+              event.currentTarget.style.visibility = "";
               items()[0]?.focus();
             }}
           >

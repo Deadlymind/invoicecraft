@@ -103,10 +103,11 @@ export function openInvoice(today: string): InvoiceDocument {
   });
 }
 
-/** The same invoice for somebody who asks the editor for an example. */
-export function sampleDocument(today: string, lang = "en"): InvoiceDocument {
-  return written({ ...openInvoice(today), subject: "Clock care at the hotel" }, lang);
-}
+/** The same invoice as Minnie would have written it, with a subject line of its own. */
+const hotelInvoice = (today: string): InvoiceDocument => ({ ...openInvoice(today), status: "draft", subject: "Clock care at the hotel" });
+
+/** For somebody who asks the editor for an example. */
+export const sampleDocument = (today: string, lang = "en"): InvoiceDocument => written(hotelInvoice(today), lang);
 
 type Row = readonly [daysAgo: number, client: number, job: number, quantity: string, terms: number, paidAfter: number | null, extra?: Partial<InvoiceDocument>];
 /** A year in the workshop, oldest first: days ago, client, job, quantity, days to pay, and paid after how many days. */
@@ -135,7 +136,7 @@ const YEAR: readonly Row[] = [
   [41, 1, 1, "2", 14, null, { amountPaid: "200" }],
   [27, 2, 6, "12", 30, null],
   [16, 5, 5, "6", 30, null],
-  [6, 0, 0, "13", 14, null],
+  [6, 1, 5, "8", 14, null],
 ];
 
 /** A year of invoices up to the given day, newest first, the way the store keeps them. */
@@ -157,13 +158,13 @@ export function sampleYear(today: string, lang = "en"): InvoiceDocument[] {
   const bell = (quantity: string) => ({ client: { ...RAILWAY }, currency: currencySettingsFor("GBP"), items: [line("a", JOBS[4], quantity, false)] });
   add("invoice", "paid", 133, 30, { ...bell("2"), paidOn: addDaysIso(today, -101) });
   add("invoice", "sent", 22, 30, bell("1"));
-  add("invoice", "draft", 0, 14, { client: { ...CLIENTS[3] }, items: [line("a", JOBS[2], "2")] });
+  documents.push(hotelInvoice(today));
   add("quote", "accepted", 45, 30, { client: { ...CLIENTS[2] }, items: [line("a", JOBS[6], "12")] });
   add("quote", "sent", 5, 30, { client: { ...CLIENTS[4] }, items: [line("a", JOBS[3], "6"), line("b", CUCKOO, "1")] });
 
-  // Numbers follow the dates, as they would in a real ledger.
+  // Numbers follow the dates, as they would in a real ledger. The last one is INV-0042, from the front page.
   documents.sort((a, b) => a.issueDate.localeCompare(b.issueDate));
-  const next = { invoice: 17, quote: 6, proforma: 1 };
+  const next = { invoice: 15, quote: 6, proforma: 1 };
   for (const doc of documents) {
     doc.number = `${docTypePrefix(doc.type)}${String(next[doc.type]++).padStart(4, "0")}`;
     doc.id = `sample-${doc.number}`;

@@ -47,7 +47,7 @@ export async function openReader(context: BrowserContext): Promise<Page> {
       const clashes = (items, edge) => {
         const boxes = items.flatMap(({ str, transform: [a, b, , d, x, y], width }) => (str.trim() && Math.abs(b) < 0.01 ? [{ str, left: x, right: x + width, top: y + d * 0.6, foot: y }] : []));
         return boxes.flatMap((one, i) => [
-          ...(one.left < 0 || one.right > edge ? [one.str + " leaves the page"] : []),
+          ...(one.left < 0 || one.right > edge || one.foot < 0 ? [one.str + " leaves the page"] : []),
           ...boxes.slice(i + 1).filter((two) => Math.min(one.right, two.right) - Math.max(one.left, two.left) > 1.5 && Math.min(one.top, two.top) - Math.max(one.foot, two.foot) > 1).map((two) => one.str + " over " + two.str),
         ]);
       };

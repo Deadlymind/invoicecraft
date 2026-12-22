@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { t } from "@/i18n";
+import { toast } from "@/kit";
 import { localizedDocument } from "@/lib/builtins";
 import { withStatus } from "@/lib/documents";
 import { type Entry, readEntry } from "@/lib/ledger";
 import { sampleYear } from "@/lib/sample";
 import { Overview } from "@/ledger/Overview";
-import { Rows } from "@/ledger/Rows";
+import { paidMessage, Rows } from "@/ledger/Rows";
 import { useToday, useWords } from "@/parts/hooks";
 
 const out = ({ standing, doc }: Entry) => (standing === "late" || standing === "open") && doc.currency.code === "EUR";
@@ -20,6 +22,11 @@ export function Year({ built }: { built: string }) {
   const year = useMemo(() => sampleYear(today, words.lang).map((doc) => localizedDocument(doc, words)), [today, words]);
   const entries = useMemo(() => year.map((doc) => readEntry(paid.has(doc.id) ? withStatus(doc, "paid", today) : doc, today)), [year, today, paid]);
   const due = entries.filter(out);
+  const pay = (entry: Entry) => {
+    const { id } = entry.doc;
+    setPaid((now) => new Set(now).add(id));
+    toast.success(paidMessage(entry), { action: { label: t("Undo"), onClick: () => setPaid((now) => new Set([...now].filter((one) => one !== id))) } });
+  };
   return (
     <section className="year" aria-labelledby="year-title">
       <div className="wrap">
@@ -31,7 +38,7 @@ export function Year({ built }: { built: string }) {
           <Overview entries={entries} today={today} />
           <div className="ledger-list">
             {due.length ? (
-              <Rows entries={due} today={today} example onPaid={(entry) => setPaid((now) => new Set(now).add(entry.doc.id))} />
+              <Rows entries={due} today={today} example onPaid={pay} />
             ) : (
               <div className="nothing">
                 <p>Everything is paid. Enjoy it while it lasts.</p>

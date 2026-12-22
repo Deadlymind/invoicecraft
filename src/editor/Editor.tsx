@@ -8,7 +8,7 @@ import { t } from "@/i18n";
 import { SendMenu, toast, useCommands, useIntake } from "@/kit";
 import { localizedDocument } from "@/lib/builtins";
 import { type Finding, type Part, reviewDocument } from "@/lib/checks";
-import { docTypeLabel } from "@/lib/defaults";
+import { docTypeLabel, typeLabels } from "@/lib/defaults";
 import { LOGO_TYPES, processLogo } from "@/lib/image";
 import { readEntry } from "@/lib/ledger";
 import { warmUpPdf } from "@/lib/pdf-export";
@@ -208,6 +208,12 @@ export function Editor({ initial, stored, example, start }: Props) {
       )}
     </Menu>
   );
+  const sum = (
+    <>
+      <span>{t(typeLabels(doc.type)[view.showBalance ? "balance" : "total"])}</span>
+      <Rolling value={view.showBalance ? view.balanceDue : view.total} />
+    </>
+  );
   const download = (
     <button type="button" className="btn btn-main" onClick={actions.pdf.run} onPointerEnter={warmUpPdf} onFocus={warmUpPdf}>
       <Download size={19} strokeWidth={2} aria-hidden="true" />
@@ -242,6 +248,11 @@ export function Editor({ initial, stored, example, start }: Props) {
               {SAVED[state]}
             </p>
           </div>
+          {!phone && (
+            <div className="editor-total" translate="no">
+              {sum}
+            </div>
+          )}
           <div className="editor-tools">
             {undoButtons}
             {!phone && <SendMenu like={{ name: "invoice.pdf", type: "application/pdf" }} make={async () => [await pdfFile(doc)]} className="btn btn-small" />}
@@ -314,9 +325,8 @@ export function Editor({ initial, stored, example, start }: Props) {
 
       {phone && (
         <div className="phone-bar">
-          <div className="phone-total">
-            <span>{view.showBalance ? view.labels.balance : view.labels.total}</span>
-            <Rolling value={view.showBalance ? view.balanceDue : view.total} />
+          <div className="phone-total" translate="no">
+            {sum}
           </div>
           {download}
         </div>

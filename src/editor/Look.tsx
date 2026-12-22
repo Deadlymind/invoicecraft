@@ -49,7 +49,7 @@ function Colours({ value, onChange }: { value: string; onChange: (color: string,
       </label>
       <input
         className="control colour-code"
-        aria-label="Accent hex"
+        aria-label={t("Accent hex")}
         translate="no"
         dir="ltr"
         spellCheck={false}

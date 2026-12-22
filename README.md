@@ -27,7 +27,7 @@ Write invoices, quotations and proforma invoices on the paper itself, download t
 **Keeping track**
 
 - *My documents* is a ledger: what was invoiced, paid, open and late, by month and by client, as a chart or a table, for each currency. The late ones come first.
-- Search and filters, repeat an invoice next month, duplicate, mark as paid, delete with undo.
+- Search and filters, repeat an invoice next month, duplicate, mark as paid, delete. The last two can be undone, also with Ctrl+Z.
 - Backup of everything in one file. Opening it twice doubles nothing. The ledger reminds you when documents have changed since the last backup.
 
 InvoiceCraft does not check whether a document follows the tax rules of your country, and the e-invoice file has not been checked against the additional rules of XRechnung, Peppol or other networks.
@@ -47,7 +47,8 @@ Parts that may be interesting:
 - **Numbers the way people type them.** `1.234,56`, `1,234.56`, `1 234,56`, `1’234.56` and `12,34,567`, also with Arabic, Persian, Hindi or Bengali digits.
 - **Its own payment code.** `qr.ts` encodes the QR code, `payment-code.ts` writes the text of EPC069-12, and `iban.ts` checks length and checksum for each country. A browser test takes a picture of the finished invoice and decodes it with another library.
 - **Digits that stand under each other.** The digits of the text face have different widths. `scripts/figures.mjs` makes a small font from it while building, in which all ten are equally wide, for the ledger, the paper and the PDF.
-- **Every script in the PDF.** Latin, Greek and Cyrillic are embedded as text. Texts in other scripts are drawn by the browser and put into the PDF as sharp pictures, because the PDF library cannot shape them.
+- **The PDF is made beside the page.** A web worker loads the PDF library, lays the pages out and hands back the finished file, so typing goes on while a long invoice is drawn.
+- **Every script in the PDF.** Latin, Greek and Cyrillic are embedded as text. Texts in other scripts are drawn by the browser and put into the PDF as sharp pictures, because the PDF library cannot shape them. Only the page itself can draw them, so these documents are made there.
 - **Translated without a rebuild.** The English text is the key of a dictionary for each language, loaded when it is needed.
 
 ```

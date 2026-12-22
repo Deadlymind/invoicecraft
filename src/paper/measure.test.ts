@@ -3,7 +3,7 @@ import { sampleDocument } from "@/lib/sample";
 import type { InvoiceDocument, TemplateId } from "@/lib/types";
 import { buildDocView } from "@/lib/view-model";
 import { english } from "@/lib/words";
-import { breadth, columnsOf, fitted, fittedWords, sumsWidth } from "./measure";
+import { breadth, columnsOf, fitted, fittedWords, goesOn, sumsWidth } from "./measure";
 import { COLS, MARGIN, PAGE } from "./tokens";
 
 const DESIGNS: TemplateId[] = ["ledger", "modern", "classic", "minimal"];
@@ -61,4 +61,11 @@ describe("a sum in its place", () => {
     expect(fittedWords(9, "PO-2026-000123456", 90)).toBeLessThan(9);
     expect(fittedWords(9, "X".repeat(80), 90)).toBe(6.5);
   });
+});
+
+test("only a text that could be higher than a page is split between two", () => {
+  expect(goesOn("Every Monday, before breakfast", 8, 200)).toBe(false);
+  expect(goesOn("One line\n".repeat(40), 8, 200)).toBe(false);
+  expect(goesOn("One line\n".repeat(50), 8, 200)).toBe(true);
+  expect(goesOn("the cuckoo was asked politely ".repeat(80), 8, 200)).toBe(true);
 });

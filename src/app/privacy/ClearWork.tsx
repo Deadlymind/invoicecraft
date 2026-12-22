@@ -7,6 +7,7 @@ import { plural, t } from "@/i18n";
 import { toast } from "@/kit";
 import { clearAllData, useDocuments, useSavedProfile } from "@/lib/store";
 import { Dialog } from "@/parts/Dialog";
+import { forgetUndo } from "@/parts/undo";
 import { useLocale } from "@/use-locale";
 
 /** Deletes the documents and defaults of this browser, after asking. */
@@ -47,6 +48,7 @@ export function ClearWork() {
                 className="btn btn-main"
                 onClick={() => {
                   clearAllData();
+                  forgetUndo();
                   setAsking(false);
                   toast.success(t("Cleared the saved work"));
                   // The button that opened this has nothing left to do and cannot take the keyboard back.

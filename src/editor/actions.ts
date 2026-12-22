@@ -10,6 +10,7 @@ import type { Entry } from "@/lib/ledger";
 import { deleteDocument, duplicateDocument, repeatNextMonth } from "@/lib/store";
 import type { InvoiceDocument } from "@/lib/types";
 import { canShareFiles, downloadCalendar, downloadJson, downloadPdf, sayWhy, sharePdf } from "@/parts/files";
+import { sayWithUndo } from "@/parts/undo";
 import { useLocale } from "@/use-locale";
 import { saveDefaults } from "./panels";
 
@@ -74,7 +75,7 @@ export function useActions({ doc, flush, onReminder, onEInvoice, onFormats }: Op
           try {
             const back = deleteDocument(doc.id);
             router.push("/app/");
-            toast.success(t("Deleted {document}", { document: `${t(docTypeLabel(doc.type))} ${doc.number}`.trim() }), { action: { label: t("Undo"), onClick: back } });
+            sayWithUndo(t("Deleted {document}", { document: `${t(docTypeLabel(doc.type))} ${doc.number}`.trim() }), back);
           } catch (error) {
             sayWhy(error, "Could not save the document.");
           }

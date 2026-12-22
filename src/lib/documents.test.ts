@@ -83,6 +83,13 @@ test("the samples are written the way the reader's language does it, and add up 
   for (const lang of ["de", "fr", "hi", "ar", "ja"]) expect(sums(lang), lang).toEqual(sums());
 });
 
+test("the invoice on the front page is the newest one in the ledger of the workshop", () => {
+  const today = "2026-12-22";
+  const [newest, ...others] = sampleYear(today);
+  expect(newest).toMatchObject({ number: openInvoice(today).number, issueDate: today, client: openInvoice(today).client, items: openInvoice(today).items });
+  expect(others.filter((doc) => doc.type === "invoice").every((doc) => doc.number < newest.number)).toBe(true);
+});
+
 test("the day of payment is noted once and forgotten when it was a mistake", () => {
   const now = withStatus({ ...paid, status: "sent", paidOn: "" }, "paid", "2026-12-22");
   expect(now.paidOn).toBe("2026-12-22");

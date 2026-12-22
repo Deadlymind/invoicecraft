@@ -177,10 +177,13 @@ i.ink {
   align-items: center;
   gap: 8px;
 }
+.plot,
+.month-names {
+  margin-inline-start: max(44px, calc(var(--ticks) * 0.84rem + 10px));
+}
 .plot {
   position: relative;
   min-height: 208px;
-  margin-inline-start: 44px;
 }
 .tick {
   position: absolute;
@@ -242,11 +245,25 @@ i.ink {
   flex: none;
   transition: height 0.24s ease-out, width 0.24s ease-out;
 }
+.bar .ink {
+  height: var(--share);
+}
+.client .ink {
+  width: var(--share);
+}
+/* A new part grows while the others make room, so that a bar never stands higher than its sum. */
+@starting-style {
+  [data-loadout="ready"] .bar .ink {
+    height: 0;
+  }
+  [data-loadout="ready"] .client .ink {
+    width: 0;
+  }
+}
 .bar .ink:last-child {
   border-radius: 4px 4px 0 0;
 }
 .month-names {
-  margin-inline-start: 44px;
   margin-top: -6px;
   font-size: 0.88rem;
   line-height: 1.25;
