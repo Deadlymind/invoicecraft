@@ -18,7 +18,8 @@
   width: 100%;
   background: #fff;
   overflow-wrap: anywhere;
-  text-align: start;
+  /* Left and right rather than start and end: a text in another direction stays on its side of the sheet. */
+  text-align: left;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }
@@ -43,10 +44,11 @@
   --paper-sans: "Loadout Script", "IBM Plex Sans", sans-serif;
   --paper-serif: "Loadout Script", "IBM Plex Serif", serif;
 }
-html[dir="rtl"] .doc-sheet[dir="rtl"],
-html[dir="rtl"] #print-portal[dir="rtl"] {
+/* Named together with the print area, because language.css does so too and would win otherwise. */
+.doc-sheet[dir="rtl"],
+html[dir="rtl"] :is(.doc-sheet, #print-portal)[dir="rtl"] {
   direction: rtl;
-  text-align: start;
+  text-align: right;
 }
 .doc-stamp {
   mix-blend-mode: multiply;

@@ -5,7 +5,7 @@ import { docTypeLabel, normalizeDocument, normalizeProfile } from "./defaults";
 import type { InvoiceDocument, Profile } from "./types";
 import { appWords } from "./words";
 
-export const EXPORT_FORMAT = "invoicecraft";
+const EXPORT_FORMAT = "invoicecraft";
 
 export interface ExportFile {
   format: typeof EXPORT_FORMAT;

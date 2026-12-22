@@ -4,6 +4,7 @@ import { type CSSProperties, type KeyboardEvent, type ReactNode, use, useLayoutE
 import type { Part } from "@/lib/checks";
 import { ZERO, parseDecimal } from "@/lib/money";
 import type { NumberFormat } from "@/lib/types";
+import { breadthOf } from "@/parts/Rolling";
 import { ToolsContext } from "./tools";
 
 /** A part of the paper that opens its fields when it is clicked. On paper that is only read it is a plain box. */
@@ -45,6 +46,7 @@ export function TypedText({ children, field, label, placeholder, onChange, onKey
         aria-label={label}
         placeholder={placeholder}
         spellCheck
+        dir="auto"
         onKeyDown={(event) => {
           if (single && event.key === "Enter") event.preventDefault();
           onKeyDown?.(event);
@@ -106,6 +108,7 @@ export function TypedNumber({ value, shown, label, onChange, onKeyDown, format, 
       aria-describedby={describedBy}
       aria-invalid={unreadable || undefined}
       placeholder={placeholder}
+      style={breadthOf(active || unreadable ? value : shown)}
       value={active || unreadable ? value : shown}
       onPointerDown={(event) => {
         // The first click takes the whole number, the next one sets the cursor.

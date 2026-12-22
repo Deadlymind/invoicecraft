@@ -93,7 +93,9 @@
   gap: 10px;
 }
 .sum-column dd {
+  flex: 1;
   margin: 0;
+  text-align: end;
   font-size: 1.14rem;
   font-weight: 500;
 }
@@ -110,10 +112,9 @@
 .sum-total dd {
   container-type: inline-size;
   color: var(--accent);
-  text-align: end;
 }
 .sum-total .rolling {
-  font: 700 min(2.5rem, calc(100cqi / (var(--letters) * 0.66))) / 1.15 var(--display);
+  font: 700 min(2.5rem, calc(100cqi / var(--breadth))) / 1.15 var(--display);
   letter-spacing: -0.015em;
 }
 
@@ -476,6 +477,10 @@ button.client:hover,
   font-family: var(--figures);
 }
 
+/* Only amounts beyond all measure are wider than the sheet. They move it sideways instead of leaving it. */
+.rows-sheet {
+  overflow-x: auto;
+}
 .rows {
   width: 100%;
   border-collapse: collapse;
@@ -743,7 +748,10 @@ h2.row-group {
 .row-item .row-amount {
   grid-row: 1;
   grid-column: 2;
+  max-width: 60vw;
   font-weight: 600;
+  text-align: end;
+  overflow-wrap: anywhere;
 }
 .row-item .row-number {
   grid-row: 3;
@@ -775,6 +783,10 @@ h2.row-group {
 .row-sums {
   padding: 14px var(--inner) 20px;
   border-top: 1.5px solid var(--ink);
+}
+.row-sums b {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .row-sums > p:not(.hint) {
   display: flex;

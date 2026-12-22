@@ -14,7 +14,7 @@ function pad(n: number) {
   return String(n).padStart(2, "0");
 }
 
-export function toIsoDate(d: Date): string {
+function toIsoDate(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 

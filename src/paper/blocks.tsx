@@ -4,7 +4,8 @@ import { t } from "@/i18n";
 import { accentText, onAccent, tint, type DocView } from "@/lib/view-model";
 import type { TemplateId } from "@/lib/types";
 import { Region, TypedNumber, TypedText } from "./edit";
-import { BORDER, CODE, COLS, HAIRLINE, INK, MARGIN, MUTED, PAGE, STAMP, STAMP_COLORS, stampSize, TEXT } from "./tokens";
+import { besideLabel, type Columns, columnsOf, fitted, sumsWidth } from "./measure";
+import { BORDER, CODE, HAIRLINE, INK, MARGIN, MUTED, PAGE, STAMP, STAMP_COLORS, stampSize, TEXT } from "./tokens";
 import { ToolsContext } from "./tools";
 
 /** The parts every design is made of. The PDF in pdf.tsx is built from the same measures. */
@@ -32,16 +33,24 @@ export function Sheet({ view, children }: { view: DocView; children: ReactNode }
   );
 }
 
+/**
+ * What people wrote themselves stands in a <bdi>: it runs in its own direction, so that "3 Pendulum Yard" keeps
+ * its number in front on an Arabic invoice, while the block stays on the side of the sheet where it belongs.
+ */
 export function Lines({ lines, style }: { lines: string[]; style?: CSSProperties }) {
   return lines.map((line, i) => (
     <div key={i} style={style}>
-      {line}
+      <bdi>{line}</bdi>
     </div>
   ));
 }
 
-export function MultiLine({ text, style }: { text: string; style?: CSSProperties }) {
-  return <div style={{ whiteSpace: "pre-wrap", ...style }}>{text}</div>;
+function MultiLine({ text, style }: { text: string; style?: CSSProperties }) {
+  return (
+    <div style={{ whiteSpace: "pre-wrap", ...style }}>
+      <bdi>{text}</bdi>
+    </div>
+  );
 }
 
 export function Logo({ src, maxHeight, maxWidth }: { src: string; maxHeight: number; maxWidth: number }) {
@@ -71,7 +80,7 @@ const cell = (width: number | undefined, align: "start" | "end" = "end"): CSSPro
   width: width ? pt(width) : undefined,
   flex: width ? "none" : 1,
   // Digits stand under digits, in both writing directions.
-  textAlign: align === "end" ? "right" : "start",
+  textAlign: align === "end" ? "right" : undefined,
   direction: align === "end" ? "ltr" : undefined,
   fontFamily: align === "end" ? "var(--paper-figures)" : undefined,
   paddingInline: pt(6),
@@ -84,8 +93,12 @@ const ruled = (view: DocView, last = false): CSSProperties =>
     ? { borderInlineStart: `${pt(0.6)} solid ${tint(view.accent, 0.42)}`, paddingBlock: pt(7), background: last ? tint(view.accent, 0.07) : undefined }
     : {};
 
+/** An amount in its column. It never breaks: the column was made wide enough for it. */
+const figure = (size: number): CSSProperties => ({ fontSize: pt(size), whiteSpace: "nowrap" });
+
 export function Table({ view }: { view: DocView }) {
   const { columns, copy, template, accent } = view;
+  const cols = columnsOf(view);
   const tools = use(ToolsContext);
   const ledger = template === "ledger";
   const head: CSSProperties =
@@ -99,30 +112,34 @@ export function Table({ view }: { view: DocView }) {
   const row: CSSProperties = { display: "flex", paddingBlock: ledger ? 0 : pt(8), borderBottom: `${pt(0.6)} solid ${ledger ? tint(accent, 0.2) : template === "classic" ? BORDER : HAIRLINE}`, color: TEXT };
   return (
     <div className="doc-table" style={{ marginTop: pt(view.subject || tools ? 12 : 22) }}>
-      <div style={{ display: "flex", paddingBlock: ledger ? 0 : pt(6), fontSize: pt(8), fontWeight: 600, ...head }}>
+      <div style={{ display: "flex", paddingBlock: ledger ? 0 : pt(6), fontSize: pt(cols.head), fontWeight: 600, ...head }}>
         <div style={{ ...cell(undefined, "start"), ...(ledger ? { paddingBlock: pt(7) } : {}) }}>{copy.description}</div>
-        <div style={{ ...cell(COLS.qty), ...ruled(view) }}>{copy.quantity}</div>
-        {columns.unit && <div style={{ ...cell(COLS.unit, "start"), ...ruled(view) }}>{copy.unit}</div>}
-        <div style={{ ...cell(COLS.price), ...ruled(view) }}>{copy.price}</div>
-        {columns.discount && <div style={{ ...cell(COLS.discount), ...ruled(view) }}>{copy.discount}</div>}
-        {columns.tax && <div style={{ ...cell(COLS.tax), ...ruled(view) }}>{copy.tax}</div>}
-        <div style={{ ...cell(COLS.amount), ...ruled(view, true) }}>{ledger ? copy.amountIn : copy.amount}</div>
+        <div style={{ ...cell(cols.qty), ...ruled(view) }}>{copy.quantity}</div>
+        {columns.unit && <div style={{ ...cell(cols.unit, "start"), ...ruled(view) }}>{copy.unit}</div>}
+        <div style={{ ...cell(cols.price), ...ruled(view) }}>{copy.price}</div>
+        {columns.discount && <div style={{ ...cell(cols.discount), ...ruled(view) }}>{copy.discount}</div>}
+        {columns.tax && <div style={{ ...cell(cols.tax), ...ruled(view) }}>{copy.tax}</div>}
+        <div style={{ ...cell(cols.amount), ...ruled(view, true) }}>{ledger ? copy.amountIn : copy.amount}</div>
       </div>
       {view.items.map((item, index) => {
         const style = { ...row, background: template === "modern" && index % 2 ? "#fafafa" : undefined };
-        if (tools) return <EditRow key={item.id} view={view} index={index} style={style} />;
+        if (tools) return <EditRow key={item.id} view={view} cols={cols} index={index} style={style} />;
         return (
           <div key={item.id} className="doc-row" style={style}>
             <div style={{ ...cell(undefined, "start"), ...(ledger ? { paddingBlock: pt(7) } : {}) }}>
-              <div style={{ fontWeight: 500, color: INK[template] }}>{item.description || "\u00a0"}</div>
+              <div style={{ fontWeight: 500, color: INK[template] }}>{item.description ? <bdi>{item.description}</bdi> : "\u00a0"}</div>
               {item.details && <MultiLine text={item.details} style={{ color: MUTED, fontSize: pt(8), marginTop: pt(1.5) }} />}
             </div>
-            <div style={{ ...cell(COLS.qty), ...ruled(view) }}>{item.quantity}</div>
-            {columns.unit && <div style={{ ...cell(COLS.unit, "start"), ...ruled(view), color: MUTED }}>{item.unit}</div>}
-            <div style={{ ...cell(COLS.price), ...ruled(view) }}>{ledger ? item.plainPrice : item.unitPrice}</div>
-            {columns.discount && <div style={{ ...cell(COLS.discount), ...ruled(view) }}>{item.discount}</div>}
-            {columns.tax && <div style={{ ...cell(COLS.tax), ...ruled(view) }}>{item.tax}</div>}
-            <div style={{ ...cell(COLS.amount), ...ruled(view, true), fontWeight: 500, color: INK[template] }}>{ledger ? item.plainAmount : item.amount}</div>
+            <div style={{ ...cell(cols.qty), ...ruled(view), ...figure(cols.size) }}>{item.quantity}</div>
+            {columns.unit && (
+              <div style={{ ...cell(cols.unit, "start"), ...ruled(view), fontSize: pt(cols.size), color: MUTED }}>
+                <bdi>{item.unit}</bdi>
+              </div>
+            )}
+            <div style={{ ...cell(cols.price), ...ruled(view), ...figure(cols.size) }}>{ledger ? item.plainPrice : item.unitPrice}</div>
+            {columns.discount && <div style={{ ...cell(cols.discount), ...ruled(view), ...figure(cols.size) }}>{item.discount}</div>}
+            {columns.tax && <div style={{ ...cell(cols.tax), ...ruled(view), fontSize: pt(cols.size) }}>{item.tax}</div>}
+            <div style={{ ...cell(cols.amount), ...ruled(view, true), ...figure(cols.size), fontWeight: 500, color: INK[template] }}>{ledger ? item.plainAmount : item.amount}</div>
           </div>
         );
       })}
@@ -137,7 +154,7 @@ export function Table({ view }: { view: DocView }) {
 }
 
 /** A line of the table with fields in place of the printed texts. */
-function EditRow({ view, index, style }: { view: DocView; index: number; style: CSSProperties }) {
+function EditRow({ view, cols, index, style }: { view: DocView; cols: Columns; index: number; style: CSSProperties }) {
   const tools = use(ToolsContext);
   const line = tools?.doc.items[index];
   if (!tools || !line) return null;
@@ -182,18 +199,18 @@ function EditRow({ view, index, style }: { view: DocView; index: number; style: 
           {line.details}
         </TypedText>
       </div>
-      <div style={{ ...cell(COLS.qty), ...ruled(view) }}>{number("quantity", t("Quantity of line {line}", place), shown.quantity)}</div>
+      <div style={{ ...cell(cols.qty), ...ruled(view), ...figure(cols.size) }}>{number("quantity", t("Quantity of line {line}", place), shown.quantity)}</div>
       {columns.unit && (
-        <div style={{ ...cell(COLS.unit, "start"), ...ruled(view), color: MUTED }}>
+        <div style={{ ...cell(cols.unit, "start"), ...ruled(view), fontSize: pt(cols.size), color: MUTED }}>
           <TypedText single field="unit" label={t("Unit of line {line}", place)} placeholder={t("Unit")} onKeyDown={keys} onChange={(unit) => set({ unit }, "unit")}>
             {line.unit}
           </TypedText>
         </div>
       )}
-      <div style={{ ...cell(COLS.price), ...ruled(view) }}>{number("unitPrice", t("Price of line {line}", place), ledger ? shown.plainPrice : shown.unitPrice)}</div>
-      {columns.discount && <div style={{ ...cell(COLS.discount), ...ruled(view) }}>{number("discount", t("Discount of line {line} in percent", place), shown.discount)}</div>}
-      {columns.tax && <div style={{ ...cell(COLS.tax), ...ruled(view) }}>{shown.tax}</div>}
-      <div style={{ ...cell(COLS.amount), ...ruled(view, true), fontWeight: 500, color: INK[template] }}>{ledger ? shown.plainAmount : shown.amount}</div>
+      <div style={{ ...cell(cols.price), ...ruled(view), ...figure(cols.size) }}>{number("unitPrice", t("Price of line {line}", place), ledger ? shown.plainPrice : shown.unitPrice)}</div>
+      {columns.discount && <div style={{ ...cell(cols.discount), ...ruled(view), ...figure(cols.size) }}>{number("discount", t("Discount of line {line} in percent", place), shown.discount)}</div>}
+      {columns.tax && <div style={{ ...cell(cols.tax), ...ruled(view), fontSize: pt(cols.size) }}>{shown.tax}</div>}
+      <div style={{ ...cell(cols.amount), ...ruled(view, true), ...figure(cols.size), fontWeight: 500, color: INK[template] }}>{ledger ? shown.plainAmount : shown.amount}</div>
       <button type="button" className="paper-line-tools" aria-label={t("Tax, discount and order of line {line}", place)} onClick={(event) => tools.openLine(line.id, event.currentTarget)}>
         <Ellipsis size={18} strokeWidth={2} aria-hidden="true" />
       </button>
@@ -208,6 +225,8 @@ function EditRow({ view, index, style }: { view: DocView; index: number; style: 
 export function Summary({ view }: { view: DocView }) {
   const { template, accent } = view;
   const ink = INK[template];
+  const cols = columnsOf(view);
+  const width = sumsWidth(template, cols);
   return (
     <div className="doc-keep" style={{ position: "relative", display: "flex", justifyContent: "flex-end", minHeight: view.stamp ? pt(STAMP + 14) : undefined, marginTop: template === "ledger" ? 0 : pt(14) }}>
       {view.stamp && (
@@ -216,23 +235,33 @@ export function Summary({ view }: { view: DocView }) {
           <Stamp key={view.stamp.word} stamp={view.stamp} accent={accent} />
         </div>
       )}
-      <Region part="totals" label={t("Edit tax, discount and what has been paid")} style={{ width: pt(template === "ledger" ? 250 : 236) }}>
-        {template === "ledger" ? <LedgerTotals view={view} /> : null}
+      <Region part="totals" label={t("Edit tax, discount and what has been paid")} style={{ width: pt(width) }}>
+        {template === "ledger" ? <LedgerTotals view={view} cols={cols} width={width} /> : null}
         {template !== "ledger" &&
           view.summary.map((row) => {
             const total = row.kind === "total";
-            let style: CSSProperties = { display: "flex", justifyContent: "space-between", gap: pt(12), padding: box(4, 6) };
-            let value: CSSProperties | undefined;
-            if (total && template === "modern") style = { ...style, background: accent, color: onAccent(accent), fontWeight: 700, fontSize: pt(11), padding: pt(8), borderRadius: pt(3), marginTop: pt(6) };
-            else if (total && template === "classic") style = { ...style, borderTop: `${pt(1)} solid ${ink}`, borderBottom: `${pt(2.5)} double ${ink}`, fontWeight: 700, fontSize: pt(11), color: ink, padding: box(7, 6), marginTop: pt(6) };
-            else if (total) {
-              style = { ...style, borderTop: `${pt(1)} solid ${ink}`, alignItems: "baseline", fontWeight: 600, fontSize: pt(10), color: ink, padding: box(9, 6, 4), marginTop: pt(6) };
-              value = { color: accentText(accent), fontSize: pt(15), fontWeight: 600 };
-            } else if (row.kind === "balance") style = { ...style, fontWeight: 700, fontSize: pt(10.5), color: template === "classic" ? ink : accentText(accent), paddingTop: pt(6) };
+            let style: CSSProperties = { display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: pt(12), padding: box(4, 6) };
+            let value: CSSProperties = {};
+            /** The sizes of the label and of the sum. */
+            let [small, large] = [9, 9];
+            if (total && template === "modern") {
+              [small, large] = [11, 11];
+              style = { ...style, background: accent, color: onAccent(accent), fontWeight: 700, padding: pt(8), borderRadius: pt(3), marginTop: pt(6) };
+            } else if (total && template === "classic") {
+              [small, large] = [11, 11];
+              style = { ...style, borderTop: `${pt(1)} solid ${ink}`, borderBottom: `${pt(2.5)} double ${ink}`, fontWeight: 700, color: ink, padding: box(7, 6), marginTop: pt(6) };
+            } else if (total) {
+              [small, large] = [10, 15];
+              style = { ...style, borderTop: `${pt(1)} solid ${ink}`, fontWeight: 600, color: ink, padding: box(9, 6, 4), marginTop: pt(6) };
+              value = { color: accentText(accent) };
+            } else if (row.kind === "balance") {
+              [small, large] = [10.5, 10.5];
+              style = { ...style, fontWeight: 700, color: template === "classic" ? ink : accentText(accent), paddingTop: pt(6) };
+            }
             return (
-              <div key={row.key} style={style}>
+              <div key={row.key} style={{ ...style, fontSize: pt(small) }}>
                 <span>{row.label}</span>
-                <bdi dir="ltr" style={value}>
+                <bdi dir="ltr" style={{ ...value, flex: "none", fontSize: pt(fitted(large, row.value, besideLabel(width, row.label, small))) }}>
                   {row.value}
                 </bdi>
               </div>
@@ -247,7 +276,7 @@ export function Summary({ view }: { view: DocView }) {
  * The money column goes on below the table: a single line above a sum, and two under the last one,
  * the way sums have been closed in ledgers for centuries.
  */
-function LedgerTotals({ view }: { view: DocView }) {
+function LedgerTotals({ view, cols, width }: { view: DocView; cols: Columns; width: number }) {
   const rule = `${pt(1)} solid ${INK.ledger}`;
   const last = view.showBalance ? "balance" : "total";
   return view.summary.map((row) => {
@@ -256,7 +285,7 @@ function LedgerTotals({ view }: { view: DocView }) {
       return (
         <div key={row.key} style={{ borderTop: rule, borderBottom: `${pt(3)} double ${INK.ledger}`, display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: pt(10), padding: box(5, 6), color: INK.ledger }}>
           <span style={{ fontWeight: 600 }}>{row.label}</span>
-          <bdi dir="ltr" style={{ fontFamily: DISPLAY, fontWeight: 700, fontSize: pt(19), lineHeight: 1.2, color: accentText(view.accent) }}>
+          <bdi dir="ltr" style={{ flex: "none", fontFamily: DISPLAY, fontWeight: 700, fontSize: pt(fitted(19, row.value, besideLabel(width, row.label, 9))), lineHeight: 1.2, color: accentText(view.accent) }}>
             {row.value}
           </bdi>
         </div>
@@ -265,7 +294,7 @@ function LedgerTotals({ view }: { view: DocView }) {
     return (
       <div key={row.key} style={{ display: "flex", borderTop: sum ? rule : undefined, fontWeight: sum ? 600 : undefined, color: sum ? INK.ledger : TEXT }}>
         <span style={{ flex: 1, textAlign: "end", padding: box(4.5, 8) }}>{row.label}</span>
-        <span style={{ ...cell(COLS.amount), ...ruled(view, true), paddingBlock: pt(4.5) }}>{row.plain}</span>
+        <span style={{ ...cell(cols.amount), ...ruled(view, true), ...figure(cols.size), paddingBlock: pt(4.5) }}>{row.plain}</span>
       </div>
     );
   });
@@ -353,7 +382,13 @@ export function Subject({ view }: { view: DocView }) {
     view.template === "ledger"
       ? { fontFamily: DISPLAY, fontWeight: 700, fontSize: pt(15), lineHeight: 1.25, color: INK.ledger, marginTop: pt(22) }
       : { fontWeight: 600, fontSize: pt(11.5), color: INK[view.template], marginTop: pt(24) };
-  if (!tools) return <div style={style}>{view.subject}</div>;
+  if (!tools) {
+    return (
+      <div style={style}>
+        <bdi>{view.subject}</bdi>
+      </div>
+    );
+  }
   return (
     <TypedText single field="subject" label={t("Subject")} placeholder={t("What is it about?")} onChange={(subject) => tools.set({ subject }, "subject")} style={style}>
       {tools.doc.subject}

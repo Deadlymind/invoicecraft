@@ -6,7 +6,7 @@ import { todayIso } from "@/lib/dates";
 import { useLocale } from "@/use-locale";
 
 /** Whether a media query matches. Always false in the first picture that comes from the server. */
-export function useMedia(query: string): boolean {
+function useMedia(query: string): boolean {
   const subscribe = useCallback(
     (tell: () => void) => {
       const list = window.matchMedia(query);

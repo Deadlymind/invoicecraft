@@ -71,11 +71,11 @@ export function emptyParty(): Party {
   return { name: "", contactName: "", email: "", phone: "", address: "", taxId: "", website: "" };
 }
 
-export function emptyBusiness(): BusinessInfo {
+function emptyBusiness(): BusinessInfo {
   return { ...emptyParty(), logo: "" };
 }
 
-export function emptyPayment(): PaymentInfo {
+function emptyPayment(): PaymentInfo {
   return { bankName: "", accountHolder: "", accountNumber: "", swift: "", routing: "", paymentLink: "", instructions: "" };
 }
 

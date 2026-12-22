@@ -17,7 +17,6 @@
 :root {
   color-scheme: light;
   --ground: #f9dccd;
-  --ground-deep: #f3c5b0;
   --rule: #d9a48c;
   --sheet: #ffffff;
   --tint: #fcf1ec;
@@ -57,7 +56,6 @@
 .dark {
   color-scheme: dark;
   --ground: #24132a;
-  --ground-deep: #1a0d1f;
   --rule: #5d3d66;
   --sheet: #341e3b;
   --tint: #3e2747;
@@ -333,6 +331,15 @@ svg {
   text-decoration-color: var(--accent);
   text-decoration-thickness: 3px;
 }
+/* Large enough for a thumb, on every screen that is touched. */
+@media (pointer: coarse), (max-width: 860px) {
+  .site-head .site-tools :is(.ld-lang, .icon-button, .k-loadout) {
+    justify-content: center;
+    min-width: 44px;
+    width: auto;
+    height: 44px;
+  }
+}
 .site-tools {
   display: flex;
   align-items: center;
@@ -381,7 +388,17 @@ svg {
     font-size: 0.98rem;
   }
   .site-head .site-nav a {
-    padding-block: 9px;
+    padding-block: 10px;
+  }
+}
+@media (max-width: 380px) {
+  .brand {
+    gap: 8px;
+    font-size: 1.14rem;
+  }
+  .brand img {
+    width: 32px;
+    height: 32px;
   }
 }
 
@@ -866,6 +883,17 @@ select.control {
 .control[inputmode="decimal"],
 .flow-number {
   font-family: var(--figures);
+}
+
+/* An amount in a box of its own. A long one is set smaller, so that all of it stays on one line. */
+.fits {
+  container-type: inline-size;
+}
+.fits > :is(.rolling, input) {
+  font-size: min(1em, calc((100cqi - var(--beside, 0px)) / var(--breadth)));
+}
+.fits > input:focus {
+  font-size: 1em;
 }
 
 /* Digits that roll to their new value --------------------------------- */

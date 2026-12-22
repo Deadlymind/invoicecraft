@@ -2,7 +2,7 @@
 
 import { Trash2 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { plural, t } from "@/i18n";
 import { toast } from "@/kit";
 import { clearAllData, useDocuments, useSavedProfile } from "@/lib/store";
@@ -16,10 +16,11 @@ export function ClearWork() {
   const defaults = useSavedProfile();
   const nothing = !count && !defaults;
   const [asking, setAsking] = useState(false);
+  const after = useRef<HTMLAnchorElement>(null);
   return (
     <>
       {nothing ? (
-        <p>Nothing is saved in this browser yet.</p>
+        <p>Nothing is saved in this browser.</p>
       ) : (
         <>
           <p translate="no">{count ? plural(count, "There is {count} document in this browser.", "There are {count} documents in this browser.") : t("There are no documents in this browser.")}</p>
@@ -31,7 +32,7 @@ export function ClearWork() {
           <Trash2 size={18} strokeWidth={1.9} aria-hidden="true" />
           Clear saved work
         </button>
-        <Link href="/app/" className="btn btn-small">
+        <Link href="/app/" className="btn btn-small" ref={after}>
           My documents
         </Link>
       </div>
@@ -48,6 +49,8 @@ export function ClearWork() {
                   clearAllData();
                   setAsking(false);
                   toast.success(t("Cleared the saved work"));
+                  // The button that opened this has nothing left to do and cannot take the keyboard back.
+                  window.setTimeout(() => after.current?.focus());
                 }}
               >
                 Delete everything

@@ -75,7 +75,7 @@ export function FormatsDialog({ doc, edits: { update, set, setOptions }, onClose
           label="Symbol position"
           value={currency.symbolPosition}
           onValue={(symbolPosition: SymbolPosition) => setCurrency({ symbolPosition })}
-          options={(["before", "after"] as const).map((value) => ({ value, label: `${value === "before" ? t("Before amount") : t("After amount")} (${formatMoney(parseDecimal("100") ?? ZERO, { ...currency, symbolPosition: value })})` }))}
+          options={(["before", "after"] as const).map((value) => ({ value, label: formatMoney(parseDecimal("100") ?? ZERO, { ...currency, symbolPosition: value }) }))}
         />
         <SelectField
           asWritten

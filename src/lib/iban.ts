@@ -26,7 +26,7 @@ export const compactIban = (input: string): string => input.replace(/^\s*IBAN[:\
 export const looksLikeIban = (input: string): boolean => /^[A-Z]{2}[0-9]{2}[A-Z0-9]*$/.test(compactIban(input));
 
 /** Remainder of dividing by 97, digit by digit, so no number grows too large. */
-export function mod97(digits: string): number {
+function mod97(digits: string): number {
   let rest = 0;
   for (const digit of digits) rest = (rest * 10 + Number(digit)) % 97;
   return rest;

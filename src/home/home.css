@@ -51,6 +51,12 @@
   text-align: end;
 }
 
+.open-row {
+  --beside: 20px;
+}
+.open-row > .open-amount {
+  --beside: 0px;
+}
 .open-number {
   width: 100%;
   min-width: 0;
@@ -223,7 +229,7 @@
 }
 /* A long amount is set smaller, so that it always stays on one line. */
 .open-total .rolling {
-  font: 700 min(clamp(2.4rem, 1.4rem + 2.9vw, 4.1rem), calc(100cqi / (var(--letters) * 0.66))) / 1.1 var(--display);
+  font: 700 min(clamp(2.4rem, 1.4rem + 2.9vw, 4.1rem), calc(100cqi / var(--breadth))) / 1.1 var(--display);
   letter-spacing: -0.02em;
 }
 .open-notes {
@@ -361,15 +367,17 @@
     display: none;
   }
   .open-quantity {
+    container-type: normal;
     flex-direction: row !important;
     align-items: center;
     margin-inline-end: 10px;
   }
   .open-quantity .open-number {
-    width: 52px;
+    width: clamp(52px, calc(var(--breadth) * 1em + 8px), 92px);
     height: 44px;
     text-align: center;
     padding: 0 4px;
+    font-size: min(1em, calc(84px / var(--breadth)));
   }
   .open-step {
     display: grid;

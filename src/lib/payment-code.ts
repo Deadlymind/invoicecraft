@@ -35,7 +35,7 @@ export function sepaText(input: string, length: number): string {
     .trim();
 }
 
-export function transferText({ name, iban, bic, amount, reason }: Transfer): string {
+function transferText({ name, iban, bic, amount, reason }: Transfer): string {
   // Line ends are LF. The standard ends the text with the last line that says something.
   return ["BCD", "002", "1", "SCT", bic, name, iban, `EUR${amount.toFixed(2)}`, "", "", reason].join("\n").replace(/\n+$/, "");
 }

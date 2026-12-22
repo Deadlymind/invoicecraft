@@ -1,6 +1,6 @@
 "use client";
 
-import { type CSSProperties, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { t } from "@/i18n";
 import { currencySettingsFor } from "@/lib/currencies";
 import { monthOf } from "@/lib/dates";
@@ -64,14 +64,14 @@ export function Overview({ entries, today, picked = {}, onPick }: Props) {
                 <i className={`ink is-${key}`} aria-hidden="true" />
                 <span>{key === "paid" ? "Paid" : key === "open" ? "Open" : "Late"}</span>
               </dt>
-              <dd>
+              <dd className="fits">
                 <Rolling value={money(summary[key])} />
               </dd>
             </div>
           ))}
           <div className="sum-total">
             <dt>Invoiced</dt>
-            <dd style={{ "--letters": money(summary.invoiced).length } as CSSProperties}>
+            <dd>
               <Rolling value={money(summary.invoiced)} />
             </dd>
           </div>

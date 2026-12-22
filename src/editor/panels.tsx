@@ -292,7 +292,7 @@ export function TotalsPanel({ doc, edits: { update, set } }: Props) {
 /* Bank details ---------------------------------------------------------- */
 
 /** Why the payment code is not on the paper, and what would put it there. Nothing when it is not wanted. */
-export function codeNote(reason: NoCode, account: string): string | null {
+function codeNote(reason: NoCode): string | null {
   switch (reason) {
     case "off":
     case "quote":
@@ -305,16 +305,15 @@ export function codeNote(reason: NoCode, account: string): string | null {
       return t("The payment code needs an IBAN.");
     case "iban-country":
     case "iban-length":
-    case "iban-checksum": {
-      const check = checkIban(account);
-      return check.ok ? null : ibanMessage(check, t);
-    }
+    case "iban-checksum":
+      // What is wrong with it stands at the field already.
+      return t("The payment code appears as soon as the account number is right.");
     case "outside-sepa":
       return t("The payment code only works with accounts in the SEPA area.");
     case "needs-bic":
       return t("For an account in this country the payment code also needs the BIC.");
     case "bic":
-      return t("A BIC has 8 or 11 letters and digits. Please compare it with your bank statement.");
+      return t("The payment code appears as soon as the BIC is right.");
     case "no-name":
       return t("The payment code needs the name of the account holder.");
     case "nothing-due":
@@ -327,6 +326,7 @@ export function codeNote(reason: NoCode, account: string): string | null {
 export function PaymentPanel({ doc, edits: { setPayment, setOptions } }: Props) {
   const { payment } = doc;
   const code = paymentCode(doc);
+  const note = code.ok ? null : codeNote(code.reason);
   const iban = looksLikeIban(payment.accountNumber) ? checkIban(payment.accountNumber) : null;
   const text = (field: keyof typeof payment, label: string) => ({ label, value: payment[field], onValue: (next: string) => setPayment({ [field]: next }, `payment-${field}`) });
   return (
@@ -346,7 +346,7 @@ export function PaymentPanel({ doc, edits: { setPayment, setOptions } }: Props) 
       <TextField {...text("routing", "Routing / sort code")} dir="ltr" />
       <div className="full plain-group">
         <Switch label="Payment code for banking apps" checked={doc.options.showPaymentCode} onValue={(showPaymentCode) => setOptions({ showPaymentCode })} />
-        {!code.ok && codeNote(code.reason, payment.accountNumber) && <p className="hint">{codeNote(code.reason, payment.accountNumber)}</p>}
+        {note && <p className="hint">{note}</p>}
       </div>
       <TextField full {...text("paymentLink", "Payment link")} type="url" dir="ltr" placeholder="https://…" />
       <AreaField {...text("instructions", "Payment instructions")} rows={2} placeholder={t("e.g. Please include the invoice number as the payment reference.")} />

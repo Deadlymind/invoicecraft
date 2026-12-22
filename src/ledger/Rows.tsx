@@ -119,7 +119,7 @@ export function Rows({ entries, today, example = false, onPaid }: RowsProps) {
     );
   };
   return (
-    <div translate="no">
+    <div translate="no" className="rows-sheet">
       <table className="rows">
         <thead>
           <tr>

@@ -10,7 +10,7 @@ const FILES: Record<string, string> = {
 };
 
 interface Reader {
-  read: (data: string) => Promise<{ pages: string[]; codes: string[]; title: string; links: string[] }>;
+  read: (data: string) => Promise<{ pages: string[]; codes: string[]; title: string; links: string[]; clashes: string[] }>;
   code: (picture: string) => Promise<string>;
 }
 
@@ -43,11 +43,19 @@ export async function openReader(context: BrowserContext): Promise<Page> {
         }
         return text.replace(/\\s+/g, " ").trim();
       };
+      /* Lines of text that run across each other or over the edge of the page. */
+      const clashes = (items, edge) => {
+        const boxes = items.flatMap(({ str, transform: [a, b, , d, x, y], width }) => (str.trim() && Math.abs(b) < 0.01 ? [{ str, left: x, right: x + width, top: y + d * 0.6, foot: y }] : []));
+        return boxes.flatMap((one, i) => [
+          ...(one.left < 0 || one.right > edge ? [one.str + " leaves the page"] : []),
+          ...boxes.slice(i + 1).filter((two) => Math.min(one.right, two.right) - Math.max(one.left, two.left) > 1.5 && Math.min(one.top, two.top) - Math.max(one.foot, two.foot) > 1).map((two) => one.str + " over " + two.str),
+        ]);
+      };
       window.reader = {
         async read(data) {
           document.body.replaceChildren();
           const file = await pdfjs.getDocument({ data: Uint8Array.from(atob(data), (c) => c.charCodeAt(0)) }).promise;
-          const result = { pages: [], codes: [], links: [], title: (await file.getMetadata()).info.Title ?? "" };
+          const result = { pages: [], codes: [], links: [], clashes: [], title: (await file.getMetadata()).info.Title ?? "" };
           for (let n = 1; n <= file.numPages; n += 1) {
             const page = await file.getPage(n);
             const viewport = page.getViewport({ scale: 1.6 });
@@ -56,7 +64,9 @@ export async function openReader(context: BrowserContext): Promise<Page> {
             canvas.style.cssText = "display:block;margin:0 0 12px";
             document.body.append(canvas);
             await page.render({ canvasContext: canvas.getContext("2d"), canvas, viewport }).promise;
-            result.pages.push(words((await page.getTextContent()).items));
+            const { items } = await page.getTextContent();
+            result.pages.push(words(items));
+            result.clashes.push(...clashes(items, page.getViewport({ scale: 1 }).width));
             result.codes.push(find(canvas));
             result.links.push(...(await page.getAnnotations()).flatMap((note) => note.url ?? []));
           }
@@ -81,7 +91,7 @@ export async function openReader(context: BrowserContext): Promise<Page> {
   return page;
 }
 
-/** The texts of each page, the payment codes, the title and the links of a PDF. Its pages stay on screen for a picture. */
+/** The texts of each page, the payment codes, the title, the links and the clashes of a PDF. Its pages stay on screen for a picture. */
 export const readPdf = (reader: Page, bytes: Buffer) => reader.evaluate((data) => (window as unknown as { reader: Reader }).reader.read(data), bytes.toString("base64"));
 
 /** What a banking app reads in a picture of a payment code. */

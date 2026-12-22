@@ -1,7 +1,7 @@
 "use client";
 
 import { Download, Minus, PenLine, Plus } from "lucide-react";
-import { type CSSProperties, useState } from "react";
+import { useState } from "react";
 import { languages } from "@/app/language";
 import { t } from "@/i18n";
 import { fileName, save, toast } from "@/kit";
@@ -72,8 +72,12 @@ export function OpenInvoice({ doc, words, onChange, shown }: Props) {
       <div className="open-sheet" translate="no" lang={words.lang} dir={view.rtl ? "rtl" : "ltr"}>
         <header className="open-head">
           <div className="open-from">
-            <strong>{view.business.name}</strong>
-            <span>{view.business.lines.slice(1, 3).join(", ")}</span>
+            <strong>
+              <bdi>{view.business.name}</bdi>
+            </strong>
+            <span>
+              <bdi>{view.business.lines.slice(1, 3).join(", ")}</bdi>
+            </span>
           </div>
           <strong className="open-kind">{view.title}</strong>
         </header>
@@ -82,7 +86,9 @@ export function OpenInvoice({ doc, words, onChange, shown }: Props) {
           <div>
             <dt>{view.labels.billTo}</dt>
             <dd>
-              <strong>{view.client.name}</strong>, {view.client.lines.slice(1, 3).join(", ")}
+              <bdi>
+                <strong>{view.client.name}</strong>, {view.client.lines.slice(1, 3).join(", ")}
+              </bdi>
             </dd>
           </div>
           <div>
@@ -111,7 +117,9 @@ export function OpenInvoice({ doc, words, onChange, shown }: Props) {
           </div>
         </dl>
 
-        <h1>{view.subject}</h1>
+        <h1>
+          <bdi>{view.subject}</bdi>
+        </h1>
 
         <div className="open-table" role="table" aria-label={words.t("Line items")}>
           <div role="rowgroup">
@@ -131,10 +139,14 @@ export function OpenInvoice({ doc, words, onChange, shown }: Props) {
               return (
                 <div key={item.id} className="open-row" role="row" data-shown={shown === item.id || undefined}>
                   <span role="cell" className="open-what">
-                    <strong>{line.description}</strong>
-                    <small>{line.details}</small>
+                    <strong>
+                      <bdi>{line.description}</bdi>
+                    </strong>
+                    <small>
+                      <bdi>{line.details}</bdi>
+                    </small>
                   </span>
-                  <span role="cell" className="open-quantity">
+                  <span role="cell" className="open-quantity fits">
                     <button type="button" className="open-step" aria-label={t("One less: {line}", { line: line.description })} onClick={() => count(item, -1)}>
                       <Minus size={18} strokeWidth={2} aria-hidden="true" />
                     </button>
@@ -143,10 +155,10 @@ export function OpenInvoice({ doc, words, onChange, shown }: Props) {
                       <Plus size={18} strokeWidth={2} aria-hidden="true" />
                     </button>
                   </span>
-                  <span role="cell" className="open-price">
+                  <span role="cell" className="open-price fits">
                     <TypedNumber className="open-number" field="unitPrice" value={item.unitPrice} shown={line.plainPrice} label={t("Price: {line}", { line: line.description })} format={format} onChange={(unitPrice) => setLine(item.id, { unitPrice })} />
                   </span>
-                  <span role="cell" className="open-amount">
+                  <span role="cell" className="open-amount fits">
                     <Rolling value={line.plainAmount} />
                   </span>
                 </div>
@@ -184,7 +196,7 @@ export function OpenInvoice({ doc, words, onChange, shown }: Props) {
           <dl className="open-sums">
             <div>
               <dt>{words.t("Subtotal")}</dt>
-              <dd>
+              <dd className="fits">
                 <Rolling value={plain(totals.subtotal)} />
               </dd>
             </div>
@@ -194,7 +206,7 @@ export function OpenInvoice({ doc, words, onChange, shown }: Props) {
                 <TypedNumber className="open-number open-percent" field="tax" value={tax.rate} shown={formatPercent(parseDecimal(tax.rate) ?? ZERO, format).replace("%", "")} label={t("Tax in percent")} onChange={(rate) => onChange({ ...doc, taxes: [{ ...tax, rate }] })} />
                 <span aria-hidden="true">%</span>
               </dt>
-              <dd>
+              <dd className="fits">
                 <Rolling value={plain(totals.taxTotal)} />
               </dd>
             </div>
@@ -209,7 +221,7 @@ export function OpenInvoice({ doc, words, onChange, shown }: Props) {
                   ))}
                 </ShortSelect>
               </dt>
-              <dd style={{ "--letters": view.total.length } as CSSProperties}>
+              <dd>
                 <Rolling value={view.total} />
               </dd>
             </div>

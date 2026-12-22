@@ -71,6 +71,11 @@ export function registerFonts(base: string): void {
   for (const [name, part] of [["Be Vietnam Pro", "latin"], ["Be Vietnam Pro Ext", "latin-ext"], ["Be Vietnam Pro Vi", "vietnamese"]]) {
     family(name, { 400: `be-vietnam-pro-${part}-400-normal`, 500: `be-vietnam-pro-${part}-500-normal`, 600: `be-vietnam-pro-${part}-600-normal` });
   }
-  // No dictionary hyphenation (it mangles names). Long unbroken strings may still wrap.
-  Font.registerHyphenationCallback((word) => (word.length > 24 ? Array.from(word) : [word]));
+  // No dictionary hyphenation (it mangles names). A very long word may still break anywhere. In a web address or
+  // a number that happens without a hyphen, which would look like a part of it.
+  Font.registerHyphenationCallback((word) => {
+    if (word.length <= 24) return [word];
+    const code = /[\d@/:_=&?#]|\.\w/.test(word);
+    return Array.from(word, (letter) => (code ? { string: letter, hyphen: null } : letter));
+  });
 }

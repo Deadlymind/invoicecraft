@@ -16,11 +16,15 @@ export function LetterSheet({ view, letter, date, className = "" }: { view: DocV
     <div className={`paper ${className}`} dir="ltr">
       <Sheet view={view}>
         <Logo src={view.logo} maxHeight={52} maxWidth={170} />
-        <div style={{ ...heading, marginTop: view.logo ? pt(8) : 0, marginBottom: pt(2) }}>{view.business.name}</div>
+        <div style={{ ...heading, marginTop: view.logo ? pt(8) : 0, marginBottom: pt(2) }}>
+          <bdi>{view.business.name}</bdi>
+        </div>
         <Lines lines={view.business.lines} style={quiet} />
         <div style={{ display: "flex", justifyContent: "space-between", gap: pt(24), marginTop: pt(34), borderTop: ledger ? `${pt(1.2)} solid ${ink}` : undefined, paddingTop: ledger ? pt(9) : 0 }}>
           <div>
-            <div style={{ fontWeight: 600, fontSize: pt(10.5), color: ink }}>{view.client.name}</div>
+            <div style={{ fontWeight: 600, fontSize: pt(10.5), color: ink }}>
+              <bdi>{view.client.name}</bdi>
+            </div>
             <Lines lines={view.client.lines} style={{ ...quiet, fontSize: pt(9) }} />
           </div>
           <div style={{ color: ink, flex: "none" }}>{date}</div>

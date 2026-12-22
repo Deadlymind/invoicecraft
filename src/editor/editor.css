@@ -431,9 +431,13 @@
   padding-top: 0;
 }
 .flow {
+  text-align: left;
   --paper-display: var(--display);
   padding: 8px 16px 16px;
   background: var(--sheet);
+}
+.flow[dir="rtl"] {
+  text-align: right;
 }
 .flow .paper-region {
   padding-block: 12px;
@@ -528,10 +532,10 @@
 }
 .flow-line {
   display: grid;
-  /* The amounts take at least the same room, so that the fields and the menus of all lines stand under each other. */
-  grid-template-columns: auto minmax(0, 1fr) minmax(86px, auto);
+  /* Price and amount share the room, so that those of all lines stand under each other. */
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
-  gap: 8px 12px;
+  gap: 8px;
   padding-block: 10px 12px;
   border-bottom: 1px solid var(--hair);
 }
@@ -567,10 +571,16 @@
   border-radius: 0;
   text-align: center;
 }
+/* The field grows with the quantity up to a limit, and from there on the quantity shrinks. */
 .flow-count .flow-number {
-  width: 56px;
+  width: clamp(46px, calc(var(--breadth) * 1em + 8px), 92px);
+  padding: 0 4px;
+  font-size: min(1em, calc(84px / var(--breadth)));
 }
 .flow-price {
+  --beside: 16px;
+}
+.flow-price .flow-number {
   width: 100%;
   border-bottom: 1.5px solid var(--field);
   text-align: right;
@@ -604,6 +614,11 @@
   font-size: 1rem;
   color: inherit;
 }
+.flow-sums dd {
+  flex: 1;
+  min-width: 0;
+  text-align: end;
+}
 .flow-sums :is(.flow-total, .flow-balance) {
   border-top: 1.5px solid var(--ink);
   font-weight: 700;
@@ -629,15 +644,17 @@
 }
 .phone-total {
   display: grid;
+  flex: 1;
   min-width: 0;
   line-height: 1.2;
+  container-type: inline-size;
 }
 .phone-total > span:first-child {
   font-size: 0.88rem;
   color: var(--muted);
 }
 .phone-total .rolling {
-  font: 700 1.3rem/1.15 var(--display);
+  font: 700 min(1.3rem, calc(100cqi / var(--breadth))) / 1.15 var(--display);
 }
 @media (max-width: 860px) {
   .editor-bar > .wrap {

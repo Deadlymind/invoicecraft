@@ -7,7 +7,7 @@ import { todayIso } from "@/lib/dates";
 import { nextDocumentNumber } from "@/lib/defaults";
 import { newId } from "@/lib/ids";
 import { sampleDocument, sampleYear } from "@/lib/sample";
-import { getDocument, getDocuments, lastDocument, newDocument } from "@/lib/store";
+import { documentsAreStored, getDocument, getDocuments, lastDocument, newDocument } from "@/lib/store";
 import type { InvoiceDocument } from "@/lib/types";
 import { Editor, type Extra } from "./Editor";
 
@@ -29,7 +29,7 @@ function openExample(): Opened {
 function openDocument(id: string | null, kind: string | null, sample: string | null): Opened | null {
   if (id) {
     const doc = getDocument(id);
-    return doc ? { doc, stored: true, example: false } : null;
+    return doc ? { doc, stored: documentsAreStored(), example: false } : null;
   }
   if (sample) {
     const doc = sampleYear(todayIso()).find((entry) => entry.id === sample);
@@ -37,7 +37,7 @@ function openDocument(id: string | null, kind: string | null, sample: string | n
   }
   if (kind === "invoice" || kind === "quote" || kind === "proforma") return { doc: newDocument(kind), stored: false, example: false };
   const last = kind ? undefined : lastDocument();
-  return last ? { doc: last, stored: true, example: false } : openExample();
+  return last ? { doc: last, stored: documentsAreStored(), example: false } : openExample();
 }
 
 const EXTRAS: readonly Extra[] = ["formats", "reminder", "e-invoice"];

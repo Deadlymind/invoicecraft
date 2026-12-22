@@ -17,7 +17,9 @@ import { loadWords, type Words } from "@/lib/words";
 
 /** Shows why something could not be stored, in the words of the app. */
 export function sayWhy(error: unknown, otherwise: string): void {
-  toast.error(t(error instanceof StorageError ? error.message : otherwise));
+  const known = error instanceof StorageError;
+  // One message at a time, however often it goes wrong.
+  toast.error(t(known ? error.message : otherwise), { id: "trouble", description: known && error.advice ? t(error.advice) : undefined });
 }
 
 /** The words a document is printed in. Without a connection it may have to be the language of the app. */

@@ -35,7 +35,7 @@ export function Look({ doc, view, edits: { set } }: { doc: InvoiceDocument; view
   );
 }
 
-export function Colours({ value, onChange }: { value: string; onChange: (color: string, step?: string) => void }) {
+function Colours({ value, onChange }: { value: string; onChange: (color: string, step?: string) => void }) {
   // What is typed only counts once it is a whole colour.
   const [typed, setTyped] = useState<string | null>(null);
   return (

@@ -49,7 +49,26 @@ describe("the documents in this browser", () => {
     store.saveDocument(own());
     room = 10;
     expect(() => store.saveDocument(own({ number: "changed" }))).toThrow("Browser storage is full.");
-    expect(store.getDocument("one")?.number).toBe("INV-0042");
+    // What was typed stays until the page is closed, and what was stored before is still there.
+    expect(store.getDocument("one")?.number).toBe("changed");
+    expect(store.documentsAreStored()).toBe(false);
+    expect((await visit()).getDocument("one")?.number).toBe("INV-0042");
+  });
+  test("are stored after all as soon as there is room again", async () => {
+    const store = await visit();
+    room = 10;
+    expect(() => store.saveDocument(own())).toThrow();
+    room = Infinity;
+    store.saveDocument(own({ id: "two" }));
+    expect(store.documentsAreStored()).toBe(true);
+    expect((await visit()).getDocuments()).toHaveLength(2);
+  });
+  test("a file that does not fit changes nothing", async () => {
+    const store = await visit();
+    store.saveDocument(own());
+    room = 10;
+    expect(() => store.importDocuments([own({ id: "two" })])).toThrow("Browser storage is full.");
+    expect(store.getDocuments()).toHaveLength(1);
   });
   test("are not lost to a broken entry", async () => {
     kept.set(KEY, JSON.stringify([own(), 7, null, { hello: "world" }]));

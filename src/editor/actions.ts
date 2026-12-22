@@ -71,9 +71,13 @@ export function useActions({ doc, flush, onReminder, onEInvoice, onFormats }: Op
         icon: Trash2,
         run: () => {
           flush();
-          const back = deleteDocument(doc.id);
-          router.push("/app/");
-          toast.success(t("Deleted {document}", { document: `${t(docTypeLabel(doc.type))} ${doc.number}`.trim() }), { action: { label: t("Undo"), onClick: back } });
+          try {
+            const back = deleteDocument(doc.id);
+            router.push("/app/");
+            toast.success(t("Deleted {document}", { document: `${t(docTypeLabel(doc.type))} ${doc.number}`.trim() }), { action: { label: t("Undo"), onClick: back } });
+          } catch (error) {
+            sayWhy(error, "Could not save the document.");
+          }
         },
       },
     };

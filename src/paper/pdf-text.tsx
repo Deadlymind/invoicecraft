@@ -13,7 +13,7 @@ const COVERED =
 /** Hebrew, Arabic and their neighbours are written from right to left. */
 const LEFTWARDS = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/;
 
-export const isCovered = (text: string): boolean => COVERED.test(text);
+const isCovered = (text: string): boolean => COVERED.test(text);
 
 const SCALE = 4; // 288 dpi at the PDF's 72 points per inch
 
@@ -59,7 +59,9 @@ function drawLines(text: string, style: Style, limit: number) {
   ctx.font = font;
   const measure = (part: string) => ctx.measureText(part).width;
   const leftwards = LEFTWARDS.test(text);
-  const alignSelf = style.textAlign === "center" ? "center" : leftwards || style.textAlign === "right" ? "flex-end" : "flex-start";
+  // Where the style says nothing, the writing direction decides.
+  const side = style.textAlign ?? (leftwards ? "right" : "left");
+  const alignSelf = side === "center" ? "center" : side === "right" ? "flex-end" : "flex-start";
   return wrap(text, Math.max(1, limit * SCALE - 4), measure).map((line, i) => {
     const width = Math.ceil(measure(line)) + 4;
     const height = Math.ceil(size * SCALE * (leftwards ? 1.85 : 1.52));

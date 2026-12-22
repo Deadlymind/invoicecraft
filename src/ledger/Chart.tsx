@@ -63,7 +63,8 @@ export function Months({ months, currency, picked, onPick }: Props) {
   const [at, setAt] = useState<number | null>(null);
   const scale = scaleFor(Math.max(...months.map((month) => month.invoiced.toNumber())));
   const top = scale[scale.length - 1];
-  const tick = new Intl.NumberFormat(lang, { notation: "compact", maximumFractionDigits: 1 });
+  // "2K" up to thousands of billions, and beyond that "2E16", which still fits beside the chart.
+  const tick = new Intl.NumberFormat(lang, { notation: top < 1e15 ? "compact" : "scientific", maximumFractionDigits: 1 });
   const shown = at === null ? null : months[at];
   return (
     <figure className="months" translate="no" aria-label={t("Invoiced by month")}>

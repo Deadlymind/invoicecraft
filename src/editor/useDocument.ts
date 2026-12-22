@@ -20,7 +20,7 @@ export function useDocument(initial: InvoiceDocument, stored: boolean) {
   const [kept, setKept] = useState<InvoiceDocument | null>(stored ? initial : null);
   const [failed, setFailed] = useState(false);
   // For everything that happens outside of a render: a timer, leaving the page, another tab.
-  const now = useRef({ doc, kept, stamp: initial.updatedAt });
+  const now = useRef({ doc, kept, stamp: initial.updatedAt, failed: false });
 
   /** Writes what has not been written yet. `always` also keeps an untouched document. */
   const flush = useCallback(
@@ -29,7 +29,7 @@ export function useDocument(initial: InvoiceDocument, stored: boolean) {
       if (doc === kept || (kept === null && doc === initial && !always)) return true;
       try {
         const saved = saveDocument(doc);
-        now.current = { doc, kept: doc, stamp: saved.updatedAt };
+        now.current = { doc, kept: doc, stamp: saved.updatedAt, failed: false };
         setKept(doc);
         setFailed(false);
         // From now on a reload finds this document again.
@@ -37,8 +37,10 @@ export function useDocument(initial: InvoiceDocument, stored: boolean) {
         if (`${location.pathname}${location.search}` !== address && location.pathname.startsWith("/editor")) window.history.replaceState(null, "", address);
         return true;
       } catch (error) {
+        // Said once. After that the line under the title says it, and not a message with every letter.
+        if (always || !now.current.failed) sayWhy(error, "Could not save the document.");
+        now.current.failed = true;
         setFailed(true);
-        sayWhy(error, "Could not save the document.");
         return false;
       }
     },
@@ -70,7 +72,7 @@ export function useDocument(initial: InvoiceDocument, stored: boolean) {
       subscribe(() => {
         const theirs = getDocument(initial.id);
         if (!theirs || theirs.updatedAt === now.current.stamp || now.current.doc !== now.current.kept) return;
-        now.current = { doc: theirs, kept: theirs, stamp: theirs.updatedAt };
+        now.current = { doc: theirs, kept: theirs, stamp: theirs.updatedAt, failed: false };
         setKept(theirs);
         reset(theirs);
       }),

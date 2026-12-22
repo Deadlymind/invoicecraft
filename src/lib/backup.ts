@@ -21,7 +21,7 @@ export interface BackupNote {
   at: string;
 }
 
-export function changedSince(documents: readonly InvoiceDocument[], at: string): number {
+function changedSince(documents: readonly InvoiceDocument[], at: string): number {
   return at ? documents.filter((doc) => doc.updatedAt > at).length : documents.length;
 }
 

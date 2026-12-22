@@ -1,9 +1,11 @@
 // What people do with InvoiceCraft: write, change, undo, download, find it again.
 import { readFileSync } from "node:fs";
 import { type Download, expect, type Locator, type Page, test } from "@playwright/test";
+import { breadth } from "../src/paper/measure";
+import { cut } from "./fits";
 import { openReader, readCode, readPdf } from "./pdf";
 import { png } from "./samples";
-import { overflow, report, settle, shoot, sizes, watch } from "./site";
+import { nameOf, overflow, report, settle, shoot, sizes, watch } from "./site";
 
 const paper = (page: Page) => page.locator(".book-paper");
 const field = (within: Locator, name: string) => within.getByRole("textbox", { name, exact: true });
@@ -29,6 +31,7 @@ async function readFile(page: Page, file: Download, picture?: string): Promise<A
   if (picture) await shoot(reader, picture, true);
   await reader.close();
   await page.bringToFront();
+  expect(pdf.clashes).toEqual([]);
   return pdf;
 }
 
@@ -197,6 +200,7 @@ test("every part of the paper opens its fields where it was clicked", async ({ p
   await expect(sheet.locator(".doc-code")).toBeVisible();
   await account.fill("DE89 3704 0044 0532 0130 01");
   await expect(payment.getByText("This IBAN does not add up. One character is wrong or two are swapped.")).toBeVisible();
+  await expect(payment.getByText("The payment code appears as soon as the account number is right.")).toBeVisible();
   await expect(sheet.locator(".doc-code")).toHaveCount(0);
   await shoot(page, "invoicecraft-panel-payment");
   await account.fill("de89370400440532013000");
@@ -346,6 +350,43 @@ test("a long invoice goes over several pages and prints without the interface", 
   await shoot(page, "invoicecraft-print", true);
 });
 
+test("very long names and sums keep to their places", async ({ page }) => {
+  const problems = watch(page);
+  await ownDocument(page);
+  await page.evaluate((name) => {
+    const [doc] = JSON.parse(localStorage.getItem("invoicecraft.documents.v1") ?? "[]");
+    Object.assign(doc, { number: "INV-2026-000000000042", reference: "Order of the housekeeper from last Tuesday 2026/771", amountPaid: "12345678901.23", status: "sent" });
+    doc.business.name = name;
+    doc.client.name = name;
+    doc.payment.accountHolder = name;
+    doc.items = doc.items.map((item: object) => ({ ...item, unit: "evenings", quantity: "12345.6789", unitPrice: "9999999999.99", discount: "12.5" }));
+    localStorage.setItem("invoicecraft.documents.v1", JSON.stringify([doc]));
+  }, "The Honourable Company of Clock and Watch Repairers of Ballytock and the Surrounding Villages");
+  await page.reload();
+  await settle(page);
+  const designs = page.getByRole("radiogroup", { name: "Design" });
+  for (const design of ["Modern", "Classic", "Minimal", "Ledger"]) {
+    await designs.locator(".design", { hasText: design }).click();
+    await expect(paper(page).locator(".doc-sheet")).toHaveAttribute("data-design", design.toLowerCase());
+    expect(await cut(page, ".book-paper .doc-sheet"), design).toEqual([]);
+    await readFile(page, await download(page, () => page.getByRole("button", { name: "Download PDF" }).click()), `invoicecraft-pdf-long-${design.toLowerCase()}`);
+  }
+  await shoot(page, "invoicecraft-editor-long");
+  await open(page, "/app/");
+  expect(await overflow(page)).toEqual([]);
+  await shoot(page, "invoicecraft-ledger-long");
+  // The same on the smallest phones.
+  await page.setViewportSize({ width: 360, height: 740 });
+  await open(page, "/app/");
+  expect(await overflow(page)).toEqual([]);
+  await shoot(page, "invoicecraft-small-ledger-long");
+  await open(page, "/editor/");
+  expect(await overflow(page)).toEqual([]);
+  expect(await cut(page, ".flow, .phone-bar")).toEqual([]);
+  await shoot(page, "invoicecraft-small-editor-long", true);
+  expect(problems).toEqual([]);
+});
+
 test("a document that is not there leads back to the others", async ({ page }) => {
   await open(page, "/editor/?id=nowhere");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Document not found");
@@ -441,7 +482,7 @@ test("a backup goes out and comes back", async ({ page }) => {
 test("everything can be deleted again", async ({ page }) => {
   await open(page, "/privacy/");
   const clear = page.getByRole("button", { name: "Clear saved work" });
-  await expect(page.getByText("Nothing is saved in this browser yet.")).toBeVisible();
+  await expect(page.getByText("Nothing is saved in this browser.")).toBeVisible();
   await expect(clear).toBeDisabled();
   await ownDocument(page);
   await open(page, "/privacy/");
@@ -595,7 +636,49 @@ test("figures are equally wide, so that sums stand under each other", async ({ p
   });
   expect(widths).toHaveLength(30);
   expect(new Set(widths).size).toBe(1);
+  // Long amounts are set smaller by a reckoning that knows no font. No font may be wider than it says.
+  const amounts = ["0123456789", "€1,234,567.89", "CHF 1’234.50", "-12 345,67 zł", "88.888.888,88 €", "₹12,34,567.00"];
+  const real = await page.evaluate((amounts) => {
+    const pen = document.createElement("canvas").getContext("2d");
+    if (!pen) throw new Error("no canvas");
+    const width = (amount: string, weight: number, family: string) => {
+      pen.font = `${weight} 100px ${getComputedStyle(document.documentElement).getPropertyValue(family)}`;
+      return pen.measureText(amount).width / 100;
+    };
+    return amounts.map((amount) => Math.max(width(amount, 700, "--display"), width(amount, 600, "--figures")));
+  }, amounts);
+  report("invoicecraft-breadth", amounts.map((amount, i) => ({ amount, real: real[i], reckoned: breadth(amount) })));
+  for (const [i, amount] of amounts.entries()) expect(real[i], amount).toBeLessThanOrEqual(breadth(amount) + 0.03);
   // And the ledger on this page really uses them.
   const amount = page.locator(".year .rows .money").nth(5);
   expect(await amount.evaluate((cell) => getComputedStyle(cell).fontFamily)).toMatch(/^"?Figures/);
 });
+
+/* Every size and direction ---------------------------------------------- */
+
+const pages = ["/", "/app/", "/editor/"];
+for (const [name, view] of Object.entries({ narrow: { width: 1024, height: 768 }, small: { width: 360, height: 740 } })) {
+  test(`nothing is cut in a ${name} window`, async ({ page }) => {
+    await page.setViewportSize(view);
+    for (const route of pages) {
+      await open(page, route);
+      expect(await overflow(page), route).toEqual([]);
+      expect(await cut(page, ".open-sheet, .doc-sheet, .flow, .phone-bar"), route).toEqual([]);
+      await shoot(page, `invoicecraft-${name}-${nameOf(route)}`, true);
+    }
+  });
+}
+for (const lang of ["de", "ar"]) {
+  test(`nothing is cut in ${lang === "de" ? "German" : "Arabic"}`, async ({ page }) => {
+    for (const [size, view] of Object.entries({ desktop: sizes.desktop, phone: sizes.phone })) {
+      await page.setViewportSize(view);
+      for (const route of pages) {
+        await open(page, `${route}?lang=${lang}`);
+        await expect(page.locator("html")).toHaveAttribute("lang", lang);
+        expect(await overflow(page), route).toEqual([]);
+        expect(await cut(page, ".open-sheet, .doc-sheet, .flow, .phone-bar"), route).toEqual([]);
+        await shoot(page, `invoicecraft-${lang}-${size}-${nameOf(route)}`, true);
+      }
+    }
+  });
+}

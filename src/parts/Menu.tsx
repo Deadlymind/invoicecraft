@@ -9,7 +9,7 @@ const CloseMenu = createContext<() => void>(() => undefined);
 const GAP = 6;
 
 /** Puts a pop-up next to its button and keeps it inside the window. */
-export function placeBeside(popup: HTMLElement, button: HTMLElement): void {
+function placeBeside(popup: HTMLElement, button: HTMLElement): void {
   const at = button.getBoundingClientRect();
   const { offsetWidth: width, offsetHeight: height } = popup;
   const leftwards = document.documentElement.dir === "rtl";

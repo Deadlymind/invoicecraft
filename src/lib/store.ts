@@ -25,7 +25,14 @@ let profileCache: { saved: boolean; profile: Profile } | null = null;
 let backupCache: BackupState | null = null;
 const listeners = new Set<() => void>();
 
-export class StorageError extends Error {}
+/** Something could not be stored. `advice` says what to do about it. */
+export class StorageError extends Error {
+  readonly advice: string;
+  constructor(message: string, advice = "") {
+    super(message);
+    this.advice = advice;
+  }
+}
 
 function emit() {
   for (const l of listeners) l();
@@ -59,13 +66,9 @@ function write(key: string, value: unknown) {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
   } catch (err) {
-    const quota =
-      err instanceof DOMException && (err.name === "QuotaExceededError" || err.name === "NS_ERROR_DOM_QUOTA_REACHED");
-    throw new StorageError(
-      quota
-        ? "Browser storage is full. Try removing old documents or using a smaller logo."
-        : "Could not save to browser storage.",
-    );
+    const quota = err instanceof DOMException && (err.name === "QuotaExceededError" || err.name === "NS_ERROR_DOM_QUOTA_REACHED");
+    if (quota) throw new StorageError("Browser storage is full. Try removing old documents or using a smaller logo.");
+    throw new StorageError("Could not save to browser storage.", "Download your document before you close this page, or allow this site to store data in the settings of your browser.");
   }
 }
 
@@ -117,9 +120,23 @@ export function lastDocument(): InvoiceDocument | undefined {
   return getDocuments().reduce<InvoiceDocument | undefined>((last, doc) => (!last || doc.updatedAt > last.updatedAt ? doc : last), undefined);
 }
 
-function commitDocs(next: InvoiceDocument[]) {
-  write(DOCS_KEY, next);
-  saveMarkers(DOCS_KEY, next.map((doc) => ({ id: doc.id, updatedAt: doc.updatedAt, fields: markers(doc) })));
+/** False while the newest state of a document is only in memory, because the browser did not store it. */
+let stored = true;
+export const documentsAreStored = (): boolean => stored;
+
+function commitDocs(next: InvoiceDocument[], keep = false) {
+  try {
+    write(DOCS_KEY, next);
+    saveMarkers(DOCS_KEY, next.map((doc) => ({ id: doc.id, updatedAt: doc.updatedAt, fields: markers(doc) })));
+    stored = true;
+  } catch (error) {
+    if (!keep) throw error;
+    // Nothing typed may be lost on the way to another page. It is here until the last tab is closed.
+    stored = false;
+    docsCache = next;
+    emit();
+    throw error;
+  }
   docsCache = next;
   emit();
 }
@@ -128,7 +145,7 @@ export function saveDocument(doc: InvoiceDocument): InvoiceDocument {
   const saved = { ...doc, updatedAt: new Date().toISOString() };
   const docs = getDocuments();
   const idx = docs.findIndex((d) => d.id === doc.id);
-  commitDocs(idx === -1 ? [saved, ...docs] : docs.map((d, i) => (i === idx ? saved : d)));
+  commitDocs(idx === -1 ? [saved, ...docs] : docs.map((d, i) => (i === idx ? saved : d)), true);
   return saved;
 }
 
@@ -177,13 +194,6 @@ export function setDocumentStatus(id: string, status: DocumentStatus): () => voi
     const now = getDocument(id);
     if (now) saveDocument({ ...now, status: before.status, paidOn: before.paidOn });
   };
-}
-
-/** Notes that a reminder was written today. */
-export function noteReminder(id: string): void {
-  const doc = getDocument(id);
-  const today = todayIso();
-  if (doc && !doc.reminders.includes(today)) saveDocument({ ...doc, reminders: [...doc.reminders, today] });
 }
 
 export interface ImportResult {
@@ -295,7 +305,7 @@ export function saveProfileFromDocument(doc: InvoiceDocument) {
 /* Backups and clearing                                                */
 /* ------------------------------------------------------------------ */
 
-export function getBackupState(): BackupState {
+function getBackupState(): BackupState {
   if (typeof window === "undefined") return NO_BACKUP;
   if (backupCache === null) {
     const raw = read(BACKUP_KEY);

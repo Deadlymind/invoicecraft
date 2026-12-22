@@ -1,3 +1,9 @@
+import type { CSSProperties } from "react";
+import { breadth } from "@/paper/measure";
+
+/** How wide a number is, in parts of its size. The style sheet makes a long one smaller with it: see .fits. */
+export const breadthOf = (number: string) => ({ "--breadth": Math.max(0.68, breadth(number)).toFixed(2) }) as CSSProperties;
+
 const DIGITS = "0\n1\n2\n3\n4\n5\n6\n7\n8\n9";
 
 /**
@@ -7,7 +13,7 @@ const DIGITS = "0\n1\n2\n3\n4\n5\n6\n7\n8\n9";
 export function Rolling({ value, className = "" }: { value: string; className?: string }) {
   const letters = Array.from(value);
   return (
-    <span className={`rolling ${className}`} dir="ltr" translate="no">
+    <span className={`rolling ${className}`} style={breadthOf(value)} dir="ltr" translate="no">
       <span className="visually-hidden">{value}</span>
       <span className="rolling-face" aria-hidden="true">
         {letters.map((letter, i) => {
@@ -15,7 +21,7 @@ export function Rolling({ value, className = "" }: { value: string; className?: 
           if (!/^\d$/.test(letter)) return <span key={`${place}${letter}`}>{letter}</span>;
           return (
             <span key={place} className="reel">
-              <span style={{ "--digit": letter } as React.CSSProperties}>{DIGITS}</span>
+              <span style={{ "--digit": letter } as CSSProperties}>{DIGITS}</span>
             </span>
           );
         })}

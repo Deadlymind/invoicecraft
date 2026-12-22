@@ -24,6 +24,26 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 
 const Missing = ({ children }: { children: string }) => <span className="flow-missing">{children}</span>;
 
+/** A name with the start of its address. The sheet has all of it. */
+function Who({ party, missing }: { party: DocView["client"]; missing: string }) {
+  return (
+    <>
+      {party.name ? (
+        <strong>
+          <bdi>{party.name}</bdi>
+        </strong>
+      ) : (
+        <Missing>{missing}</Missing>
+      )}
+      {party.lines.length > 0 && (
+        <small>
+          <bdi>{party.lines.slice(0, 3).join(", ")}</bdi>
+        </small>
+      )}
+    </>
+  );
+}
+
 /**
  * The document on a phone. A sheet of A4 is unreadable there, so its parts run below each other in large type
  * and open the same fields. The sheet itself is one tap away.
@@ -53,14 +73,12 @@ export function Flow({ view }: { view: DocView }) {
         <Row label={view.copy.from}>
           {/* eslint-disable-next-line @next/next/no-img-element -- a small picture from the browser's own storage */}
           {view.logo && <img src={view.logo} alt="" className="flow-logo" />}
-          {view.business.name ? <strong>{view.business.name}</strong> : <Missing>{t("Your name or company")}</Missing>}
-          {view.business.lines.length > 0 && <small>{view.business.lines.slice(0, 3).join(", ")}</small>}
+          <Who party={view.business} missing={t("Your name or company")} />
         </Row>
       </Region>
       <Region part="client" label={t("Edit the client")}>
         <Row label={view.labels.billTo}>
-          {view.client.name ? <strong>{view.client.name}</strong> : <Missing>{t("Who is it for?")}</Missing>}
-          {view.client.lines.length > 0 && <small>{view.client.lines.slice(0, 3).join(", ")}</small>}
+          <Who party={view.client} missing={t("Who is it for?")} />
         </Row>
       </Region>
 
@@ -83,7 +101,7 @@ export function Flow({ view }: { view: DocView }) {
           {view.summary.map((row) => (
             <div key={row.key} className={`flow-${row.kind}`}>
               <dt>{row.label}</dt>
-              <dd>
+              <dd className="fits">
                 <Rolling value={row.kind === "total" || row.kind === "balance" ? row.value : row.plain} />
               </dd>
             </div>
@@ -166,8 +184,10 @@ function FlowLine({ item, index, view }: { item: LineItem; index: number; view: 
           <Plus size={18} strokeWidth={2} aria-hidden="true" />
         </button>
       </div>
-      <TypedNumber className="flow-number flow-price" field="unitPrice" format={format} value={item.unitPrice} shown={item.unitPrice.trim() ? shown.plainPrice : ""} placeholder="0" label={t("Price of line {line}", place)} onChange={(unitPrice) => set({ unitPrice }, "unitPrice")} />
-      <div className="flow-amount">
+      <div className="flow-price fits">
+        <TypedNumber className="flow-number" field="unitPrice" format={format} value={item.unitPrice} shown={item.unitPrice.trim() ? shown.plainPrice : ""} placeholder="0" label={t("Price of line {line}", place)} onChange={(unitPrice) => set({ unitPrice }, "unitPrice")} />
+      </div>
+      <div className="flow-amount fits">
         <Rolling value={shown.plainAmount} />
         {shown.discount && <small>−{shown.discount}</small>}
       </div>
