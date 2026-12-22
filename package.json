@@ -5,13 +5,14 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "postbuild": "node scripts/fix-export.mjs && node scripts/social.mjs",
+    "postbuild": "node scripts/fix-export.mjs && node scripts/social.mjs && node scripts/offline.mjs",
     "start": "npx serve@latest out",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit",
-    "test": "tsx scripts/self-test.ts",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run src",
     "pdf:sample": "tsx scripts/pdf-check.tsx",
-    "check": "npm run lint && npm run typecheck && npm test && npm run build"
+    "check": "npm run lint && npm run typecheck && npm test && npm run build",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@react-pdf/renderer": "^4.9.2",
@@ -27,8 +28,10 @@
     "sonner": "^2.0.8"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
+    "@types/node": "26.6.12",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
@@ -37,6 +40,7 @@
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.16",
     "tw-animate-css": "^1.5.0",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "5.1.2"
   }
 }
