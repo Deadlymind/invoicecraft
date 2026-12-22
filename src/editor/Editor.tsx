@@ -143,7 +143,7 @@ export function Editor({ initial, stored, example, start }: Props) {
   };
 
   const [callbacks] = useState(() => ({ reminder: () => setExtra("reminder"), eInvoice: () => setExtra("e-invoice"), formats: () => setExtra("formats") }));
-  const actions = useActions({ doc, flush, onReminder: callbacks.reminder, onEInvoice: callbacks.eInvoice, onFormats: callbacks.formats });
+  const actions = useActions({ doc, example, flush, onReminder: callbacks.reminder, onEInvoice: callbacks.eInvoice, onFormats: callbacks.formats });
   const menu = menuOf(doc, entry, actions).filter((action) => action?.id !== "delete" || state !== "untouched");
   const next = nextSteps(doc, entry, actions);
   useCommands([
@@ -151,6 +151,11 @@ export function Editor({ initial, stored, example, start }: Props) {
     { id: "redo", title: t("Redo"), group: t("Document"), keys: ["mod+shift+z", "mod+y"], run: redo, when: canRedo },
     { id: "add-line", title: t("Add a line"), group: t("Document"), keys: "mod+enter", run: () => addLine() },
     ...asCommands(actions, menu),
+    // The lines of the paper handle these by themselves.
+    { id: "next-line", title: t("Next line, or a new one after the last"), group: t("On the paper"), keys: "enter", when: !phone },
+    { id: "move-line", title: t("Move the line up or down"), group: t("On the paper"), keys: ["alt+up", "alt+down"], when: !phone },
+    { id: "count", title: t("Count a number up or down"), group: t("On the paper"), keys: ["up", "down"], when: !phone },
+    { id: "count-tens", title: t("Count in tens"), group: t("On the paper"), keys: ["shift+up", "shift+down"], when: !phone },
   ]);
 
   const { field } = useIntake({
@@ -339,7 +344,7 @@ export function Editor({ initial, stored, example, start }: Props) {
       {open && (
         <Panel key={open.id} title={TITLES[open.part]} anchor={open.anchor} onClose={() => close(open)}>
           {open.part === "details" && <DetailsPanel doc={printed} edits={edits} />}
-          {open.part === "business" && <BusinessPanel doc={printed} edits={edits} />}
+          {open.part === "business" && <BusinessPanel doc={printed} edits={edits} onDefaults={actions.defaults.run} />}
           {open.part === "client" && <ClientPanel doc={printed} edits={edits} />}
           {open.part === "items" && open.line && <LinePanel doc={printed} edits={edits} id={open.line} onClose={() => close(open)} />}
           {open.part === "totals" && <TotalsPanel doc={printed} edits={edits} />}

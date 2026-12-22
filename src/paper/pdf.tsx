@@ -1,10 +1,10 @@
-import { Document, Image, Page, Path, Svg, View } from "@react-pdf/renderer";
+import { Document, Image, Link, Page, Path, Svg, View } from "@react-pdf/renderer";
 import type { Style } from "@react-pdf/stylesheet";
 import type { ReactNode } from "react";
 import type { Letter } from "@/lib/letter";
 import type { TemplateId } from "@/lib/types";
 import { accentText, onAccent, tint, type DocView } from "@/lib/view-model";
-import { besideLabel, type Columns, columnsOf, fitted, fittedWords, goesOn, sumsWidth } from "./measure";
+import { besideLabel, type Columns, columnsOf, fitted, fittedWords, goesOn, isStacked, sumsWidth } from "./measure";
 import { below, DISPLAY, familyOf, figuresOf } from "./pdf-fonts";
 import { Text, TypeContext } from "./pdf-text";
 import { BORDER, CODE, HAIRLINE, INK, MARGIN, MUTED, PAGE, QUIET, STAMP, STAMP_COLORS, stampSize, TEXT } from "./tokens";
@@ -299,8 +299,10 @@ function Code({ view }: { view: DocView }) {
   );
 }
 
-function Account({ view }: { view: DocView }) {
+/** Without the instructions when these have a place of their own. */
+function Account({ view, short = false }: { view: DocView; short?: boolean }) {
   const small: Style = { fontSize: 8.5, lineHeight: 1.5, textAlign: start(view) };
+  const link = <Text style={{ ...small, marginTop: 3, color: accentText(view.accent) }}>{view.paymentLink}</Text>;
   return (
     <>
       {view.payment.map((entry) => (
@@ -310,12 +312,29 @@ function Account({ view }: { view: DocView }) {
           <Text style={{ ...small, ...(view.code ? { flexShrink: 1 } : rest) }}>{entry.value}</Text>
         </View>
       ))}
-      {view.paymentLink ? <Text style={{ ...small, marginTop: 3, color: accentText(view.accent) }}>{view.paymentLink}</Text> : null}
-      {view.paymentInstructions ? (
+      {view.paymentLink ? (view.paymentAddress ? <Link src={view.paymentAddress}>{link}</Link> : link) : null}
+      {view.paymentInstructions && !short ? (
         <Text limit={view.code ? 165 : 225} style={{ ...small, marginTop: 4, color: MUTED }}>
           {view.paymentInstructions}
         </Text>
       ) : null}
+    </>
+  );
+}
+
+/**
+ * A heading with a text of any length. There is no box around them: only straight on the page can a heading go to the
+ * next one together with its text, of which up to three lines are never torn apart.
+ */
+function Passage({ view, heading, text, style, gap }: { view: DocView; heading: string; text: string; style: Style; gap: number }) {
+  return (
+    <>
+      <View style={{ marginTop: gap }} minPresenceAhead={39}>
+        <Label view={view}>{heading}</Label>
+      </View>
+      <Text limit={480} style={style}>
+        {text}
+      </Text>
     </>
   );
 }
@@ -325,22 +344,22 @@ function Footnotes({ view }: { view: DocView }) {
   if (!hasPayment && !view.notes && !view.terms) return null;
   const small: Style = { fontSize: 8.5, lineHeight: 1.5, textAlign: start(view) };
   const above = hasPayment || view.notes !== "";
-  // Without a box around them. Only straight on the page can a heading go to the next one together with its text,
-  // of which up to three lines are never torn apart.
+  const stacked = isStacked(view);
+  const gap = view.template === "ledger" ? 16 : 18;
   return (
     <>
       {above && (
-        <View wrap={goesOn(view.notes, 8.5, 200) || goesOn(view.paymentInstructions, 8.5, 200)} style={{ flexDirection: across(view), columnGap: 24, marginTop: 26 }}>
+        <View wrap={false} style={{ flexDirection: across(view), columnGap: 24, marginTop: 26 }}>
           {hasPayment && (
             <View style={{ ...rest, flexGrow: 1.35, flexDirection: across(view), columnGap: 14 }}>
               <Code view={view} />
               <View style={rest}>
                 <Label view={view}>{view.copy.payment}</Label>
-                <Account view={view} />
+                <Account view={view} short={stacked} />
               </View>
             </View>
           )}
-          {view.notes ? (
+          {view.notes && !stacked ? (
             <View style={rest}>
               <Label view={view}>{view.copy.notes}</Label>
               <Text limit={200} style={small}>
@@ -350,16 +369,13 @@ function Footnotes({ view }: { view: DocView }) {
           ) : null}
         </View>
       )}
-      {view.terms ? (
-        <>
-          <View style={{ marginTop: (above ? 0 : 26) + (view.template === "ledger" ? 16 : 18) }} minPresenceAhead={39}>
-            <Label view={view}>{view.copy.terms}</Label>
-          </View>
-          <Text limit={480} style={{ ...small, color: MUTED }}>
-            {view.terms}
-          </Text>
-        </>
+      {stacked && view.paymentInstructions ? (
+        <Text limit={480} style={{ ...small, marginTop: 8, color: MUTED }}>
+          {view.paymentInstructions}
+        </Text>
       ) : null}
+      {stacked && view.notes ? <Passage view={view} heading={view.copy.notes} text={view.notes} style={small} gap={gap} /> : null}
+      {view.terms ? <Passage view={view} heading={view.copy.terms} text={view.terms} style={{ ...small, color: MUTED }} gap={(above ? 0 : 26) + gap} /> : null}
     </>
   );
 }

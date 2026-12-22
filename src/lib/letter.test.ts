@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { letterText, reminderLetter, suggestedPayBy, suggestedTone, TONES } from "./letter";
+import { letterText, mailAddress, reminderLetter, suggestedPayBy, suggestedTone, TONES } from "./letter";
 import { openInvoice } from "./sample";
 import { english, wordsFrom } from "./words";
 
@@ -22,6 +22,14 @@ describe("the reminder letter", () => {
   });
   test("asks only for what is still open", () => {
     expect(letterText(reminderLetter({ ...late, amountPaid: "39.36" }, { ...options, tone: "friendly" }))).toContain("€500.00");
+  });
+  test("opens in the mail program, also for several people", () => {
+    const letter = reminderLetter(late, { ...options, tone: "friendly" });
+    const [to, rest] = mailAddress(" accounts@halfpast.example; night+desk@halfpast.example ", letter).split("?");
+    expect(to).toBe("mailto:accounts@halfpast.example,night%2Bdesk@halfpast.example");
+    expect(new URLSearchParams(rest).get("subject")).toBe("A reminder about invoice INV-0042");
+    expect(new URLSearchParams(rest).get("body")).toBe(letterText(letter));
+    expect(mailAddress("", letter)).toMatch(/^mailto:\?subject=/);
   });
   test("works without a contact and without an account", () => {
     const letter = reminderLetter({ ...late, client: { ...late.client, contactName: "" }, payment: { ...late.payment, accountNumber: "" } }, { ...options, tone: "friendly" });

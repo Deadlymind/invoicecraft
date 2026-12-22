@@ -2,6 +2,7 @@
 
 import { t } from "@/i18n";
 import { fileName, save, toast } from "@/kit";
+import { localizedDocument } from "@/lib/builtins";
 import { calendarFile } from "@/lib/calendar";
 import { docTypeLabel } from "@/lib/defaults";
 import { backupName, buildExport, exportName, jsonBlob } from "@/lib/json-io";
@@ -103,14 +104,17 @@ export async function downloadCalendar(doc: InvoiceDocument): Promise<void> {
   const what = `${t(docTypeLabel(doc.type))} ${doc.number}`.trim();
   const amount = formatMoney(computeTotals(doc).balanceDue, doc.currency);
   const title = doc.type === "quote" ? t("{document} is valid until today", { document: what }) : t("{document} is due: {amount}", { document: what, amount });
-  const text = calendarFile(doc, { title, description: [doc.client.name, doc.subject].filter((part) => part.trim()).join("\n") }, new Date());
+  const words = await wordsOf(doc);
+  const text = calendarFile(doc, { title, description: [doc.client.name, localizedDocument(doc, words).subject].filter((part) => part.trim()).join("\n") }, new Date());
   if (!text) {
     toast.error(t("Without a due date there is nothing to put in the calendar."));
     return;
   }
-  save(new Blob([text], { type: "text/calendar;charset=utf-8" }), fileName(`${documentFileName(doc, await wordsOf(doc))}`, "ics"));
+  save(new Blob([text], { type: "text/calendar;charset=utf-8" }), fileName(documentFileName(doc, words), "ics"));
 }
 
 export async function downloadUbl(doc: InvoiceDocument): Promise<void> {
-  save(new Blob([ublInvoice(doc)], { type: "application/xml" }), fileName(documentFileName(doc, await wordsOf(doc)), "xml"));
+  const words = await wordsOf(doc);
+  // Notes and terms say the same as on the paper, in the same language.
+  save(new Blob([ublInvoice(localizedDocument(doc, words))], { type: "application/xml" }), fileName(documentFileName(doc, words), "xml"));
 }

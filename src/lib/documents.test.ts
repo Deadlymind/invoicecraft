@@ -39,6 +39,16 @@ describe("an invoice made from a quotation", () => {
   });
 });
 
+test("what came in on a proforma counts for the invoice made from it, but not for a copy", () => {
+  const proforma: InvoiceDocument = { ...paid, type: "proforma", status: "sent", amountPaid: "100" };
+  const to = (source: InvoiceDocument, type?: "invoice") => copyDocument(source, { type, number: "INV-0001", today: "2026-12-22", profile }).amountPaid;
+  expect(to(proforma, "invoice")).toBe("100");
+  expect(to(proforma)).toBe("");
+  // Marked as paid without an amount, all of it came in.
+  const german = withCurrency({ ...proforma, amountPaid: "" }, { ...proforma.currency, numberFormat: "dot-comma" });
+  expect(to({ ...german, status: "paid" }, "invoice")).toBe("539,36");
+});
+
 describe("the same again next month", () => {
   test("moves both dates and the month in the texts", () => {
     const rent: InvoiceDocument = { ...paid, issueDate: "2026-12-31", dueDate: "2027-01-14", subject: "Rent for December 2026", items: [{ ...paid.items[0], description: "Rent 12/2026", details: "Dec 2026, December 20266, 112/2026" }] };

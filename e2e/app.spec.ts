@@ -76,6 +76,9 @@ test("an example is changed, undone, redone, downloaded and found again", async 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Invoice INV-0042");
   await expect(sheet).toContainText("€539.36");
   await shoot(page, "invoicecraft-editor");
+  // Looking at its PDF does not put the example among the documents of the visitor.
+  await download(page, () => page.getByRole("button", { name: "Download PDF" }).click());
+  await expect(page.getByText("Not saved yet")).toBeVisible();
   expect(await kept(page)).toEqual([]);
 
   const quantity = field(sheet, "Quantity of line 1");
@@ -143,6 +146,13 @@ test("an invoice is written with the keyboard alone", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(panel).toBeVisible();
   await page.keyboard.press("Escape");
+  // The keys of the paper stand in the list, so that they can be found.
+  await page.keyboard.press("?");
+  const keys = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  await expect(keys.getByText("Move the line up or down")).toBeVisible();
+  await shoot(page, "invoicecraft-shortcuts");
+  await page.keyboard.press("Escape");
+  await expect(keys).toBeHidden();
 
   const file = await download(page, () => page.keyboard.press("ControlOrMeta+s"));
   expect((await bytes(file)).subarray(0, 5).toString()).toBe("%PDF-");
@@ -272,6 +282,14 @@ test("design, currency, language and formats change the paper", async ({ page })
   const german = await readFile(page, file);
   expect(german.pages[0]).toContain("Rechnung");
   expect(german.pages[0]).toContain("694,34");
+  // The e-invoice says the same as the paper, in its language. Defaults keep the texts the way they can still be translated.
+  await choose(page, "Download as an e-invoice");
+  const xml = await download(page, () => page.getByRole("dialog", { name: "E-invoice" }).getByRole("button", { name: "Download the e-invoice" }).click());
+  expect((await bytes(xml)).toString()).toContain("Zahlbar innerhalb von 14 Tagen");
+  await sheet.getByRole("button", { name: "Edit your details" }).click();
+  await page.getByRole("dialog", { name: "Your business" }).getByRole("button", { name: "Save as defaults for new documents" }).click();
+  await page.keyboard.press("Escape");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("invoicecraft.profile.v1") ?? "{}").terms)).toContain("Payment is due within 14 days");
 
   // Arabic runs from right to left, on the paper and in the PDF.
   await page.getByRole("button", { name: "Change currency or language" }).click();
@@ -396,6 +414,10 @@ test("not a word is lost when a text is longer than a page", async ({ page }) =>
   const pdf = await readFile(page, await download(page, () => page.getByRole("button", { name: "Download PDF" }).click()), "invoicecraft-pdf-wordy");
   const words = pdf.pages.join("\n");
   expect(["Step", "Note"].flatMap((name) => Array.from({ length: 90 }, (_, i) => `${name} ${i + 1} of 90`).filter((line) => !words.includes(line)))).toEqual([]);
+  // The payment code is still there in one piece, and the headings stand with what they announce.
+  expect(pdf.codes.filter(Boolean)).toHaveLength(1);
+  expect(pdf.pages.find((text) => text.includes("Note 1 of 90"))).toContain("Notes");
+  await shoot(page, "invoicecraft-editor-wordy", true);
 });
 
 test("very long names and sums keep to their places", async ({ page }) => {
@@ -406,7 +428,7 @@ test("very long names and sums keep to their places", async ({ page }) => {
     Object.assign(doc, { number: "INV-2026-000000000042", reference: "Order of the housekeeper from last Tuesday 2026/771", amountPaid: "12345678901.23", status: "sent" });
     doc.business.name = name;
     doc.client.name = name;
-    doc.payment.accountHolder = name;
+    Object.assign(doc.payment, { accountHolder: name, paymentLink: "https://pay.example/the-honourable-company-of-clock-and-watch-repairers/INV-2026-000000000042" });
     doc.items = doc.items.map((item: object) => ({ ...item, unit: "evenings", quantity: "12345.6789", unitPrice: "9999999999.99", discount: "12.5" }));
     localStorage.setItem("invoicecraft.documents.v1", JSON.stringify([doc]));
   }, "The Honourable Company of Clock and Watch Repairers of Ballytock and the Surrounding Villages");
@@ -418,6 +440,7 @@ test("very long names and sums keep to their places", async ({ page }) => {
     await expect(paper(page).locator(".doc-sheet")).toHaveAttribute("data-design", design.toLowerCase());
     expect(await cut(page, ".book-paper .doc-sheet"), design).toEqual([]);
     const pdf = await readFile(page, await download(page, () => page.getByRole("button", { name: "Download PDF" }).click()), `invoicecraft-pdf-long-${design.toLowerCase()}`);
+    expect(pdf.links, design).toEqual(["https://pay.example/the-honourable-company-of-clock-and-watch-repairers/INV-2026-000000000042"]);
     // A heading never stays behind alone at the foot of a page.
     expect(pdf.pages.find((text) => text.includes("Terms & conditions")), design).toContain("Payment is due within 14 days");
   }
@@ -692,6 +715,42 @@ test("the open invoice on the front page is changed with the keyboard and goes a
   await page.getByRole("button", { name: "Open it in the editor" }).click();
   await expect(page).toHaveURL(/\/editor\/\?id=/);
   await expect(paper(page)).toContainText("€583.64");
+  expect(problems).toEqual([]);
+});
+
+test("on a phone the total and the download wait at the lower edge until their place on the paper comes up", async ({ page }) => {
+  const problems = watch(page);
+  // What an ordinary phone shows between the bars of its browser.
+  await page.setViewportSize({ width: 390, height: 664 });
+  await open(page, "/");
+  const sheet = page.locator(".open-sheet");
+  const total = sheet.locator(".open-total");
+  const save = page.getByRole("button", { name: "Download this invoice" });
+  await expect(total).toContainText("€539.36");
+  await sheet.getByRole("button", { name: "One more: Winding the lobby clock" }).click();
+  await expect(total).toContainText("€561.50");
+  for (const part of [total, save]) await expect(part).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await page.waitForTimeout(400);
+  await shoot(page, "invoicecraft-phone-docked");
+
+  const boxOf = async (part: Locator) => {
+    const box = await part.boundingBox();
+    if (!box) throw new Error("not on the page");
+    return { ...box, bottom: box.y + box.height };
+  };
+  // What the app has to say stands above them.
+  await download(page, () => save.click());
+  await expect(page.locator(".k-toast")).toBeVisible();
+  await page.waitForTimeout(400);
+  expect((await boxOf(page.locator(".k-toast"))).bottom).toBeLessThanOrEqual((await boxOf(total)).y);
+
+  // Further down both lie in their places, one below the other.
+  await page.locator(".open-notes").scrollIntoViewIfNeeded();
+  await expect(sheet).not.toHaveAttribute("data-docked");
+  const [sum, first, second] = [await boxOf(total), await boxOf(save), await boxOf(page.getByRole("button", { name: "Open it in the editor" }))];
+  expect(Math.round(first.y - sum.bottom)).toBe(12);
+  expect(Math.round(second.y - first.bottom)).toBe(12);
   expect(problems).toEqual([]);
 });
 

@@ -297,6 +297,15 @@ export function saveProfile(profile: Profile) {
   emit();
 }
 
+/** Takes back defaults that have just been saved. Newer ones stay. */
+export function dropProfile(profile: Profile) {
+  if (savedProfile() !== profile) return;
+  window.localStorage.removeItem(PROFILE_KEY);
+  window.localStorage.removeItem(PROFILE_KEY + ".builtins");
+  profileCache = null;
+  emit();
+}
+
 export function saveProfileFromDocument(doc: InvoiceDocument) {
   saveProfile(profileOf(doc, startingProfile()));
 }

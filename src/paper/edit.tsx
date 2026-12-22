@@ -2,7 +2,7 @@
 
 import { type CSSProperties, type KeyboardEvent, type ReactNode, use, useLayoutEffect, useRef, useState } from "react";
 import type { Part } from "@/lib/checks";
-import { ZERO, parseDecimal } from "@/lib/money";
+import { countOn, parseDecimal } from "@/lib/money";
 import type { NumberFormat } from "@/lib/types";
 import { breadthOf } from "@/parts/Rolling";
 import { ToolsContext } from "./tools";
@@ -88,12 +88,6 @@ export function TypedNumber({ value, shown, label, onChange, onKeyDown, format, 
     if (active) field.current?.select();
   }, [active]);
 
-  const nudge = (by: number) => {
-    const next = (parseDecimal(value, format) ?? ZERO).plus(by);
-    const text = (next.isNegative() ? ZERO : next).toFixed();
-    onChange(format === "dot-comma" || format === "space-comma" ? text.replace(".", ",") : text);
-  };
-
   return (
     <input
       ref={field}
@@ -124,7 +118,7 @@ export function TypedNumber({ value, shown, label, onChange, onKeyDown, format, 
         if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
         if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
         event.preventDefault();
-        nudge((event.key === "ArrowUp" ? 1 : -1) * step * (event.shiftKey ? 10 : 1));
+        onChange(countOn(value, (event.key === "ArrowUp" ? 1 : -1) * step * (event.shiftKey ? 10 : 1), format));
       }}
     />
   );

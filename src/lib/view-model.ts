@@ -64,6 +64,8 @@ export interface DocView {
   code: { size: number; path: string } | null;
   paymentInstructions: string;
   paymentLink: string;
+  /** Where the link leads, for the PDF. Empty when it is no address of a web page. */
+  paymentAddress: string;
   notes: string;
   terms: string;
   stamp: { word: string; date: string; tone: StampTone } | null;
@@ -190,6 +192,7 @@ export function buildDocView(original: InvoiceDocument, words: Words = appWords(
     code: matrix ? { size: matrix.length, path: qrPath(matrix) } : null,
     paymentInstructions: p.instructions.trim(),
     paymentLink: p.paymentLink.trim(),
+    paymentAddress: webAddress(p.paymentLink),
     notes: doc.notes.trim(),
     terms: doc.terms.trim(),
     stamp: doc.options.showStamp
@@ -245,6 +248,19 @@ export function tint(accent: string, amount: number): string {
   const color = rgb(accent);
   if (!color) return "#f3f4f6";
   return hex([color[0] + (255 - color[0]) * (1 - amount), color[1] + (255 - color[1]) * (1 - amount), color[2] + (255 - color[2]) * (1 - amount)]);
+}
+
+/** The address of a web page as people type it, with or without "https://". Everything else gives nothing. */
+export function webAddress(typed: string): string {
+  const text = typed.trim();
+  const complete = /^https?:\/\//i.test(text);
+  if (/\s/.test(text) || (!complete && /^[a-z][a-z\d+.-]*:/i.test(text))) return "";
+  try {
+    const url = new URL(complete ? text : `https://${text}`);
+    return url.hostname.includes(".") ? url.href : "";
+  } catch {
+    return "";
+  }
 }
 
 /** "Invoice-INV-0042-Hotel-Halfpast", in the language of the document. */

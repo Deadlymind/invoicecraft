@@ -133,13 +133,13 @@ export function saveDefaults(doc: InvoiceDocument): void {
   }
 }
 
-export function BusinessPanel({ doc, edits }: Props) {
+export function BusinessPanel({ doc, edits, onDefaults }: Props & { onDefaults: () => void }) {
   return (
     <div className="fields">
       <LogoField doc={doc} edits={edits} />
       <PartyFields value={doc.business} name={t("Your company or full name")} onChange={(patch, step) => edits.setBusiness(patch, `business-${step}`)} />
       <div className="full">
-        <button type="button" className="text-button" onClick={() => saveDefaults(doc)}>
+        <button type="button" className="text-button" onClick={onDefaults}>
           Save as defaults for new documents
         </button>
       </div>

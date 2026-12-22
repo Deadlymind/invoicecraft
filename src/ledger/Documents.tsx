@@ -13,7 +13,7 @@ import { DOC_TYPES } from "@/lib/defaults";
 import { parseImport } from "@/lib/json-io";
 import { type Entry, matchesSearch, readEntry } from "@/lib/ledger";
 import { sampleYear } from "@/lib/sample";
-import { importDocuments, remindOfBackupLater, savedProfile, saveProfile, StorageError, useBackupState, useDocuments, useHydrated } from "@/lib/store";
+import { dropProfile, importDocuments, remindOfBackupLater, savedProfile, saveProfile, StorageError, useBackupState, useDocuments, useHydrated } from "@/lib/store";
 import type { DocumentType } from "@/lib/types";
 import { SelectField } from "@/parts/Fields";
 import { downloadBackup } from "@/parts/files";
@@ -41,18 +41,22 @@ async function openFiles(files: File[]): Promise<void> {
     try {
       const { documents, skipped, profile } = parseImport(await file.text());
       const { added, updated, known, undo } = importDocuments(documents);
-      const hadDefaults = savedProfile() !== null;
-      if (profile && !hadDefaults) saveProfile(profile);
+      const defaults = savedProfile() === null ? profile : null;
+      if (defaults) saveProfile(defaults);
       const parts = [
         added ? plural(added, "{count} document added", "{count} documents added") : "",
         updated ? plural(updated, "{count} document updated", "{count} documents updated") : "",
         known ? plural(known, "{count} was here already", "{count} were here already") : "",
         skipped ? plural(skipped, "{count} could not be read", "{count} could not be read") : "",
-        profile && !hadDefaults ? t("Your defaults for new documents came along") : "",
+        defaults ? t("Your defaults for new documents came along") : "",
       ].filter(Boolean);
       const text = t("Opened {file}", { file: file.name });
       const description = parts.join(". ");
-      if (added || updated) sayWithUndo(text, undo, description);
+      const back = () => {
+        undo();
+        if (defaults) dropProfile(defaults);
+      };
+      if (added || updated || defaults) sayWithUndo(text, back, description);
       else toast(text, { description });
     } catch (error) {
       toast.error(t("{file} could not be opened.", { file: file.name }), {

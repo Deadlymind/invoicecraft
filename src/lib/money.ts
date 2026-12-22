@@ -79,6 +79,17 @@ export function reformatAmount(input: string, from: NumberFormat, to: NumberForm
   return (/^\d+\.\d+$/.test(digits) && v.equals(digits) ? digits : v.toFixed()).replace(".", decimalMark(to));
 }
 
+/**
+ * One more or one less of a typed number. Counting down stops at zero, but a credit that starts below it goes on.
+ * Without a format, for percentages, the decimal mark stays the one that was typed.
+ */
+export function countOn(input: string, by: number, format?: NumberFormat): string {
+  const from = parseDecimal(input, format) ?? ZERO;
+  const next = from.plus(by);
+  const mark = format ? decimalMark(format) : input.includes(",") ? "," : ".";
+  return (next.isNegative() && !from.isNegative() ? ZERO : next).toFixed().replace(".", mark);
+}
+
 /** Nothing at all is fine: an empty field counts as zero. Letters are not. */
 export function isValidDecimal(input: string, format?: NumberFormat): boolean {
   return input.trim() === "" || parseDecimal(input, format) !== null;

@@ -102,12 +102,14 @@
   font-weight: 600;
 }
 /* A part of the address stays in one piece, and a new line begins between two of them. */
-.open-facts bdi > :is(strong, span) {
-  display: inline-block;
-  margin-inline-end: 0.3em;
+.open-address {
+  display: block;
+  margin-inline-start: -0.35em;
+  text-align: match-parent;
 }
-.open-facts bdi > strong {
-  margin-inline-end: 0.6em;
+.open-address > * {
+  display: inline-block;
+  margin-inline-start: 0.35em;
 }
 
 .open-sheet h1 {
@@ -168,10 +170,14 @@
 
 .open-foot {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(360px, 440px);
-  gap: 0 clamp(24px, 2.6vw, 38px);
+  grid-template: "code pitch sums" auto "code actions sums" 1fr / auto minmax(0, 1fr) minmax(360px, 440px);
+  column-gap: 22px;
+}
+.open-foot:not(:has(.open-code)) {
+  grid-template: "pitch sums" auto "actions sums" 1fr / minmax(0, 1fr) minmax(360px, 440px);
 }
 .open-sums {
+  grid-area: sums;
   margin: 0;
 }
 .open-sums > div {
@@ -228,13 +234,11 @@
   letter-spacing: -0.02em;
 }
 .open-notes {
-  display: flex;
-  gap: 22px;
-  padding-top: 22px;
+  display: contents;
 }
 .open-code {
-  flex: none;
-  margin: 0;
+  grid-area: code;
+  margin: 22px 0 0;
   width: 118px;
   text-align: center;
   font-size: 0.88rem;
@@ -253,17 +257,17 @@
   background: #fff;
 }
 .open-pitch {
-  display: grid;
-  align-content: start;
-  gap: 18px;
-}
-.open-pitch p {
+  grid-area: pitch;
   max-width: 46ch;
+  margin: 22px 0 0;
 }
 .open-actions {
+  grid-area: actions;
+  align-self: start;
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+  margin-top: 18px;
 }
 .open-actions .btn {
   padding-inline: 14px;
@@ -289,41 +293,21 @@
     grid-template-columns: minmax(0, 1fr) 140px;
   }
 }
-@media (max-width: 860px) {
+/* Two buttons side by side have no room beside the sums, so they stand below everything else. */
+@media (max-width: 1300px) {
   .open-foot {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template: "code pitch sums" auto "actions actions actions" auto / auto minmax(0, 1fr) minmax(330px, 400px);
   }
-  .open-sums {
-    order: -1;
+  .open-foot:not(:has(.open-code)) {
+    grid-template: "pitch sums" auto "actions actions" auto / minmax(0, 1fr) minmax(330px, 400px);
   }
 }
-/* Two buttons side by side have no room beside the sums, so they stand below everything else. */
-@media (min-width: 861px) and (max-width: 1300px) {
+@media (max-width: 860px) {
   .open-foot {
-    grid-template-columns: auto minmax(0, 1fr) minmax(330px, 400px);
-    column-gap: 24px;
+    grid-template: "sums sums" auto "code pitch" auto "code actions" 1fr / auto minmax(0, 1fr);
   }
-  .open-notes,
-  .open-pitch {
-    display: contents;
-  }
-  .open-code {
-    grid-area: 1 / 1;
-    margin-top: 22px;
-  }
-  .open-pitch p {
-    grid-area: 1 / 2;
-    margin-top: 22px;
-  }
-  .open-foot:not(:has(.open-code)) .open-pitch p {
-    grid-column: 1 / 3;
-  }
-  .open-sums {
-    grid-area: 1 / 3;
-  }
-  .open-actions {
-    grid-area: 2 / 1 / auto / -1;
-    margin-top: 20px;
+  .open-foot:not(:has(.open-code)) {
+    grid-template: "sums" auto "pitch" auto "actions" auto / minmax(0, 1fr);
   }
 }
 /* Digits stand under digits on a sheet that is written from right to left, too. */
@@ -439,28 +423,53 @@
   .open-percent {
     height: 44px;
   }
-  /* The buttons come right after the total, and the small print below them. */
+  /* The parts of the foot stand directly on the sheet, so that the total can wait at the edge of the screen. */
+  .open-foot,
+  .open-sums,
+  .open-actions {
+    display: contents;
+  }
+  .open-actions .btn {
+    display: flex;
+    width: 100%;
+    margin-top: 12px;
+  }
   .open-notes {
     display: grid;
     grid-template-columns: 104px minmax(0, 1fr);
     align-items: center;
-    gap: 22px 18px;
+    gap: 18px;
+    margin-top: 22px;
   }
-  .open-code {
+  .open-notes:not(:has(.open-code)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .open-notes > * {
+    grid-area: auto;
     width: auto;
+    margin: 0;
   }
-  .open-pitch {
-    display: contents;
+}
+/* Whoever changes the first line sees at once what becomes of the total, and the button is always at hand. */
+@media (max-width: 640px) and (min-height: 540px) {
+  :root:has(.open-total) {
+    scroll-padding-bottom: 176px;
   }
-  .open-actions {
-    order: -1;
-    grid-column: 1 / -1;
+  :root:has(.open-sheet[data-docked]) {
+    --k-toast-bottom: 176px;
   }
-  .open-notes:not(:has(.open-code)) p {
-    grid-column: 1 / -1;
+  .open-total {
+    position: sticky;
+    z-index: 2;
+    bottom: 70px;
+    background: var(--sheet);
   }
-  .open-actions .btn {
-    width: 100%;
+  .open-actions .btn-main {
+    position: sticky;
+    z-index: 3;
+    bottom: 10px;
+    /* Hides what passes behind the gaps around it. */
+    box-shadow: 0 0 0 12px var(--sheet);
   }
 }
 @media (max-width: 380px) {

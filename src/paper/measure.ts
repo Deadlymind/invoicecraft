@@ -38,6 +38,8 @@ const linesOf = (text: string, size: number, room: number): number => text.split
  * and one that is higher than a whole page would lose everything below the edge.
  */
 export const goesOn = (text: string, size: number, room: number): boolean => linesOf(text, size, room) > 45;
+/** Whether payment and notes stand below each other in full width, because one of them is too long for a column. */
+export const isStacked = ({ notes, paymentInstructions }: DocView): boolean => goesOn(notes, 8.5, 200) || goesOn(paymentInstructions, 8.5, 200);
 
 /** The space beside the text of a cell, on both sides together. */
 const PAD = 12;

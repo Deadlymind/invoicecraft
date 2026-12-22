@@ -19,7 +19,7 @@ Write invoices, quotations and proforma invoices on the paper itself, download t
 
 **Sending**
 
-- PDF with real text, page numbers and a repeated table head on long documents. No watermark. Printing gives the same sheet.
+- PDF with real text, page numbers and a repeated table head on long documents, and a payment link that can be clicked. No watermark. Printing gives the same sheet.
 - A payment code (SEPA credit transfer, EPC069-12) on invoices in euros with a valid IBAN. Banking apps read name, account, amount and reference from it.
 - The same invoice as a UBL 2.1 file for accounting programs.
 - The due date as a calendar file, and a reminder letter for a late invoice in three tones.

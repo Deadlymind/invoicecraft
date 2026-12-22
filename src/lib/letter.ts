@@ -93,5 +93,11 @@ export function reminderLetter(doc: InvoiceDocument, { tone, today, payBy, words
   };
 }
 
+/** Opens the letter in the mail program. Several addresses may be separated by commas or semicolons. */
+export function mailAddress(to: string, letter: Letter): string {
+  const people = to.split(/[,;]/).map((one) => encodeURIComponent(one.trim()).replace(/%40/g, "@"));
+  return `mailto:${people.filter(Boolean).join(",")}?subject=${encodeURIComponent(letter.subject)}&body=${encodeURIComponent(letterText(letter))}`;
+}
+
 /** The letter as plain text, for an e-mail. */
 export const letterText = (letter: Letter): string => [letter.greeting, ...letter.paragraphs, [letter.closing, letter.sender].filter(Boolean).join("\n")].join("\n\n");

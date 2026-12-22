@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { currencySettingsFor } from "./currencies";
-import { type Dec, computeTotals, formatMoney, formatNumber, formatUnitPrice, isValidDecimal, parseDecimal, reformatAmount, roundTo, ZERO } from "./money";
+import { type Dec, computeTotals, countOn, formatMoney, formatNumber, formatUnitPrice, isValidDecimal, parseDecimal, reformatAmount, roundTo, ZERO } from "./money";
 import { openInvoice } from "./sample";
 import type { InvoiceDocument, NumberFormat } from "./types";
 
@@ -43,6 +43,17 @@ describe("reading numbers", () => {
   test("an empty field is fine and counts as zero, letters are not", () => {
     expect(isValidDecimal(" ")).toBe(true);
     expect(isValidDecimal("twelve")).toBe(false);
+  });
+  test("counting on keeps the way of writing, stops at zero and leaves credits below it", () => {
+    expect(countOn("12", 1, "comma-dot")).toBe("13");
+    expect(countOn("1,5", 1, "dot-comma")).toBe("2,5");
+    expect([countOn("2,5", 1), countOn("2.5", 1), countOn("7", 10)]).toEqual(["3,5", "3.5", "17"]);
+    expect(countOn("1.234,5", -10, "dot-comma")).toBe("1224,5");
+    expect(countOn("0.5", -1, "comma-dot")).toBe("0");
+    expect(countOn("", 1, "comma-dot")).toBe("1");
+    expect(countOn("a dozen", 1, "comma-dot")).toBe("1");
+    expect(countOn("-1", -1, "comma-dot")).toBe("-2");
+    expect(countOn("-1", 1, "comma-dot")).toBe("0");
   });
   test("a typed amount keeps its value in another number format", () => {
     const formats: NumberFormat[] = ["comma-dot", "dot-comma", "space-comma", "apostrophe-dot", "lakh-dot"];

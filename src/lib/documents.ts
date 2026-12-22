@@ -1,7 +1,7 @@
 import { inheritText, isBuiltIn, markers, restoreMarkers } from "./builtins";
 import { addDaysIso, addMonthsIso, daysBetween, parseIsoDate } from "./dates";
 import { QUOTE_TERMS, docTypePrefix, nextDocumentNumber } from "./defaults";
-import { reformatAmount } from "./money";
+import { computeTotals, reformatAmount } from "./money";
 import { newId } from "./ids";
 import type { CurrencySettings, DocumentStatus, DocumentType, InvoiceDocument, Profile } from "./types";
 
@@ -14,6 +14,11 @@ interface CopyOptions {
   type?: DocumentType;
   /** Where the terms of a new invoice come from. */
   profile: Profile;
+}
+
+/** What came in on a proforma, as it is written on the invoice made from it. */
+function advanceOf(source: InvoiceDocument): string {
+  return source.status === "paid" ? reformatAmount(computeTotals(source).total.toFixed(), "comma-dot", source.currency.numberFormat) : source.amountPaid;
 }
 
 /** A copy is a new, unpaid document dated today. The due date keeps its distance from the issue date. */
@@ -35,7 +40,7 @@ export function copyDocument(source: InvoiceDocument, { number, today, type = so
     dueDate: !converted && !source.dueDate ? "" : addDaysIso(today, span !== null && span >= 0 ? span : type === "quote" ? 30 : 14),
     paidOn: "",
     reminders: [],
-    amountPaid: "",
+    amountPaid: converted && source.type === "proforma" ? advanceOf(source) : "",
     terms: resetTerms ? profile.terms : source.terms,
     createdAt: now,
     updatedAt: now,
@@ -79,7 +84,7 @@ export function repeatDocument(source: InvoiceDocument, number: string, lang: st
     status: "draft",
     number,
     issueDate,
-    // Due on the 15th stays due on the 15th when both dates move by a month; otherwise the distance counts.
+    // The client gets the same number of days to pay, because the terms on the paper name them.
     dueDate: !source.dueDate ? "" : span !== null && span >= 0 ? addDaysIso(issueDate, span) : issueDate,
     paidOn: "",
     reminders: [],

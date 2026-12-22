@@ -6,7 +6,7 @@ import { t } from "@/i18n";
 import { toast } from "@/kit";
 import { CURRENCIES, currencyName, currencyStyle } from "@/lib/currencies";
 import { withCurrency } from "@/lib/documents";
-import { ZERO, computeTotals, formatMoney, formatPercent, parseDecimal } from "@/lib/money";
+import { ZERO, computeTotals, countOn, formatMoney, formatPercent, parseDecimal } from "@/lib/money";
 import { warmUpPdf } from "@/lib/pdf-export";
 import type { InvoiceDocument, LineItem } from "@/lib/types";
 import { localizedDocument } from "@/lib/builtins";
@@ -15,6 +15,7 @@ import { loadWords, type Words } from "@/lib/words";
 import { TypedNumber } from "@/paper/edit";
 import { isLongLine } from "@/paper/measure";
 import { downloadPdf } from "@/parts/files";
+import { useStillBelow } from "@/parts/hooks";
 import { Rolling } from "@/parts/Rolling";
 import { ShortSelect } from "@/parts/ShortSelect";
 import { useTake } from "./take";
@@ -33,6 +34,8 @@ interface Props {
  */
 export function OpenInvoice({ doc, words, onChange, shown }: Props) {
   const take = useTake();
+  // On a phone the foot of the invoice waits at the lower edge until its place on the paper comes up.
+  const [notes, docked] = useStillBelow();
   const view = buildDocView(doc, words);
   const address = view.client.lines.slice(1, 3);
   const tax = doc.taxes[0];
@@ -48,14 +51,11 @@ export function OpenInvoice({ doc, words, onChange, shown }: Props) {
     restyle(doc.currency.code, chosen);
     loadWords(chosen).catch(() => toast.error(t("The language could not be loaded. Check your connection and try again.")));
   };
-  const count = (item: LineItem, by: number) => {
-    const next = (parseDecimal(item.quantity, format) ?? ZERO).plus(by);
-    setLine(item.id, { quantity: (next.isNegative() ? ZERO : next).toFixed().replace(".", /-comma$/.test(format) ? "," : ".") });
-  };
+  const count = (item: LineItem, by: number) => setLine(item.id, { quantity: countOn(item.quantity, by, format) });
 
   return (
     <section className="open-invoice" aria-label={t("An invoice you can change")}>
-      <div className="open-sheet" translate="no" lang={words.lang} dir={view.rtl ? "rtl" : "ltr"}>
+      <div className="open-sheet" translate="no" lang={words.lang} dir={view.rtl ? "rtl" : "ltr"} data-docked={docked || undefined}>
         <header className="open-head">
           <div className="open-from">
             <strong>
@@ -72,7 +72,7 @@ export function OpenInvoice({ doc, words, onChange, shown }: Props) {
           <div>
             <dt>{view.labels.billTo}</dt>
             <dd>
-              <bdi>
+              <bdi className="open-address">
                 <strong>{view.client.name}</strong>
                 {address.map((line, i) => (
                   <span key={i}>
@@ -160,31 +160,6 @@ export function OpenInvoice({ doc, words, onChange, shown }: Props) {
         </div>
 
         <div className="open-foot">
-          <div className="open-notes">
-            {view.code && (
-              <figure className="open-code">
-                <svg viewBox={`0 0 ${view.code.size} ${view.code.size}`} shapeRendering="crispEdges" role="img" aria-label={t("Payment code for banking apps")}>
-                  <path d={view.code.path} fill="#000" />
-                </svg>
-                {/* Said right next to it, so that nobody tries to pay the clockmaker. */}
-                <figcaption>{words.t("Sample payment code")}</figcaption>
-              </figure>
-            )}
-            <div className="open-pitch">
-              <p>{words.t("Write invoices, quotations and proformas on the paper itself. Free, without an account, and nothing leaves your browser.")}</p>
-              <div className="open-actions">
-                <button type="button" className="btn btn-main" onClick={() => void downloadPdf(doc)} onPointerEnter={warmUpPdf} onFocus={warmUpPdf}>
-                  <Download size={19} strokeWidth={2} aria-hidden="true" />
-                  {t("Download this invoice")}
-                </button>
-                <button type="button" className="btn" onClick={() => take(doc)}>
-                  <PenLine size={18} strokeWidth={2} aria-hidden="true" />
-                  {t("Open it in the editor")}
-                </button>
-              </div>
-            </div>
-          </div>
-
           <dl className="open-sums">
             <div>
               <dt>{words.t("Subtotal")}</dt>
@@ -218,6 +193,28 @@ export function OpenInvoice({ doc, words, onChange, shown }: Props) {
               </dd>
             </div>
           </dl>
+          <div className="open-actions">
+            <button type="button" className="btn btn-main" onClick={() => void downloadPdf(doc)} onPointerEnter={warmUpPdf} onFocus={warmUpPdf}>
+              <Download size={19} strokeWidth={2} aria-hidden="true" />
+              {t("Download this invoice")}
+            </button>
+            <button type="button" className="btn" onClick={() => take(doc)}>
+              <PenLine size={18} strokeWidth={2} aria-hidden="true" />
+              {t("Open it in the editor")}
+            </button>
+          </div>
+          <div className="open-notes" ref={notes}>
+            {view.code && (
+              <figure className="open-code">
+                <svg viewBox={`0 0 ${view.code.size} ${view.code.size}`} shapeRendering="crispEdges" role="img" aria-label={t("Payment code for banking apps")}>
+                  <path d={view.code.path} fill="#000" />
+                </svg>
+                {/* Said right next to it, so that nobody tries to pay the clockmaker. */}
+                <figcaption>{words.t("Sample payment code")}</figcaption>
+              </figure>
+            )}
+            <p className="open-pitch">{words.t("Write invoices, quotations and proformas on the paper itself. Free, without an account, and nothing leaves your browser.")}</p>
+          </div>
         </div>
       </div>
       <p className="visually-hidden" role="status">

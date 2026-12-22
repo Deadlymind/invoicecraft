@@ -129,6 +129,18 @@ describe("a backup that is opened", () => {
     undo();
     expect(store.getDocuments().map((doc) => doc.number)).toEqual(["mine"]);
   });
+  test("takes its defaults back as well, unless there are newer ones", async () => {
+    const store = await visit();
+    const profile = { ...store.startingProfile(), accentColor: "#2563eb" };
+    store.saveProfile(profile);
+    store.dropProfile(profile);
+    expect(store.savedProfile()).toBeNull();
+    expect((await visit()).savedProfile()).toBeNull();
+    store.saveProfile(profile);
+    store.saveProfile({ ...profile, notes: "Newer" });
+    store.dropProfile(profile);
+    expect(store.savedProfile()?.notes).toBe("Newer");
+  });
   test("with the same id twice in one file keeps both", async () => {
     const store = await visit();
     expect(store.importDocuments([own(), own({ number: "INV-0099" }), own()])).toMatchObject({ added: 2, known: 1 });

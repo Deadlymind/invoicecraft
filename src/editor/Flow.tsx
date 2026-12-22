@@ -3,7 +3,7 @@
 import { Ellipsis, Minus, Pencil, Plus } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, use } from "react";
 import { t } from "@/i18n";
-import { ZERO, parseDecimal } from "@/lib/money";
+import { countOn } from "@/lib/money";
 import type { LineItem } from "@/lib/types";
 import type { DocView } from "@/lib/view-model";
 import { Region, TypedNumber, TypedText } from "@/paper/edit";
@@ -153,11 +153,7 @@ function FlowLine({ item, index, view }: { item: LineItem; index: number; view: 
   const format = tools.doc.currency.numberFormat;
   const place = { line: index + 1 };
   const set = (patch: Partial<LineItem>, field: string) => tools.setLine(item.id, patch, `line-${item.id}-${field}`);
-  const count = (by: number) => {
-    const next = (parseDecimal(item.quantity, format) ?? ZERO).plus(by);
-    const text = (next.isNegative() ? ZERO : next).toFixed();
-    set({ quantity: /-comma$/.test(format) ? text.replace(".", ",") : text }, "quantity");
-  };
+  const count = (by: number) => set({ quantity: countOn(item.quantity, by, format) }, "quantity");
   const toNumbers = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key !== "Enter") return;
     event.preventDefault();

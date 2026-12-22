@@ -4,7 +4,7 @@ import { t } from "@/i18n";
 import { accentText, onAccent, tint, type DocView } from "@/lib/view-model";
 import type { TemplateId } from "@/lib/types";
 import { Region, TypedNumber, TypedText } from "./edit";
-import { besideLabel, type Columns, columnsOf, fitted, sumsWidth } from "./measure";
+import { besideLabel, type Columns, columnsOf, fitted, isStacked, sumsWidth } from "./measure";
 import { BORDER, CODE, HAIRLINE, INK, MARGIN, MUTED, PAGE, STAMP, STAMP_COLORS, stampSize, TEXT } from "./tokens";
 import { ToolsContext } from "./tools";
 
@@ -322,11 +322,14 @@ export function Footnotes({ view }: { view: DocView }) {
   const quiet: CSSProperties = { ...small, color: MUTED };
   // A quotation asks for no money, so the place for the bank details stays empty unless there are some.
   const payment = hasPayment || (tools && tools.doc.type !== "quote");
+  const stacked = isStacked(view);
+  const gap = pt(template === "ledger" ? 16 : 18);
+  const instructions = view.paymentInstructions && <MultiLine text={view.paymentInstructions} style={{ ...quiet, flex: stacked ? "none" : undefined, width: "100%", marginTop: stacked ? pt(-6) : pt(4) }} />;
   return (
     <div className="doc-keep" style={{ marginTop: pt(26) }}>
-      <div style={{ display: "flex", gap: pt(24) }}>
+      <div style={{ display: "flex", flexDirection: stacked ? "column" : "row", gap: stacked ? gap : pt(24) }}>
         {payment && (
-          <Region part="payment" label={t("Edit payment details")} style={{ flex: 1.35, minWidth: 0, display: "flex", gap: pt(14) }}>
+          <Region part="payment" label={t("Edit payment details")} style={{ flex: stacked ? "none" : 1.35, minWidth: 0, display: "flex", flexWrap: stacked ? "wrap" : "nowrap", gap: pt(14) }}>
             {view.code && (
               <div style={{ width: pt(CODE), flex: "none" }}>
                 <PaymentCode code={view.code} />
@@ -341,13 +344,14 @@ export function Footnotes({ view }: { view: DocView }) {
                 </div>
               ))}
               {view.paymentLink && <div style={{ ...small, marginTop: pt(3), color: accentText(view.accent) }}>{view.paymentLink}</div>}
-              {view.paymentInstructions && <MultiLine text={view.paymentInstructions} style={{ ...quiet, marginTop: pt(4) }} />}
+              {!stacked && instructions}
               {!hasPayment && <Hint>{t("Add your bank details")}</Hint>}
             </div>
+            {stacked && instructions}
           </Region>
         )}
         {(view.notes || tools) && (
-          <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ flex: stacked ? "none" : 1, minWidth: 0 }}>
             <Label view={view}>{copy.notes}</Label>
             {tools ? (
               <TypedText field="notes" label={t("Notes")} placeholder={t("Add a note")} onChange={(notes) => tools.set({ notes }, "notes")} style={small}>
@@ -360,7 +364,7 @@ export function Footnotes({ view }: { view: DocView }) {
         )}
       </div>
       {(view.terms || tools) && (
-        <div style={{ marginTop: pt(template === "ledger" ? 16 : 18) }}>
+        <div style={{ marginTop: gap }}>
           <Label view={view}>{copy.terms}</Label>
           {tools ? (
             <TypedText field="terms" label={t("Terms & conditions")} placeholder={t("Add terms")} onChange={(terms) => tools.set({ terms }, "terms")} style={quiet}>

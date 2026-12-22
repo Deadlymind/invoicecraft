@@ -6,7 +6,7 @@ import { languages } from "@/app/language";
 import { t } from "@/i18n";
 import { copy } from "@/kit";
 import { formatDate } from "@/lib/dates";
-import { type Tone, TONES, letterText, reminderLetter, suggestedPayBy, suggestedTone } from "@/lib/letter";
+import { type Tone, TONES, letterText, mailAddress, reminderLetter, suggestedPayBy, suggestedTone } from "@/lib/letter";
 import { warmUpPdf } from "@/lib/pdf-export";
 import type { InvoiceDocument } from "@/lib/types";
 import { buildDocView } from "@/lib/view-model";
@@ -40,7 +40,6 @@ export function ReminderDialog({ doc, words, today, onSent, onClose }: Props) {
   const download = async () => {
     if (await downloadLetter(doc, letter, day(today), words)) onSent();
   };
-  const mail = `mailto:${encodeURIComponent(doc.client.email.trim())}?subject=${encodeURIComponent(letter.subject)}&body=${encodeURIComponent(letterText(letter))}`;
 
   return (
     <Dialog
@@ -53,7 +52,7 @@ export function ReminderDialog({ doc, words, today, onSent, onClose }: Props) {
             <Download size={18} strokeWidth={2} aria-hidden="true" />
             Download the letter
           </button>
-          <a className="btn" href={mail} onClick={onSent}>
+          <a className="btn" href={mailAddress(doc.client.email, letter)} onClick={onSent}>
             <Mail size={18} strokeWidth={1.9} aria-hidden="true" />
             Open in your mail program
           </a>

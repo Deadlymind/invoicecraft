@@ -38,6 +38,18 @@ export function useTallerThan(ratio: number): [RefCallback<HTMLElement>, boolean
   return [watch, taller];
 }
 
+/** Whether an element is still below the lower edge of the window. */
+export function useStillBelow(): [RefCallback<HTMLElement>, boolean] {
+  const [below, setBelow] = useState(false);
+  const watch = useCallback((element: HTMLElement | null) => {
+    if (!element) return;
+    const observer = new IntersectionObserver(([entry]) => setBelow(!entry.isIntersecting && entry.boundingClientRect.top > 0));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return [watch, below];
+}
+
 function everyMinute(tell: () => void) {
   const timer = window.setInterval(tell, 60_000);
   return () => window.clearInterval(timer);

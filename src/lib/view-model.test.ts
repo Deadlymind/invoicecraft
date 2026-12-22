@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { ACCENT_PRESETS } from "./defaults";
 import { openInvoice } from "./sample";
 import type { InvoiceDocument } from "./types";
-import { accentText, buildDocView, contrast, documentFileName, onAccent, tint } from "./view-model";
+import { accentText, buildDocView, contrast, documentFileName, onAccent, tint, webAddress } from "./view-model";
 import { english, wordsFrom } from "./words";
 
 const sample = openInvoice("2026-12-22");
@@ -46,6 +46,12 @@ describe("the printed document", () => {
     expect(documentFileName(sample, english)).toBe("Invoice-INV-0042-Hotel-Halfpast");
     expect(documentFileName({ ...sample, number: "2026/12:7", client: { ...sample.client, name: " A <b> | c? " } }, english)).toBe("Invoice-2026127-A-b-c");
   });
+});
+
+test("a payment link leads somewhere only when it is the address of a web page", () => {
+  expect(webAddress(" https://pay.example/minnie?for=42 ")).toBe("https://pay.example/minnie?for=42");
+  expect(webAddress("pay.example/minnie")).toBe("https://pay.example/minnie");
+  for (const none of ["", "see below", "Minnie", "javascript:alert(1)", "mailto:minnie@oddhours.example", "https://"]) expect(webAddress(none), none).toBe("");
 });
 
 describe("colours on paper", () => {

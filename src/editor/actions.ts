@@ -26,6 +26,8 @@ export interface Action {
 
 interface Options {
   doc: InvoiceDocument;
+  /** An example does not become a document of the visitor just because somebody looks at its PDF. */
+  example?: boolean;
   /** Keeps the newest state. False when that failed. */
   flush: (always?: boolean) => boolean;
   onReminder: () => void;
@@ -33,7 +35,7 @@ interface Options {
   onFormats: () => void;
 }
 
-export function useActions({ doc, flush, onReminder, onEInvoice, onFormats }: Options): Record<Action["id"], Action> {
+export function useActions({ doc, example = false, flush, onReminder, onEInvoice, onFormats }: Options): Record<Action["id"], Action> {
   const router = useRouter();
   const lang = useLocale();
   return useMemo(() => {
@@ -50,7 +52,7 @@ export function useActions({ doc, flush, onReminder, onEInvoice, onFormats }: Op
     };
     /** A file is only worth something when the document it came from is still there. */
     const after = (run: () => void) => () => {
-      flush(true);
+      flush(!example);
       run();
     };
     return {
@@ -83,14 +85,15 @@ export function useActions({ doc, flush, onReminder, onEInvoice, onFormats }: Op
       },
     };
     // `lang` is here because the titles are written in it.
-  }, [doc, flush, lang, onEInvoice, onFormats, onReminder, router]);
+  }, [doc, example, flush, lang, onEInvoice, onFormats, onReminder, router]);
 }
 
 /** What fits the document as it stands, most useful first. */
 export function nextSteps(doc: InvoiceDocument, { standing }: Entry, actions: Record<Action["id"], Action>): Action[] {
   const { convert, reminder, repeat, calendar, ubl, duplicate } = actions;
+  if (standing === "cancelled") return [duplicate];
   if (doc.type === "quote") return [convert, duplicate];
-  if (doc.type === "proforma") return [convert, calendar];
+  if (doc.type === "proforma") return standing === "paid" ? [convert] : [convert, calendar];
   if (standing === "late") return [reminder, repeat, ubl];
   if (standing === "paid") return [repeat, ubl];
   return [calendar, repeat, ubl];
@@ -100,17 +103,19 @@ export function nextSteps(doc: InvoiceDocument, { standing }: Entry, actions: Re
 export function menuOf(doc: InvoiceDocument, { standing }: Entry, actions: Record<Action["id"], Action>): (Action | null)[] {
   const { print, share, convert, repeat, duplicate, reminder, calendar, ubl, json, defaults, formats } = actions;
   const invoice = doc.type === "invoice";
+  /** Nothing is expected any more, so there is nothing to remember or to remind of. */
+  const over = standing === "paid" || standing === "cancelled";
   return [
     print,
     ...(canShareFiles() ? [share] : []),
     ...(doc.type === "quote" ? [] : [ubl]),
-    calendar,
+    ...(over ? [] : [calendar]),
     json,
     null,
     ...(invoice ? [] : [convert]),
     duplicate,
-    repeat,
-    ...(invoice && standing !== "paid" ? [reminder] : []),
+    ...(invoice ? [repeat] : []),
+    ...(invoice && !over ? [reminder] : []),
     null,
     formats,
     defaults,
