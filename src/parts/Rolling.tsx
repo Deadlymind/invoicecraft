@@ -1,0 +1,25 @@
+const DIGITS = "0\n1\n2\n3\n4\n5\n6\n7\n8\n9";
+
+/**
+ * An amount whose digits roll to their new value, like the wheels of a till. Places are counted from the right,
+ * so when 99 becomes 100 the ones and tens stay where they are and a hundred joins them.
+ */
+export function Rolling({ value, className = "" }: { value: string; className?: string }) {
+  const letters = Array.from(value);
+  return (
+    <span className={`rolling ${className}`} dir="ltr" translate="no">
+      <span className="visually-hidden">{value}</span>
+      <span className="rolling-face" aria-hidden="true">
+        {letters.map((letter, i) => {
+          const place = letters.length - i;
+          if (!/^\d$/.test(letter)) return <span key={`${place}${letter}`}>{letter}</span>;
+          return (
+            <span key={place} className="reel">
+              <span style={{ "--digit": letter } as React.CSSProperties}>{DIGITS}</span>
+            </span>
+          );
+        })}
+      </span>
+    </span>
+  );
+}

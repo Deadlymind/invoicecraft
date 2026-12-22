@@ -1,0 +1,210 @@
+/* The sheet. White in both themes, because it is the page that gets printed. */
+
+.paper {
+  container-type: inline-size;
+  position: relative;
+  background: #fff;
+  color-scheme: light;
+}
+.doc-sheet {
+  /* One point of an A4 page, which is 595.28 points wide. */
+  --pt: calc(100cqw / 595.28);
+  --paper-display: var(--font-besley), "Loadout Script", "IBM Plex Serif", Georgia, serif;
+  --paper-ledger: var(--font-vietnam), "Loadout Script", "IBM Plex Sans", system-ui, sans-serif;
+  --paper-sans: "IBM Plex Sans", "Loadout Script", system-ui, sans-serif;
+  --paper-serif: "IBM Plex Serif", "Loadout Script", Georgia, serif;
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  background: #fff;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+/* These alphabets are not in Besley and Be Vietnam Pro, and a word is never set in two fonts. */
+.doc-sheet:is([lang="ru"], [lang="uk"]) {
+  --paper-display: "IBM Plex Serif", Georgia, serif;
+  --paper-ledger: "IBM Plex Sans", system-ui, sans-serif;
+}
+.doc-sheet[lang="vi"] {
+  --paper-display: "IBM Plex Serif", Georgia, serif;
+}
+.doc-sheet:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) {
+  --paper-display: "Loadout Script", "IBM Plex Serif", serif;
+  --paper-ledger: "Loadout Script", "IBM Plex Sans", sans-serif;
+  --paper-sans: "Loadout Script", "IBM Plex Sans", sans-serif;
+  --paper-serif: "Loadout Script", "IBM Plex Serif", serif;
+}
+html[dir="rtl"] .doc-sheet[dir="rtl"],
+html[dir="rtl"] #print-portal[dir="rtl"] {
+  direction: rtl;
+  text-align: start;
+}
+.doc-stamp {
+  mix-blend-mode: multiply;
+}
+
+/* Editing on the paper ------------------------------------------------ */
+
+.paper-region {
+  border-radius: 2px;
+}
+.paper-open {
+  position: absolute;
+  inset: calc(var(--pt) * -5);
+  padding: 0;
+  border: 1.5px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  cursor: pointer;
+}
+.paper-open:hover {
+  border-color: #8e6e93;
+  border-style: dashed;
+  background: rgb(123 45 126 / 0.05);
+}
+.paper-open:focus-visible,
+.paper-region[data-open] > .paper-open {
+  outline: 0;
+  border: 2px solid #7b2d7e;
+  background: rgb(123 45 126 / 0.05);
+}
+.paper-hint {
+  color: #74587a;
+}
+
+.paper-typed {
+  display: grid;
+  position: relative;
+}
+.paper-typed::after {
+  content: attr(data-copy);
+  grid-area: 1 / 1;
+  visibility: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.paper-typed textarea,
+.paper-number {
+  font: inherit;
+  color: inherit;
+  line-height: inherit;
+  text-align: inherit;
+  letter-spacing: inherit;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  box-shadow: inset 0 0 0 0 transparent;
+}
+.paper-typed textarea {
+  grid-area: 1 / 1;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  resize: none;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.paper-number {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  text-align: right;
+}
+/* The field is a little larger than its text, without moving the text. */
+.paper-typed textarea,
+.paper-number {
+  margin: -3px -4px;
+  padding: 3px 4px;
+  width: calc(100% + 8px);
+}
+:is(.paper-typed textarea, .paper-number):hover {
+  background: rgb(123 45 126 / 0.07);
+}
+:is(.paper-typed textarea, .paper-number):focus {
+  outline: 2px solid #7b2d7e;
+  outline-offset: 0;
+  background: #fff;
+}
+.paper-number[aria-invalid="true"] {
+  color: #b3261e;
+  outline: 2px solid #b3261e;
+}
+:is(.paper-typed textarea, .paper-number)::placeholder {
+  color: #74587a;
+  opacity: 1;
+}
+.paper-typed[data-quiet] {
+  transition: opacity 0.12s;
+}
+.paper-line:not(:hover, :focus-within) .paper-typed[data-quiet] {
+  opacity: 0;
+}
+.paper-line {
+  position: relative;
+}
+.paper-line-tools {
+  position: absolute;
+  inset-inline-end: 100%;
+  top: calc(var(--pt) * 3);
+  margin-inline-end: calc(var(--pt) * 3);
+}
+.paper-add {
+  display: block;
+  margin-block: calc(var(--pt) * 5);
+  margin-inline-start: calc(var(--pt) * 2);
+  padding: calc(var(--pt) * 3) calc(var(--pt) * 6);
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: #7b2d7e;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+.paper-add:hover {
+  background: rgb(123 45 126 / 0.07);
+}
+.paper-add:focus-visible {
+  outline: 2px solid #7b2d7e;
+}
+
+/* Printing: only the sheet, in real points ---------------------------- */
+
+#print-area {
+  display: none;
+}
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm 0 16mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+  body > *:not(#print-portal) {
+    display: none !important;
+  }
+  #print-portal,
+  #print-area {
+    display: block !important;
+  }
+  #print-area .doc-sheet {
+    --pt: 1pt;
+    padding-block: 0 !important;
+    min-height: 0 !important;
+    width: 210mm !important;
+  }
+  #print-area .doc-strip {
+    display: none !important;
+  }
+  #print-area :is(.doc-row, .doc-keep) {
+    break-inside: avoid;
+  }
+}

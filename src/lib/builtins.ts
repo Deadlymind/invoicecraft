@@ -1,7 +1,7 @@
-import { t } from "@/i18n";
 import type { InvoiceDocument, Profile } from "./types";
+import type { Words } from "./words";
 
-// Only fields created by InvoiceCraft may follow the interface language.
+// Only texts written by InvoiceCraft may follow the language of the document.
 // Object spreads preserve symbols. JSON exports never include them.
 const source = Symbol("built-in fields");
 type Marked = { [source]?: string[] };
@@ -32,16 +32,16 @@ export function inheritText<T extends RecordSet>(target: T, notes: RecordSet, te
 
 export function markSample(doc: InvoiceDocument): InvoiceDocument {
   return {
-    ...builtIn(doc, "notes", "terms"),
+    ...builtIn(doc, "subject", "notes", "terms"),
     business: builtIn(doc.business, "address", "taxId"),
-    client: builtIn(doc.client, "address"),
+    client: builtIn(doc.client, "contactName", "address"),
     payment: builtIn(doc.payment, "instructions"),
     taxes: doc.taxes.map((tax) => builtIn(tax, "name")),
     items: doc.items.map((item) => builtIn(item, "description", "details", "unit")),
   };
 }
 
-function display<T extends object>(value: T): T {
+function display<T extends object>(value: T, t: Words["t"]): T {
   const keys = fields(value);
   if (!keys.length) return value;
   const result = { ...value };
@@ -56,15 +56,15 @@ function display<T extends object>(value: T): T {
 }
 
 // Produce a presentation copy for display and export. Autosave keeps the original.
-export function localizedDocument(doc: InvoiceDocument, lang: string): InvoiceDocument {
+export function localizedDocument(doc: InvoiceDocument, { lang, t }: Words): InvoiceDocument {
   if (lang === "en") return doc;
   return {
-    ...display(doc),
-    business: display(doc.business),
-    client: display(doc.client),
-    payment: display(doc.payment),
-    taxes: doc.taxes.map(display),
-    items: doc.items.map(display),
+    ...display(doc, t),
+    business: display(doc.business, t),
+    client: display(doc.client, t),
+    payment: display(doc.payment, t),
+    taxes: doc.taxes.map((tax) => display(tax, t)),
+    items: doc.items.map((item) => display(item, t)),
   };
 }
 

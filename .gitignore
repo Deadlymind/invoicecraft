@@ -44,3 +44,7 @@ next-env.d.ts
 /e2e/.report
 /e2e/.results
 /e2e/.shots
+
+# fonts for the PDF, copied from their packages by scripts/fonts.mjs
+/public/fonts/besley-*
+/public/fonts/be-vietnam-pro-*

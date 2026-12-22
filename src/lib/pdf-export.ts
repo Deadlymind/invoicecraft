@@ -1,8 +1,10 @@
 "use client";
 
-import { createElement } from "react";
+import { createElement, type ReactElement } from "react";
+import type { Letter } from "./letter";
 import type { InvoiceDocument } from "./types";
-import { buildDocView, pdfFileName } from "./view-model";
+import { buildDocView } from "./view-model";
+import { appWords, type Words } from "./words";
 
 function measureImage(src: string): Promise<{ width: number; height: number } | null> {
   return new Promise((resolve) => {
@@ -13,35 +15,33 @@ function measureImage(src: string): Promise<{ width: number; height: number } | 
   });
 }
 
-/** Builds the PDF entirely in the browser. The PDF library is loaded on first use only. */
-export async function generatePdfBlob(doc: InvoiceDocument): Promise<Blob> {
-  const view = buildDocView(doc);
-  const [{ pdf }, templates] = await Promise.all([
-    import("@react-pdf/renderer"),
-    import("@/components/document/pdf-templates"),
-    // A user can enter a different script from the current language.
+/** The PDF library is large, so it comes when somebody asks for a PDF, or a moment before. */
+function engine() {
+  return Promise.all([import("@react-pdf/renderer"), import("@/paper/pdf"), import("@/paper/pdf-fonts")]);
+}
+/** Fetches the library ahead of time, for example when the pointer reaches the button. */
+export function warmUpPdf(): void {
+  engine().catch(() => undefined);
+}
+
+async function render(doc: InvoiceDocument, words: Words, draw: (templates: typeof import("@/paper/pdf"), view: ReturnType<typeof buildDocView>, logo: Awaited<ReturnType<typeof measureImage>>) => ReactElement): Promise<Blob> {
+  const view = buildDocView(doc, words);
+  const [[{ pdf }, templates, fonts], logo] = await Promise.all([
+    engine(),
+    view.logo ? measureImage(view.logo) : null,
+    // Scripts that are drawn as pictures need their font first. A name can be in another script than the document.
     document.fonts.load('16px "Loadout Script"', "عہअক").catch(() => []),
   ]);
-  templates.registerPdfFonts(`${window.location.origin}/fonts`);
-  const logo = view.logo ? await measureImage(view.logo) : null;
-  const element = createElement(templates.DocumentPdf, { view, logo });
-  // pdf() is typed for <Document> elements; DocumentPdf renders one.
-  return pdf(element as unknown as Parameters<typeof pdf>[0]).toBlob();
+  fonts.registerFonts(`${window.location.origin}/fonts`);
+  // pdf() is typed for <Document>. The templates return one.
+  return pdf(draw(templates, view, logo) as unknown as Parameters<typeof pdf>[0]).toBlob();
 }
 
-export function downloadBlob(blob: Blob, fileName: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+/** Builds the PDF of a document entirely in the browser. */
+export function documentPdf(doc: InvoiceDocument, words: Words = appWords()): Promise<Blob> {
+  return render(doc, words, ({ DocumentPdf }, view, logo) => createElement(DocumentPdf, { view, logo }));
 }
 
-export async function downloadPdf(doc: InvoiceDocument) {
-  const filename = pdfFileName(doc);
-  const blob = await generatePdfBlob(doc);
-  downloadBlob(blob, filename);
+export function letterPdf(doc: InvoiceDocument, letter: Letter, date: string, words: Words = appWords()): Promise<Blob> {
+  return render(doc, words, ({ LetterPdf }, view, logo) => createElement(LetterPdf, { view, logo, letter, date }));
 }

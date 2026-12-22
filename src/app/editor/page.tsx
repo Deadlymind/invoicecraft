@@ -1,16 +1,17 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
-import { EditorRoute, EditorSkeleton } from "./editor-route";
+import { Footer } from "@/shell/Footer";
+import { Header } from "@/shell/Header";
 
-export const metadata: Metadata = {
-  title: "Editor",
-  robots: { index: false, follow: false },
-};
+export const metadata: Metadata = { title: "Editor", alternates: { canonical: "/editor/" } };
 
 export default function EditorPage() {
   return (
-    <Suspense fallback={<EditorSkeleton />}>
-      <EditorRoute />
-    </Suspense>
+    <>
+      <Header />
+      <main id="content" className="wrap">
+        <h1>Editor</h1>
+      </main>
+      <Footer />
+    </>
   );
 }

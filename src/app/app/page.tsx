@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
-import { SiteHeader } from "@/components/site-header";
-import { Dashboard } from "./dashboard";
+import { Footer } from "@/shell/Footer";
+import { Header } from "@/shell/Header";
 
-export const metadata: Metadata = {
-  title: "My documents",
-  robots: { index: false, follow: false },
-};
+export const metadata: Metadata = { title: "My documents", alternates: { canonical: "/app/" } };
 
-export default function AppPage() {
+export default function DocumentsPage() {
   return (
-    <div className="flex min-h-dvh flex-col">
-      <SiteHeader variant="app" />
-      <Dashboard />
-    </div>
+    <>
+      <Header />
+      <main id="content" className="wrap">
+        <h1>My documents</h1>
+      </main>
+      <Footer />
+    </>
   );
 }

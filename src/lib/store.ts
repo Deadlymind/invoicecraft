@@ -1,11 +1,14 @@
 "use client";
 
-import { inheritText, isBuiltIn, markers, restoreMarkers } from "./builtins";
 import { useSyncExternalStore } from "react";
-import { addDaysIso, daysBetween, todayIso } from "./dates";
-import { QUOTE_TERMS, createDocument, defaultProfile, nextDocumentNumber, normalizeDocument, normalizeProfile } from "./defaults";
+import { NO_BACKUP, quietFor, type BackupState } from "./backup";
+import { inheritText, markers, restoreMarkers } from "./builtins";
+import { todayIso } from "./dates";
+import { createDocument, defaultProfile, nextDocumentNumber, normalizeDocument, normalizeProfile } from "./defaults";
+import { copyDocument, repeatDocument, withStatus } from "./documents";
 import { newId } from "./ids";
-import type { DocumentType, InvoiceDocument, Profile } from "./types";
+import { SAMPLE_BUSINESS } from "./sample";
+import type { DocumentStatus, DocumentType, InvoiceDocument, Profile } from "./types";
 
 /**
  * Everything lives in localStorage — nothing ever leaves the browser.
@@ -13,10 +16,13 @@ import type { DocumentType, InvoiceDocument, Profile } from "./types";
  */
 const DOCS_KEY = "invoicecraft.documents.v1";
 const PROFILE_KEY = "invoicecraft.profile.v1";
+const BACKUP_KEY = "invoicecraft.backup.v1";
+const KEYS = [DOCS_KEY, PROFILE_KEY, BACKUP_KEY];
 
 const EMPTY: InvoiceDocument[] = [];
 let docsCache: InvoiceDocument[] | null = null;
-let profileCache: Profile | null = null;
+let profileCache: { saved: boolean; profile: Profile } | null = null;
+let backupCache: BackupState | null = null;
 const listeners = new Set<() => void>();
 
 export class StorageError extends Error {}
@@ -85,10 +91,16 @@ if (typeof window !== "undefined") {
   window.addEventListener("storage", (e) => {
     if (e.key === DOCS_KEY || e.key === null) docsCache = null;
     if (e.key === PROFILE_KEY || e.key === null) profileCache = null;
-    if (e.key === DOCS_KEY || e.key === PROFILE_KEY || e.key === null) emit();
+    if (e.key === BACKUP_KEY || e.key === null) backupCache = null;
+    if (e.key === null || KEYS.includes(e.key)) emit();
   });
 }
 
+/* ------------------------------------------------------------------ */
+/* Documents                                                           */
+/* ------------------------------------------------------------------ */
+
+/** Newest first. */
 export function getDocuments(): InvoiceDocument[] {
   if (typeof window === "undefined") return EMPTY;
   if (docsCache === null) docsCache = readDocs();
@@ -97,6 +109,11 @@ export function getDocuments(): InvoiceDocument[] {
 
 export function getDocument(id: string): InvoiceDocument | undefined {
   return getDocuments().find((d) => d.id === id);
+}
+
+/** The document somebody worked on last. */
+export function lastDocument(): InvoiceDocument | undefined {
+  return getDocuments().reduce<InvoiceDocument | undefined>((last, doc) => (!last || doc.updatedAt > last.updatedAt ? doc : last), undefined);
 }
 
 function commitDocs(next: InvoiceDocument[]) {
@@ -110,106 +127,210 @@ export function saveDocument(doc: InvoiceDocument): InvoiceDocument {
   const saved = { ...doc, updatedAt: new Date().toISOString() };
   const docs = getDocuments();
   const idx = docs.findIndex((d) => d.id === doc.id);
-  const next = idx === -1 ? [saved, ...docs] : docs.map((d, i) => (i === idx ? saved : d));
-  commitDocs(next);
+  commitDocs(idx === -1 ? [saved, ...docs] : docs.map((d, i) => (i === idx ? saved : d)));
   return saved;
 }
 
-export function deleteDocument(id: string) {
-  commitDocs(getDocuments().filter((d) => d.id !== id));
+/** Deletes a document and returns what brings it back. */
+export function deleteDocument(id: string): () => void {
+  const docs = getDocuments();
+  const at = docs.findIndex((d) => d.id === id);
+  if (at < 0) return () => undefined;
+  const gone = docs[at];
+  commitDocs(docs.filter((d) => d.id !== id));
+  return () => {
+    const now = getDocuments();
+    if (!now.some((d) => d.id === id)) commitDocs([...now.slice(0, at), gone, ...now.slice(at)]);
+  };
 }
 
+/** A copy as a new draft. Turning a quotation into an invoice also notes that it was accepted. */
 export function duplicateDocument(id: string, asType?: DocumentType): InvoiceDocument | null {
   const docs = getDocuments();
-  const src = docs.find((d) => d.id === id);
-  if (!src) return null;
-  const type = asType ?? src.type;
-  const now = new Date().toISOString();
-  const converted = type !== src.type;
-  const resetTerms = converted && src.type === "quote" && src.terms === QUOTE_TERMS && isBuiltIn(src, "terms");
-  // A copy is a new, unpaid document dated today; the due date keeps the same distance from the issue date.
-  const today = todayIso();
-  const span = converted ? null : daysBetween(src.issueDate, src.dueDate);
-  const copy: InvoiceDocument = {
-    ...structuredClone(src),
-    id: newId(),
-    type,
-    status: "draft",
-    number: nextDocumentNumber(type, docs),
-    reference: asType && asType !== src.type ? src.number : src.reference,
-    issueDate: today,
-    dueDate: !converted && !src.dueDate ? "" : addDaysIso(today, span !== null && span >= 0 ? span : type === "quote" ? 30 : 14),
-    amountPaid: "",
-    terms: resetTerms ? getProfile().terms : src.terms,
-    createdAt: now,
-    updatedAt: now,
-  };
-  restoreMarkers(copy, markers(src));
-  if (resetTerms) Object.assign(copy, inheritText(copy, src, getProfile()));
-  copy.items = copy.items.map((it) => ({ ...it, id: newId() }));
+  const source = docs.find((d) => d.id === id);
+  if (!source) return null;
+  const type = asType ?? source.type;
+  const copy = copyDocument(source, { type, number: nextDocumentNumber(type, docs), today: todayIso(), profile: startingProfile() });
+  const won = source.type === "quote" && type === "invoice" && (source.status === "draft" || source.status === "sent");
+  const rest = won ? docs.map((d) => (d.id === id ? { ...d, status: "accepted" as const, updatedAt: new Date().toISOString() } : d)) : docs;
+  commitDocs([copy, ...rest]);
+  return copy;
+}
+
+/** The same document a month later, as a new draft. */
+export function repeatNextMonth(id: string, lang: string): InvoiceDocument | null {
+  const docs = getDocuments();
+  const source = docs.find((d) => d.id === id);
+  if (!source) return null;
+  const copy = repeatDocument(source, nextDocumentNumber(source.type, docs), source.language || lang);
   commitDocs([copy, ...docs]);
   return copy;
 }
 
-/** Imports documents; ids that already exist are re-issued so nothing is overwritten. */
-export function importDocuments(incoming: InvoiceDocument[]): number {
-  const docs = getDocuments();
-  const ids = new Set(docs.map((d) => d.id));
-  // Also two documents with the same id inside one file: each keeps or gets an id of its own.
-  const fresh = incoming.map((d) => {
-    const doc = ids.has(d.id) ? { ...d, id: newId() } : d;
-    ids.add(doc.id);
-    return doc;
-  });
-  commitDocs([...fresh, ...docs]);
-  return fresh.length;
+/** Changes the status and returns what undoes it. */
+export function setDocumentStatus(id: string, status: DocumentStatus): () => void {
+  const before = getDocument(id);
+  if (!before) return () => undefined;
+  saveDocument(withStatus(before, status, todayIso()));
+  return () => {
+    const now = getDocument(id);
+    if (now) saveDocument({ ...now, status: before.status, paidOn: before.paidOn });
+  };
+}
+
+/** Notes that a reminder was written today. */
+export function noteReminder(id: string): void {
+  const doc = getDocument(id);
+  const today = todayIso();
+  if (doc && !doc.reminders.includes(today)) saveDocument({ ...doc, reminders: [...doc.reminders, today] });
+}
+
+export interface ImportResult {
+  added: number;
+  /** Older versions of documents that were replaced by the newer ones in the file. */
+  updated: number;
+  /** Already here, the same or newer. */
+  known: number;
+  undo: () => void;
+}
+
+const content = (doc: InvoiceDocument) => JSON.stringify({ ...doc, updatedAt: "" });
+
+/** Takes documents over from a file. A backup that is opened twice changes nothing the second time. */
+export function importDocuments(incoming: readonly InvoiceDocument[]): ImportResult {
+  const before = getDocuments();
+  const next = [...before];
+  const fresh: InvoiceDocument[] = [];
+  let updated = 0;
+  let known = 0;
+  for (const doc of incoming) {
+    const at = next.findIndex((d) => d.id === doc.id);
+    if (at < 0) {
+      // Two documents with the same id inside one file: each gets an id of its own.
+      const twin = fresh.find((d) => d.id === doc.id);
+      if (twin && content(twin) === content(doc)) known += 1;
+      else fresh.push(twin ? { ...doc, id: newId() } : doc);
+    } else if (content(next[at]) === content(doc) || next[at].updatedAt >= doc.updatedAt) known += 1;
+    else {
+      next[at] = doc;
+      updated += 1;
+    }
+  }
+  if (fresh.length || updated) commitDocs([...fresh, ...next]);
+  return { added: fresh.length, updated, known, undo: () => commitDocs(before) };
 }
 
 export function newDocument(type: DocumentType): InvoiceDocument {
-  return createDocument(type, getProfile(), getDocuments());
+  return createDocument(type, startingProfile(), getDocuments());
 }
 
-export function getProfile(): Profile {
-  if (typeof window === "undefined") return defaultProfile();
+/* ------------------------------------------------------------------ */
+/* Defaults for new documents                                          */
+/* ------------------------------------------------------------------ */
+
+function readProfile(): { saved: boolean; profile: Profile } {
   if (profileCache === null) {
     const raw = safeParse(window.localStorage.getItem(PROFILE_KEY));
-    profileCache = raw ? normalizeProfile(raw) : defaultProfile();
-    if (raw) restoreMarkers(profileCache, safeParse(window.localStorage.getItem(PROFILE_KEY + ".builtins")));
+    const profile = raw ? normalizeProfile(raw) : defaultProfile();
+    if (raw) restoreMarkers(profile, safeParse(window.localStorage.getItem(PROFILE_KEY + ".builtins")));
+    profileCache = { saved: Boolean(raw), profile };
   }
   return profileCache;
 }
 
-export function saveProfileFromDocument(doc: InvoiceDocument) {
-  const profile = inheritText<Profile>({
+/** What the visitor saved as defaults, or null. */
+export function savedProfile(): Profile | null {
+  if (typeof window === "undefined") return null;
+  const { saved, profile } = readProfile();
+  return saved ? profile : null;
+}
+
+function profileOf(doc: InvoiceDocument, fallback: Profile): Profile {
+  const quote = doc.type === "quote";
+  return inheritText<Profile>({
     business: { ...doc.business },
     payment: { ...doc.payment },
     currency: { ...doc.currency },
     taxes: doc.taxes.map((t) => ({ ...t })),
     notes: doc.notes,
     // A quote's terms ("valid until…") must not become the default terms of every new invoice.
-    terms: doc.type === "quote" ? getProfile().terms : doc.terms,
+    terms: quote ? fallback.terms : doc.terms,
     template: doc.template,
     accentColor: doc.accentColor,
-    options: { ...doc.options },
-  }, doc, doc.type === "quote" ? getProfile() : doc);
+    options: { ...doc.options, showStamp: false },
+  }, doc, quote ? fallback : doc);
+}
+
+/**
+ * What a new document starts with: the saved defaults, or else the details of the last document,
+ * so that nobody has to type their own address twice.
+ */
+export function startingProfile(): Profile {
+  if (typeof window === "undefined") return defaultProfile();
+  const { saved, profile } = readProfile();
+  if (saved) return profile;
+  const last = getDocuments().find((doc) => doc.business.name.trim() && doc.business.name !== SAMPLE_BUSINESS);
+  return last ? profileOf(last, profile) : profile;
+}
+
+export function saveProfile(profile: Profile) {
   write(PROFILE_KEY, profile);
   saveMarkers(PROFILE_KEY, markers(profile));
-  profileCache = profile;
+  profileCache = { saved: true, profile };
   emit();
 }
 
-export function clearAllData() {
-  window.localStorage.removeItem(DOCS_KEY);
-  window.localStorage.removeItem(PROFILE_KEY);
-  window.localStorage.removeItem(DOCS_KEY + ".builtins");
-  window.localStorage.removeItem(PROFILE_KEY + ".builtins");
-  docsCache = null;
-  profileCache = null;
+export function saveProfileFromDocument(doc: InvoiceDocument) {
+  saveProfile(profileOf(doc, startingProfile()));
+}
+
+/* ------------------------------------------------------------------ */
+/* Backups and clearing                                                */
+/* ------------------------------------------------------------------ */
+
+export function getBackupState(): BackupState {
+  if (typeof window === "undefined") return NO_BACKUP;
+  if (backupCache === null) {
+    const raw = safeParse(window.localStorage.getItem(BACKUP_KEY));
+    const read = raw && typeof raw === "object" ? (raw as Partial<BackupState>) : {};
+    backupCache = { at: typeof read.at === "string" ? read.at : "", quietUntil: typeof read.quietUntil === "string" ? read.quietUntil : "" };
+  }
+  return backupCache;
+}
+
+function setBackupState(state: BackupState) {
+  try {
+    write(BACKUP_KEY, state);
+  } catch {
+    // Only the reminder is lost, never a document.
+  }
+  backupCache = state;
   emit();
 }
+export const noteBackup = (): void => setBackupState({ at: new Date().toISOString(), quietUntil: "" });
+export const remindOfBackupLater = (): void => setBackupState({ ...getBackupState(), quietUntil: quietFor(new Date()) });
+
+export function clearAllData() {
+  for (const key of KEYS) {
+    window.localStorage.removeItem(key);
+    window.localStorage.removeItem(key + ".builtins");
+  }
+  docsCache = null;
+  profileCache = null;
+  backupCache = null;
+  emit();
+}
+
+/* ------------------------------------------------------------------ */
+/* Hooks                                                               */
+/* ------------------------------------------------------------------ */
 
 export function useDocuments(): InvoiceDocument[] {
   return useSyncExternalStore(subscribe, getDocuments, () => EMPTY);
+}
+
+export function useBackupState(): BackupState {
+  return useSyncExternalStore(subscribe, getBackupState, () => NO_BACKUP);
 }
 
 const noopSubscribe = () => () => {};

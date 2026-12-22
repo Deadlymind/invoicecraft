@@ -12,10 +12,34 @@ export type Dec = InstanceType<typeof D>;
 
 export const ZERO = new D(0);
 
-/** Parse user input like "1,234.5", "1.234,5", "12,5" or "  7 " into a decimal. */
+// Zero of every digit row people type on their own keyboards: Arabic, Persian and Urdu, Hindi, Bengali, full width.
+const ZEROS = [0x0660, 0x06f0, 0x0966, 0x09e6, 0xff10];
+
+/** Brings digits, signs and marks of other keyboards to the ones JavaScript reads. */
+function plainDigits(input: string): string {
+  return input
+    .replace(/[\u0660-\u0669\u06f0-\u06f9\u0966-\u096f\u09e6-\u09ef\uff10-\uff19]/g, (digit) => {
+      const code = digit.charCodeAt(0);
+      const zero = ZEROS.find((start) => code >= start && code <= start + 9) ?? code;
+      return String(code - zero);
+    })
+    .replace(/\u066b/g, ".") // Arabic decimal mark
+    .replace(/\u066c/g, "") // Arabic thousands mark
+    .replace(/[\u2212\u2013]/g, "-");
+}
+
+/**
+ * Parses what people type or paste: "1,234.5", "1.234,5", "12,5", "  7 ", "1’234.50", "€ 40", "19 %".
+ * Null means it cannot be read as a number.
+ */
 export function parseDecimal(input: string | number | null | undefined, format?: NumberFormat): Dec | null {
   if (input === null || input === undefined) return null;
-  let s = String(input).trim().replace(/[\s  ']/g, "");
+  let s = plainDigits(String(input))
+    .trim()
+    // A currency sign or code around the amount, or a percent sign after it, comes along when pasting.
+    .replace(/^[A-Z]{3}\s*(?=[-+\d.,])|(?<=\d)\s*[A-Z]{3}$/g, "")
+    .replace(/[\p{Sc}%]/gu, "")
+    .replace(/[\s'\u2019]/g, "");
   if (s === "") return null;
   const hasComma = s.includes(",");
   const hasDot = s.includes(".");
@@ -28,8 +52,9 @@ export function parseDecimal(input: string | number | null | undefined, format?:
     else s = s.replace(/,/g, "");
   } else if (hasComma) {
     const parts = s.split(",");
+    const commaGroups = format === "comma-dot" || format === "lakh-dot";
     // "1,234,567" (multiple commas) is grouping; a single comma is a decimal mark.
-    s = parts.length > 2 || (format === "comma-dot" && grouped(parts[0], parts[1])) ? parts.join("") : parts.join(".");
+    s = parts.length > 2 || (commaGroups && grouped(parts[0], parts[1])) ? parts.join("") : parts.join(".");
   } else if (hasDot) {
     const parts = s.split(".");
     if (parts.length > 2 || (format === "dot-comma" && grouped(parts[0], parts[1]))) s = parts.join("");
@@ -53,8 +78,9 @@ export function reformatAmount(input: string, from: NumberFormat, to: NumberForm
   return to === "dot-comma" || to === "space-comma" ? s.replace(".", ",") : s;
 }
 
-export function isValidDecimal(input: string): boolean {
-  return input.trim() === "" || parseDecimal(input) !== null;
+/** Nothing at all is fine: an empty field counts as zero. Letters are not. */
+export function isValidDecimal(input: string, format?: NumberFormat): boolean {
+  return input.trim() === "" || parseDecimal(input, format) !== null;
 }
 
 function num(input: string | null | undefined, format?: NumberFormat): Dec {
@@ -187,9 +213,12 @@ export function computeTotals(
 const SEPARATORS: Record<NumberFormat, { group: string; decimal: string }> = {
   "comma-dot": { group: ",", decimal: "." },
   "dot-comma": { group: ".", decimal: "," },
-  "space-comma": { group: " ", decimal: "," },
-  "apostrophe-dot": { group: "'", decimal: "." },
+  "space-comma": { group: "\u00a0", decimal: "," },
+  "apostrophe-dot": { group: "’", decimal: "." },
+  "lakh-dot": { group: ",", decimal: "." },
 };
+/** Groups of three, or in India three and then twos: 12,34,567. */
+const GROUPS: Partial<Record<NumberFormat, RegExp>> = { "lakh-dot": /\B(?=(\d{2})*\d{3}$)/g };
 
 /** Format a plain number with grouping, e.g. quantities and percentages. */
 export function formatNumber(
@@ -210,35 +239,33 @@ export function formatNumber(
   const negative = fixed.startsWith("-");
   if (negative) fixed = fixed.slice(1);
   const [intPart, fracPart] = fixed.split(".");
-  const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, group);
+  const grouped = intPart.replace(GROUPS[format] ?? /\B(?=(\d{3})+(?!\d))/g, group);
   const out = fracPart ? `${grouped}${decimal}${fracPart}` : grouped;
   return negative && /[1-9]/.test(out) ? `-${out}` : out;
 }
 
-export function formatMoney(value: Dec, currency: CurrencySettings, opts: { showSymbol?: boolean } = {}): string {
-  const dp = clampDecimals(currency.decimals);
-  const body = formatNumber(value.abs(), currency.numberFormat, { minDecimals: dp, maxDecimals: dp });
+/** The sign keeps its distance with a space that never breaks across two lines. */
+const GAP = "\u00a0";
+
+function amountText(value: Dec, currency: CurrencySettings, minDecimals: number, maxDecimals: number, showSymbol: boolean): string {
+  const body = formatNumber(value.abs(), currency.numberFormat, { minDecimals, maxDecimals });
   const negative = value.isNegative() && /[1-9]/.test(body);
-  const symbol = opts.showSymbol === false ? "" : currency.symbol || currency.code;
+  const symbol = showSymbol ? currency.symbol || currency.code : "";
   let out = body;
-  if (symbol) {
-    out = currency.symbolPosition === "after" ? `${body} ${symbol}` : `${symbol}${/^[A-Za-z]/.test(symbol.slice(-1)) ? " " : ""}${body}`;
-  }
+  // "CHF 12.00" but "€12.00": a sign made of letters stands apart.
+  if (symbol) out = currency.symbolPosition === "after" ? `${body}${GAP}${symbol}` : `${symbol}${/[A-Za-z]$/.test(symbol) ? GAP : ""}${body}`;
   return negative ? `-${out}` : out;
 }
 
-/** Unit prices keep extra precision if the user typed it (e.g. 0.125 per unit). */
-export function formatUnitPrice(value: Dec, currency: CurrencySettings): string {
+export function formatMoney(value: Dec, currency: CurrencySettings, { showSymbol = true } = {}): string {
   const dp = clampDecimals(currency.decimals);
-  const actual = Math.max(dp, Math.min(6, value.decimalPlaces()));
-  if (actual === dp) return formatMoney(value, currency);
-  const body = formatNumber(value.abs(), currency.numberFormat, { minDecimals: dp, maxDecimals: actual });
-  const symbol = currency.symbol || currency.code;
-  const out =
-    currency.symbolPosition === "after"
-      ? `${body} ${symbol}`
-      : `${symbol}${/^[A-Za-z]/.test(symbol.slice(-1)) ? " " : ""}${body}`;
-  return value.isNegative() ? `-${out}` : out;
+  return amountText(value, currency, dp, dp, showSymbol);
+}
+
+/** Unit prices keep extra precision if the user typed it (e.g. 0.125 per unit). */
+export function formatUnitPrice(value: Dec, currency: CurrencySettings, { showSymbol = true } = {}): string {
+  const dp = clampDecimals(currency.decimals);
+  return amountText(value, currency, dp, Math.max(dp, Math.min(6, value.decimalPlaces())), showSymbol);
 }
 
 export function formatPercent(value: Dec, format: NumberFormat): string {
