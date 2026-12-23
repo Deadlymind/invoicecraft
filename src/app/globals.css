@@ -218,3 +218,26 @@ html[dir="rtl"] #print-portal[dir="rtl"] {
     font-size: 2.7rem;
   }
 }
+
+/* The kinds of document and the names of the templates stay whole on phones. */
+@media (max-width: 379px) {
+  html:not([lang="en"]) [role="radiogroup"].grid-cols-3.gap-1 > button {
+    padding-inline: 2px;
+    font-size: 11px;
+  }
+  html:not([lang="en"]) [role="radiogroup"].grid-cols-3.gap-2 > button {
+    padding: 5px;
+  }
+  html:not([lang="en"]) [role="radiogroup"].grid-cols-3.gap-2 > button > .text-xs {
+    font-size: 10.6px;
+  }
+}
+
+/* The buttons beside the logo take a second line instead of leaving their card. */
+html:not([lang="en"]) .mb-4.flex.items-center.gap-4 .flex-wrap > button {
+  max-width: 100%;
+  height: auto;
+  min-height: 28px;
+  padding-block: 4px;
+  line-height: 1.2;
+}
