@@ -9,7 +9,7 @@ export function SiteHeader({ variant = "marketing" }: { variant?: "marketing" | 
     <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="mx-auto flex min-h-14 max-w-6xl flex-wrap items-center gap-2 px-2 py-2 sm:gap-4 sm:px-6">
         {/* On a narrow phone the name gives way to the buttons: without room for it, it moves into a second line that is not seen. */}
-        <Brand className="max-[420px]:h-7! max-[420px]:max-w-max max-[420px]:flex-[1_1_1.75rem] max-[420px]:flex-wrap max-[420px]:overflow-hidden" />
+        <Brand className="max-[420px]:h-7! max-[420px]:max-w-max max-[420px]:flex-[1_1_1.75rem] max-[420px]:flex-wrap max-[420px]:overflow-hidden max-[420px]:[&>span]:truncate" />
         {variant === "marketing" && (
           <nav className="ms-4 hidden items-center gap-5 text-sm text-muted-foreground lg:flex lg:max-[1050px]:[&:is(:lang(ru),:lang(uk))]:gap-3" aria-label="Main">
             <Link href="/#features" className="hover:text-foreground">
