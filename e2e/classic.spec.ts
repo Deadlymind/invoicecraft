@@ -95,6 +95,8 @@ test("defaults of the classic design begin the new documents, and those saved he
   await writeThere(page, "Hotel Quarter Past", "Winding the tower clock", "1", "10");
   await page.locator("#business").getByRole("textbox", { name: "Name", exact: true }).fill("Minnie Hand Clocks");
   await saveDefaults("Save as defaults for new documents");
+  // The classic design stores the document itself half a second after the last letter.
+  await expect.poll(async () => (await savedThere(page))["local invoicecraft.documents.v1"]).toContain("Minnie Hand Clocks");
   const before = await savedThere(page);
   expect(Object.keys(before)).toContain("local invoicecraft.profile.v1");
 
