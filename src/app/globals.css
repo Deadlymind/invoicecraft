@@ -700,6 +700,15 @@ select.control {
   text-align: center;
   cursor: pointer;
 }
+/* Small phones: long words of other languages stay whole. */
+@media (max-width: 400px) {
+  .segments label {
+    padding-inline: 6px;
+    font-size: 0.875rem;
+    overflow-wrap: normal;
+    hyphens: manual;
+  }
+}
 .segments label + label {
   border-inline-start: 1px solid var(--hair);
 }
