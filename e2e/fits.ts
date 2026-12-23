@@ -1,6 +1,26 @@
 // Finds words and numbers that do not fit into their place.
 import type { Page } from "@playwright/test";
 
+/** Words that are taken apart at the end of a line. */
+export const torn = (page: Page, scope: string): Promise<string[]> =>
+  page.evaluate((scope) => {
+    const found = new Set<string>();
+    for (const root of document.querySelectorAll<HTMLElement>(scope)) {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        let at = 0;
+        for (const word of (node.nodeValue ?? "").split(/(\s+)/)) {
+          const range = document.createRange();
+          range.setStart(node, at);
+          range.setEnd(node, at + word.length);
+          at += word.length;
+          if (word.trim() && new Set([...range.getClientRects()].map((box) => Math.round(box.top))).size > 1) found.add(word);
+        }
+      }
+    }
+    return [...found];
+  }, scope);
+
 /** Texts that are wider than the box they stand in, fields and lists that show only a part of what is chosen, and parts that have to be moved sideways. */
 export const cut = (page: Page, scope: string): Promise<string[]> =>
   page.evaluate((scope) => {

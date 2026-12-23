@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { type Download, expect, type Locator, type Page, test } from "@playwright/test";
 import type { InvoiceDocument } from "../src/lib/types";
 import { breadth } from "../src/paper/measure";
-import { cut } from "./fits";
+import { cut, torn } from "./fits";
 import { openReader, readCode, readPdf } from "./pdf";
 import { png } from "./samples";
 import { nameOf, overflow, report, settle, shoot, sizes, watch } from "./site";
@@ -1195,9 +1195,17 @@ test("the ledger is never pushed sideways to see its last columns", async ({ pag
     for (const width of [1181, 1081, 1024, 960, 900, 861]) {
       await page.setViewportSize({ width, height: 800 });
       await expect.poll(() => cut(page, ".rows-sheet"), `${lang} at ${width}`).toEqual([]);
+      expect(await torn(page, ".col-client"), `${lang} at ${width}`).toEqual([]);
     }
     await shoot(page, `invoicecraft-ledger-861-${lang}`, true);
   }
+  // Only a word that has no room on any line is taken apart, and then nothing else changes.
+  await rewrite(page, (doc) => {
+    doc.client.name = "Donaudampfschifffahrtselektrizitätenhauptbetriebswerkbauunterbeamtengesellschaft";
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.locator(".rows-sheet")).toHaveAttribute("data-tight", "3");
+  expect(await cut(page, ".rows-sheet")).toEqual([]);
 });
 
 test("the number stays whole in the bar of the editor", async ({ page }) => {

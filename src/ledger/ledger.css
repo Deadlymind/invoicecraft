@@ -520,15 +520,18 @@ button.client:hover,
   overflow-x: auto;
 }
 /* A table that is too wide moves closer together, and its words take two lines: see useTight. */
-.rows-sheet[data-tight] {
+.rows-sheet[data-tight~="1"] {
   --cell: 8px;
 }
-.rows-sheet[data-tight] .col-standing .standing,
-.rows-sheet[data-tight="2"] :is(.col-date, thead button) {
+.rows-sheet[data-tight~="1"] .col-standing .standing,
+.rows-sheet[data-tight~="2"] :is(.col-date, thead button) {
   white-space: normal;
 }
-.rows-sheet[data-tight="2"] thead button {
+.rows-sheet[data-tight~="2"] thead button {
   text-align: start;
+}
+.rows-sheet[data-tight~="3"] .col-client {
+  overflow-wrap: anywhere;
 }
 .rows {
   width: 100%;
@@ -609,7 +612,7 @@ button.client:hover,
   white-space: nowrap;
 }
 .col-client {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .quiet {
   color: var(--muted);

@@ -38,14 +38,17 @@ export function useTallerThan(ratio: number): [RefCallback<HTMLElement>, boolean
   return [watch, taller];
 }
 
-/** For the box of a table. While it is wider than its place it gets `data-tight`, first "1" and if that is not enough "2". */
+/** What helps a table that is too wide, the mildest first. 1: closer together, 2: dates on two lines as well, 3: very long words are taken apart. */
+const TIGHT = ["1", "1 2", "3", "1 3", "1 2 3"];
+
+/** For the box of a table. While the table is wider than its place, the box gets `data-tight` with the first of TIGHT that is enough. */
 export function useTight(): RefObject<HTMLDivElement | null> {
   const box = useRef<HTMLDivElement>(null);
   const look = useCallback(() => {
     const element = box.current;
     if (!element) return;
     delete element.dataset.tight;
-    for (const step of ["1", "2"]) {
+    for (const step of TIGHT) {
       if (element.scrollWidth <= element.clientWidth) return;
       element.dataset.tight = step;
     }
