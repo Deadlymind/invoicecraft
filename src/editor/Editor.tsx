@@ -247,9 +247,15 @@ export function Editor({ initial, stored, example, start }: Props) {
           </Link>
           <div className="editor-name">
             <h1 translate="no">
-              {/* A phone has room for the number only. What it is stands right below in large letters. */}
-              {phone && doc.number ? <span className="visually-hidden">{`${t(docTypeLabel(doc.type))} `}</span> : null}
-              {phone && doc.number ? doc.number : name}
+              {doc.number ? (
+                <>
+                  {/* A phone has room for the number only. What it is stands right below in large letters. */}
+                  <span className={phone ? "visually-hidden" : "editor-kind"}>{`${t(docTypeLabel(doc.type))} `}</span>
+                  <span>{doc.number}</span>
+                </>
+              ) : (
+                name
+              )}
             </h1>
             {/* Saving happens all the time, so only a failure is read out. */}
             <p className={`editor-state is-${state}`} aria-live={state === "failed" ? "assertive" : "off"}>

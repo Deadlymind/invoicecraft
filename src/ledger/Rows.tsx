@@ -14,7 +14,7 @@ import type { DocumentStatus } from "@/lib/types";
 import { menuOf, useActions } from "@/editor/actions";
 import { downloadPdf, sayWhy } from "@/parts/files";
 import { sayWithUndo } from "@/parts/undo";
-import { usePhone } from "@/parts/hooks";
+import { usePhone, useTight } from "@/parts/hooks";
 import { Menu, MenuItem } from "@/parts/Menu";
 import { Amount } from "@/parts/Rolling";
 import { STANDING_ICONS, StandingMark } from "@/parts/Standing";
@@ -60,6 +60,7 @@ export function Rows({ entries, today, example = false, onPaid }: RowsProps) {
   const lang = useLocale();
   const [sort, setSort] = useState<{ key: SortKey; reversed: boolean }>({ key: "standing", reversed: false });
   const [most, setMost] = useState(MANY);
+  const box = useTight();
   const sorted = useMemo(() => sortEntries(entries, sort.key, sort.reversed), [entries, sort]);
   const shown = sorted.slice(0, most);
   const grouped = sort.key === "standing";
@@ -121,7 +122,7 @@ export function Rows({ entries, today, example = false, onPaid }: RowsProps) {
     );
   };
   return (
-    <div translate="no" className="rows-sheet">
+    <div translate="no" className="rows-sheet" ref={box}>
       <table className="rows">
         <thead>
           <tr>

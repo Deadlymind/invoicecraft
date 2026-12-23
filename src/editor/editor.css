@@ -27,11 +27,19 @@
   min-width: 0;
 }
 .editor-name h1 {
-  overflow: hidden;
+  display: flex;
+  gap: 0.28em;
   font-size: 1.4rem;
   line-height: 1.25;
   white-space: nowrap;
+}
+.editor-name h1 > span {
+  overflow: hidden;
   text-overflow: ellipsis;
+}
+/* Where room is short, what it is gives way first, and only then its number. */
+.editor-kind {
+  flex-shrink: 9999;
 }
 .editor-state {
   font-size: 0.88rem;
@@ -625,6 +633,15 @@
     grid-column: 2 / -1;
   }
   .is-long > .flow-amount {
+    grid-column: 1 / -1;
+  }
+}
+/* On a very narrow phone every one does. */
+@media (max-width: 359px) {
+  .flow-line > .flow-price {
+    grid-column: 2 / -1;
+  }
+  .flow-line > .flow-amount {
     grid-column: 1 / -1;
   }
 }

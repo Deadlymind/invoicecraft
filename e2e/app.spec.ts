@@ -1114,6 +1114,101 @@ for (const [name, view] of Object.entries({ narrow: { width: 1024, height: 768 }
     }
   });
 }
+test("sums stay large enough to read on a very narrow phone", async ({ page }) => {
+  for (const width of [320, 344, 360]) {
+    await page.setViewportSize({ width, height: 640 });
+    for (const [address, line, quantity, price] of [
+      ["/", ".open-row", "Quantity: Winding the lobby clock", "Price: Winding the lobby clock"],
+      ["/editor/", ".flow-line", "Quantity of line 1", "Price of line 1"],
+    ]) {
+      await open(page, address);
+      const first = page.locator(line).filter({ has: page.getByRole("textbox", { name: price }) });
+      await first.getByRole("textbox", { name: quantity }).fill("12");
+      await first.getByRole("textbox", { name: price }).fill("1234.50");
+      await page.keyboard.press("Tab");
+      await expect(first).toContainText("14,814.00");
+      const sizes = await first.locator("input:visible, .rolling").evaluateAll((parts) => parts.map((part) => Number.parseFloat(getComputedStyle(part).fontSize)));
+      expect(sizes).toHaveLength(3);
+      expect(Math.min(...sizes), `${address} at ${width}`).toBeGreaterThanOrEqual(13);
+      if (address === "/") {
+        expect(await cut(page, ".open-sheet"), `at ${width}`).toEqual([]);
+        // 14,814.00 + 140.00 + 64.50 = 15,018.50, and 8.875 % of it is 1,332.89.
+        await page.getByRole("textbox", { name: "Tax in percent" }).fill("8.875");
+        await page.keyboard.press("Tab");
+        await expect(page.locator(".open-total")).toContainText("€16,351.39");
+      }
+      expect(await cut(page, ".open-sheet, .flow, .phone-bar"), `${address} at ${width}`).toEqual([]);
+      expect(await overflow(page), `${address} at ${width}`).toEqual([]);
+      await shoot(page, `invoicecraft-tiny-${width}-${nameOf(address)}`);
+    }
+  }
+});
+test("the names of the months have room in every language", async ({ page }) => {
+  for (const lang of ["en", "vi", "ar", "ru"]) {
+    await open(page, `/app/?lang=${lang}`);
+    await expect(page.locator("html")).toHaveAttribute("lang", lang);
+    for (const width of [1280, 1024, 861, 390, 360, 320]) {
+      await page.setViewportSize({ width, height: 740 });
+      const names = await page.locator(".month-names span").evaluateAll((spans) =>
+        spans
+          .filter((span) => getComputedStyle(span).visibility === "visible")
+          .map((span) => {
+            const range = document.createRange();
+            range.selectNodeContents(span.firstChild ?? span);
+            const { left, right } = range.getBoundingClientRect();
+            return { left, right };
+          })
+          .filter(({ left, right }) => right > left)
+          .sort((a, b) => a.left - b.left),
+      );
+      const about = `${lang} at ${width}`;
+      expect(names.length, about).toBeGreaterThanOrEqual(3);
+      for (const [i, name] of names.entries()) expect(name.left, about).toBeGreaterThan(i ? names[i - 1].right : 0);
+      expect(names[names.length - 1].right, about).toBeLessThan(width);
+      expect(await overflow(page), about).toEqual([]);
+    }
+    await shoot(page, `invoicecraft-months-${lang}`, true);
+  }
+});
+
+test("the ledger is never pushed sideways to see its last columns", async ({ page }) => {
+  await ownDocument(page);
+  await page.evaluate((name) => {
+    const shelf = JSON.parse(localStorage.getItem(name) ?? "{}") as { documents: InvoiceDocument[] };
+    const day = (by: number) => new Date(Date.now() + by * 86_400_000).toISOString().slice(0, 10);
+    const more: Partial<InvoiceDocument>[] = [
+      { status: "sent", issueDate: day(-160), dueDate: day(-126) },
+      { status: "sent", issueDate: day(-2), dueDate: day(14) },
+      { status: "paid", issueDate: day(-60), dueDate: day(-30), paidOn: day(-40) },
+      { type: "quote", status: "sent", issueDate: day(-3), dueDate: day(27) },
+      { status: "draft" },
+    ];
+    shelf.documents = more.map((part, i) => ({ ...shelf.documents[0], id: `own-${i}`, number: `INV-000${i + 1}`, ...part }));
+    localStorage.setItem(name, JSON.stringify(shelf));
+  }, DOCUMENTS);
+  for (const lang of ["en", "pt", "ko"]) {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page, `/app/?lang=${lang}`);
+    await expect(page.locator(".rows .row")).toHaveCount(5);
+    // Where there is room, nothing is changed.
+    if (lang === "en") await expect(page.locator(".rows-sheet")).not.toHaveAttribute("data-tight");
+    for (const width of [1181, 1081, 1024, 960, 900, 861]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect.poll(() => cut(page, ".rows-sheet"), `${lang} at ${width}`).toEqual([]);
+    }
+    await shoot(page, `invoicecraft-ledger-861-${lang}`, true);
+  }
+});
+
+test("the number stays whole in the bar of the editor", async ({ page }) => {
+  await page.setViewportSize({ width: 861, height: 740 });
+  await open(page, "/editor/?lang=de");
+  const head = page.getByRole("heading", { level: 1 });
+  await expect(head).toHaveText("Rechnung INV-0042");
+  expect(await head.locator("span").last().evaluate((number) => number.scrollWidth - number.clientWidth)).toBeLessThanOrEqual(0);
+  await shoot(page, "invoicecraft-editor-861-de");
+});
+
 for (const lang of ["de", "ar"]) {
   test(`nothing is cut in ${lang === "de" ? "German" : "Arabic"}`, async ({ page }) => {
     for (const [size, view] of Object.entries({ desktop: sizes.desktop, phone: sizes.phone })) {

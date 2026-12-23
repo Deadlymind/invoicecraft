@@ -206,9 +206,15 @@
   font-weight: 500;
   font-size: 1.12rem;
 }
+/* A long rate such as 8.875 is set smaller. While it is typed it has the usual size. */
 .open-percent {
+  flex: none;
   width: 64px;
   height: 36px;
+  font-size: min(1em, calc(44px / var(--breadth)));
+}
+.open-percent:focus {
+  font-size: 1em;
 }
 /* One line above a sum, two under it. */
 .open-sums > .open-total {
@@ -493,6 +499,29 @@
   }
   .open-row:not(.is-long) > .open-amount {
     padding-inline-start: 8px;
+  }
+}
+/* On a very narrow phone every amount gets a row of its own, as a long one does everywhere. */
+@media (max-width: 359px) {
+  .open-row > .open-price {
+    grid-column: 2 / -1;
+  }
+  .open-row > .open-amount {
+    grid-column: 1 / -1;
+    padding-top: 6px;
+  }
+  .open-sums > div {
+    grid-template-columns: minmax(0, 1fr) 100px;
+  }
+  .open-sums dt {
+    padding-inline: 2px 12px;
+  }
+  .open-sums dd {
+    padding-inline-start: 0;
+  }
+  .open-percent {
+    width: 52px;
+    padding-inline: 4px;
   }
 }
 

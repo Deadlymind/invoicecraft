@@ -1,6 +1,6 @@
 "use client";
 
-import { type RefCallback, useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { type RefCallback, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { appWords, english, loadWords, onWords, wordsAtHand, type Words } from "@/lib/words";
 import { todayIso } from "@/lib/dates";
 import { useLocale } from "@/use-locale";
@@ -36,6 +36,30 @@ export function useTallerThan(ratio: number): [RefCallback<HTMLElement>, boolean
     [ratio],
   );
   return [watch, taller];
+}
+
+/** For the box of a table. While it is wider than its place it gets `data-tight`, first "1" and if that is not enough "2". */
+export function useTight(): RefObject<HTMLDivElement | null> {
+  const box = useRef<HTMLDivElement>(null);
+  const look = useCallback(() => {
+    const element = box.current;
+    if (!element) return;
+    delete element.dataset.tight;
+    for (const step of ["1", "2"]) {
+      if (element.scrollWidth <= element.clientWidth) return;
+      element.dataset.tight = step;
+    }
+  }, []);
+  // After every change of the rows, and when the window or the letters change.
+  useLayoutEffect(() => {
+    look();
+  });
+  useEffect(() => {
+    addEventListener("resize", look);
+    void document.fonts.ready.then(look);
+    return () => removeEventListener("resize", look);
+  }, [look]);
+  return box;
 }
 
 /** Whether an element is still below the lower edge of the window. */

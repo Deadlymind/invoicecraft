@@ -24,7 +24,8 @@ export function breadth(text: string): number {
 /** Whether price and amount need more than half of the screen of a phone each, before they get too small to read. */
 export const isLongLine = (price: string, amount: string): boolean => breadth(price) > 5.3 || breadth(amount) > 5.8;
 
-const widest = (texts: string[]): number => texts.reduce((most, text) => Math.max(most, breadth(text)), 0);
+/** How wide the widest of some texts is, in parts of its size. */
+export const widest = (texts: string[]): number => texts.reduce((most, text) => Math.max(most, breadth(text)), 0);
 
 /** The largest size, up to the usual one, at which a sum stays on one line. */
 export const fitted = (usual: number, text: string, room: number): number => (text ? Math.min(usual, room / breadth(text)) : usual);

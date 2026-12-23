@@ -5,7 +5,7 @@ import { plural, t } from "@/i18n";
 import { type ClientFigures, type Figures, type MonthFigures, scaleFor } from "@/lib/ledger";
 import { type Dec, formatMoney } from "@/lib/money";
 import type { CurrencySettings } from "@/lib/types";
-import { breadth } from "@/paper/measure";
+import { breadth, widest } from "@/paper/measure";
 import { Amount } from "@/parts/Rolling";
 import { useLocale } from "@/use-locale";
 import type { Picked } from "./Overview";
@@ -68,6 +68,7 @@ export function Months({ months, currency, picked, onPick }: Props) {
   // "2K" up to thousands of billions, and beyond that "2E16", which still fits beside the chart.
   const tick = new Intl.NumberFormat(lang, { notation: top < 1e15 ? "compact" : "scientific", maximumFractionDigits: 1 });
   const labels = scale.map((value) => tick.format(value));
+  const names = months.map(({ month }) => monthName(month, lang));
   const shown = at === null ? null : months[at];
   return (
     <figure translate="no" aria-label={t("Invoiced by month")} style={{ "--ticks": Math.max(...labels.map(breadth)).toFixed(2) } as CSSProperties}>
@@ -122,10 +123,10 @@ export function Months({ months, currency, picked, onPick }: Props) {
           </div>
         )}
       </div>
-      <div className="month-names" aria-hidden="true">
+      <div className="month-names" aria-hidden="true" style={{ "--widest": widest(names).toFixed(2) } as CSSProperties}>
         {months.map(({ month }, i) => (
           <span key={month}>
-            {monthName(month, lang)}
+            {names[i]}
             {(i === 0 || month.endsWith("-01")) && <small>{month.slice(0, 4)}</small>}
           </span>
         ))}

@@ -268,11 +268,25 @@ i.ink {
   margin-top: -6px;
   font-size: 0.88rem;
   line-height: 1.25;
-  text-align: center;
+  container-type: inline-size;
+}
+/* A name stands below the middle of its bar and may be wider than it. */
+.month-names span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  white-space: nowrap;
+}
+/* Where the widest name has no room, every other one goes, and then every other one of the rest. */
+.month-names span:nth-child(even) {
+  font-size: clamp(0px, calc((100cqi / 12 - var(--widest) * 1em) * 999), 1em);
+}
+.month-names span:nth-child(4n + 3) {
+  font-size: clamp(0px, calc((100cqi / 6 - var(--widest) * 1em) * 999), 1em);
 }
 .month-names small {
-  display: block;
-  font-size: 0.8rem;
+  font-size: 0.91em;
   color: var(--muted);
 }
 .chart-tip {
@@ -505,13 +519,24 @@ button.client:hover,
   position: relative;
   overflow-x: auto;
 }
+/* A table that is too wide moves closer together, and its words take two lines: see useTight. */
+.rows-sheet[data-tight] {
+  --cell: 8px;
+}
+.rows-sheet[data-tight] .col-standing .standing,
+.rows-sheet[data-tight="2"] :is(.col-date, thead button) {
+  white-space: normal;
+}
+.rows-sheet[data-tight="2"] thead button {
+  text-align: start;
+}
 .rows {
   width: 100%;
   border-collapse: collapse;
   line-height: 1.35;
 }
 .rows :is(th, td) {
-  padding: 10px 12px;
+  padding: 10px var(--cell, 12px);
   text-align: start;
   vertical-align: top;
 }
@@ -838,10 +863,6 @@ h2.row-group {
   }
   .month-names span:nth-child(even) {
     visibility: hidden;
-  }
-  .month-names span {
-    min-width: 0;
-    white-space: nowrap;
   }
   .client {
     grid-template-columns: minmax(0, 1fr) auto;
