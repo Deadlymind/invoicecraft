@@ -332,6 +332,7 @@ svg {
 }
 .brand {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 11px;
   font-family: var(--display);
@@ -351,6 +352,15 @@ svg {
   flex-wrap: wrap;
   gap: 0 22px;
   font-weight: 500;
+}
+/* In Spanish and Japanese the links need the room of these gaps. */
+@media (max-width: 920px) {
+  .site-head > .wrap {
+    column-gap: 16px;
+  }
+  .site-nav {
+    column-gap: 15px;
+  }
 }
 .site-head .site-nav a {
   padding: 8px 0;

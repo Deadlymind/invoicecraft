@@ -49,9 +49,10 @@ test("an invoice goes on in the new design, and stays as it was in the classic o
   await expect(page.locator("#details").getByRole("combobox")).toHaveText("Draft");
   await numbersThere(page).nth(0).fill("4");
   await press(page, "classic");
-  // The change has come over, and the invoice is still paid: 4 × 45.50 = 182.00, with 10 % 200.20.
-  await expect(total(page)).toContainText("$200.20");
+  // The change has come over: 4 × 45.50 = 182.00, with 10 % 200.20. It is still paid, so nothing is due.
+  await expect(paper(page)).toContainText("$200.20");
   await expect(status(page)).toHaveValue("paid");
+  await expect(total(page)).toContainText("$0.00");
   await open(page, "/app/", "new");
   await expect(rows(page)).toHaveCount(1);
   for (const words of ["INV-0001", "Hotel Quarter Past", "$200.20"]) await expect(rows(page)).toContainText(words);
