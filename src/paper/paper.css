@@ -24,7 +24,7 @@
   print-color-adjust: exact;
 }
 /* In the money columns digits stand under digits. Those of Plex, in the other designs, are equally wide anyway. */
-.doc-sheet[data-design="ledger"] {
+.doc-sheet[data-template="ledger"] {
   --paper-figures: "Figures", var(--paper-ledger);
 }
 /* These alphabets are not in Besley and Be Vietnam Pro, and a word is never set in two fonts. */
@@ -32,7 +32,7 @@
   --paper-display: "IBM Plex Serif", Georgia, serif;
   --paper-ledger: "IBM Plex Sans", system-ui, sans-serif;
 }
-.doc-sheet[data-design="ledger"]:is([lang="ru"], [lang="uk"]) {
+.doc-sheet[data-template="ledger"]:is([lang="ru"], [lang="uk"]) {
   --paper-figures: var(--paper-ledger);
 }
 .doc-sheet[lang="vi"] {

@@ -65,16 +65,24 @@ export function wordsAtHand(lang: string): Words | undefined {
   return !lang || lang === locale() ? appWords() : loaded.get(lang);
 }
 
-/** Fetches the words of a language once. The classic design has a file of the same name, so the address says whose is meant. */
-export async function loadWords(lang: string): Promise<Words> {
-  const ready = wordsAtHand(lang);
-  if (ready) return ready;
+/** The classic design has a file of the same name, so the address says whose is meant. */
+async function fetchWords(lang: string): Promise<Words> {
   const response = await fetch(`/locales/${encodeURIComponent(lang)}.json?look=new`, { credentials: "omit" });
   if (!response.ok) throw new Error("The words of this language could not be loaded.");
   const words = wordsFrom(lang, (await response.json()) as Dictionary);
   loaded.set(lang, words);
   for (const listener of listeners) listener();
   return words;
+}
+
+const coming = new Map<string, Promise<Words>>();
+/** Fetches the words of a language once, however many parts of the page ask for them. After a failure the next one tries again. */
+export async function loadWords(lang: string): Promise<Words> {
+  const ready = wordsAtHand(lang) ?? coming.get(lang);
+  if (ready) return ready;
+  const asked = fetchWords(lang).finally(() => coming.delete(lang));
+  coming.set(lang, asked);
+  return asked;
 }
 
 export const isRtl = (lang: string): boolean => lang === "ar" || lang === "ur";

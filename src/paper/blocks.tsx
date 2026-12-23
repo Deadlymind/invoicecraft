@@ -25,7 +25,7 @@ export function Sheet({ view, children }: { view: DocView; children: ReactNode }
       lang={view.lang}
       dir={view.rtl ? "rtl" : "ltr"}
       className="doc-sheet"
-      data-design={view.template}
+      data-template={view.template}
       style={{ minHeight: pt(PAGE.height), padding: box(top, x, bottom), color: TEXT, fontFamily: FAMILY[view.template], fontSize: pt(9), lineHeight: /^(ar|ur|hi|bn)$/.test(view.lang) ? 1.65 : 1.3 }}
     >
       {children}

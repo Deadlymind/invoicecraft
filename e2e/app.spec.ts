@@ -299,7 +299,7 @@ test("design, currency, language and formats change the paper", async ({ page })
   for (const box of await Promise.all((await designs.locator(".design-sheet").all()).map((small) => small.boundingBox()))) expect(box?.width ?? 0).toBeGreaterThan(100);
   for (const design of ["Modern", "Classic", "Minimal"]) {
     await designs.locator(".design", { hasText: design }).click();
-    await expect(chosen).toHaveAttribute("data-design", design.toLowerCase());
+    await expect(chosen).toHaveAttribute("data-template", design.toLowerCase());
     await shoot(page, `invoicecraft-design-${design.toLowerCase()}`);
     const file = await download(page, () => page.getByRole("button", { name: "Download PDF" }).click());
     const pdf = await readFile(page, file, `invoicecraft-pdf-${design.toLowerCase()}`);
@@ -311,7 +311,7 @@ test("design, currency, language and formats change the paper", async ({ page })
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
-  await expect(chosen).toHaveAttribute("data-design", "ledger");
+  await expect(chosen).toHaveAttribute("data-template", "ledger");
   await page.locator(".stub .colour").nth(2).click();
 
   await page.getByRole("button", { name: "Change currency or language" }).click();
@@ -470,7 +470,7 @@ test("very long names and sums keep to their places", async ({ page }) => {
   const designs = page.getByRole("radiogroup", { name: "Design" });
   for (const design of ["Modern", "Classic", "Minimal", "Ledger"]) {
     await designs.locator(".design", { hasText: design }).click();
-    await expect(paper(page).locator(".doc-sheet")).toHaveAttribute("data-design", design.toLowerCase());
+    await expect(paper(page).locator(".doc-sheet")).toHaveAttribute("data-template", design.toLowerCase());
     expect(await cut(page, ".book-paper .doc-sheet"), design).toEqual([]);
     const pdf = await readFile(page, await download(page, () => page.getByRole("button", { name: "Download PDF" }).click()), `invoicecraft-pdf-long-${design.toLowerCase()}`);
     expect(pdf.links, design).toEqual(["https://pay.example/the-honourable-company-of-clock-and-watch-repairers/INV-2026-000000000042"]);

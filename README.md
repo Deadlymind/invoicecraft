@@ -41,7 +41,7 @@ There is no account, no server that receives your data and no tracking. Document
 
 Two designs of this app live at the same address: the classic one, which visitors see first, and this new one. The button in the header changes between them, and a cookie remembers the choice. The branch `new-design` holds the finished state of the new design, [`main`](https://github.com/Deadlymind/invoicecraft/tree/main) the classic one. `.github/workflows/publish.yml` on `main` builds both and publishes them together, and `src/design/` explains how the change works.
 
-Both keep their documents in the same browser under names of their own. This design copies what is saved or changed in the classic one, field by field (`src/lib/classic.ts`), and never writes there. A new number also looks at the documents that are only in the classic design, so that none is given twice.
+Both keep their documents in the same browser under names of their own. This design copies what is saved or changed in the classic one, field by field (`src/lib/classic.ts`), and never writes there. Only “Clear saved work” on the privacy page deletes both. A new number also looks at the documents that are only in the classic design. That one counts by itself and can give a number once more; the editor here then says so. From a document that exists only here, the button leads to the list of the classic design.
 
 ## How it is built
 
