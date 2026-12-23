@@ -8,6 +8,8 @@ import type { NextConfig } from "next";
  */
 const nextConfig: NextConfig = {
   output: "export",
+  // The new design has its pages at /app/ and /editor/. The button leads to the same address in the other one.
+  trailingSlash: true,
   images: { unoptimized: true },
   turbopack: {
     rules: {

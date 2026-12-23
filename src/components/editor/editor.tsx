@@ -239,7 +239,8 @@ function EditorInner({ initial }: { initial: InvoiceDocument }) {
           </div>
           <SaveIndicator state={saveState} />
         </div>
-        <div className="flex items-center gap-1">
+        {/* On a phone the number of the invoice needs the room. The button for the design is on the page before. */}
+        <div className="flex items-center gap-1 max-[429px]:[&_.ld-design]:hidden!">
           <LanguageMenu />
 
           <ThemeToggle />
