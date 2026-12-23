@@ -8,6 +8,10 @@ professional PDF or print it. No sign-up, no backend, no watermark. Everything s
 
 ![Stack](https://img.shields.io/badge/Next.js-16-black) ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6) ![License](https://img.shields.io/badge/data-100%25%20local-4f46e5)
 
+## Two designs
+
+Two designs of this app live at the same address: the classic one, which visitors see first, and the new one. The button in the header changes between them, and a cookie remembers the choice. This branch holds the classic design; the new one is in the branch [`new-design`](https://github.com/Deadlymind/invoicecraft/tree/new-design). `.github/workflows/publish.yml` builds both and publishes them together, and `src/design/` explains how the change works.
+
 ## Features
 
 - **Three document types**: invoice, quotation, proforma. Labels adapt (“Valid until”, “Balance due”…) and a quote converts to an invoice in one click.
