@@ -402,7 +402,7 @@ test("one document leads to the next", async ({ page }) => {
   await reminder.getByRole("button", { name: "Copy the text" }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("INV-0003");
   // Messages stand in front of an open window, so they can be read and closed there.
-  await expect(reminder.getByRole("region", { name: "Messages" })).toContainText("Copied the letter");
+  await expect(reminder.getByRole("region", { name: "Messages" })).toContainText("Copied the text");
   await apart(reminder);
   await reminder.locator(".dialog-head").getByRole("button", { name: "Close" }).click();
   await expect.poll(async () => (await kept(page)).find((doc) => doc.number === "INV-0003")?.reminders).toHaveLength(1);

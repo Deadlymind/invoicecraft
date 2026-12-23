@@ -61,7 +61,7 @@ async function openBackups(files: File[]): Promise<void> {
       else toast(text, { description });
     } catch (error) {
       toast.error(t("{file} could not be opened.", { file: file.name }), {
-        description: error instanceof StorageError ? t(error.message) : t("InvoiceCraft opens backups and documents that were exported from it as JSON."),
+        description: error instanceof StorageError ? t(error.message) : t("It opens backups and documents that were exported from InvoiceCraft as JSON, and tables as CSV or TSV."),
       });
     }
   }

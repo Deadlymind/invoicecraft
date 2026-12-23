@@ -3,10 +3,11 @@
 import { Menu } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useRef } from "react";
+import { type MouseEvent, useRef } from "react";
 import { LanguageMenu } from "@/app/language";
 import { DesignSwitch } from "@/design/DesignSwitch";
 import { LoadoutButton } from "@/kit";
+import { isInClassic } from "@/lib/store";
 import { PAGES } from "./pages";
 import { ThemeButton } from "./ThemeButton";
 
@@ -21,10 +22,27 @@ function Links({ pages, onFollow }: { pages: readonly (typeof PAGES)[number][]; 
   ));
 }
 
+/**
+ * The classic design has the page of a document only for those it knows. In place of all others it would say that the
+ * document was not found, or begin a new one. So the button leads to its list from there.
+ */
+function toItsList(event: MouseEvent) {
+  const link = (event.target as Element).closest<HTMLAnchorElement>("a[data-design]");
+  if (!link || !location.pathname.startsWith("/editor")) return;
+  const id = new URLSearchParams(location.search).get("id");
+  if (id && isInClassic(id)) return;
+  event.stopPropagation();
+  link.href = "/app/?look=classic";
+  // Otherwise it opens in a tab of its own, and this one stays.
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  location.replace(link.href);
+}
+
 export function Header() {
   const menu = useRef<HTMLElement>(null);
   return (
-    <header className="site-head">
+    <header className="site-head" onClickCapture={toItsList}>
       <a className="skip" href="#content">
         Skip to content
       </a>

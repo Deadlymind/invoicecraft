@@ -45,7 +45,8 @@
   box-shadow: 6px 6px 0 -1px var(--sheet), 6px 6px 0 0 var(--rule), 12px 12px 0 -1px var(--sheet), 12px 12px 0 0 var(--rule);
 }
 .ledger-blank {
-  min-height: 70vh;
+  /* What stands below it is not seen until the documents are there. */
+  min-height: 100vh;
   background: repeating-linear-gradient(to bottom, transparent 0 51px, var(--hair) 51px 52px) 0 360px no-repeat, var(--sheet);
 }
 

@@ -60,7 +60,7 @@ export function ReminderDialog({ doc, words, today, onSent, onClose }: Props) {
             type="button"
             className="btn"
             onClick={() => {
-              void copy(`${letter.subject}\n\n${letterText(letter)}`, t("Copied the letter"));
+              void copy(`${letter.subject}\n\n${letterText(letter)}`, t("Copied the text"));
               onSent();
             }}
           >

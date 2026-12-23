@@ -113,6 +113,9 @@ export function numbersInUse(): Numbered[] {
   return others.length ? newestFirst([...mine, ...others]) : mine;
 }
 
+/** Whether the classic design has this document too, and can open it. */
+export const isInClassic = (id: string): boolean => classicDocuments(textAt(CLASSIC_DOCUMENTS)).some((doc) => doc.id === id);
+
 /** False while the newest state of a document is only in memory, because the browser did not store it. */
 export const isStored = (id: string): boolean => !unsaved.has(id);
 
