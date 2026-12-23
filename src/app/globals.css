@@ -210,12 +210,12 @@ html[dir="rtl"] #print-portal[dir="rtl"] {
 /* The headline begins with a word of sixteen letters in Russian. */
 @media (max-width: 379px) {
   html[lang="ru"] h1.text-4xl {
-    font-size: clamp(1.85rem, 9.5vw, 2.25rem);
+    font-size: clamp(1.75rem, 8.9vw, 2.25rem);
   }
 }
 @media (min-width: 1024px) and (max-width: 1279px) {
   html[lang="ru"] h1.text-4xl {
-    font-size: 2.7rem;
+    font-size: 2.55rem;
   }
 }
 
