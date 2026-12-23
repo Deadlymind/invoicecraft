@@ -1,6 +1,7 @@
 // What people do with InvoiceCraft: write, change, undo, download, find it again.
 import { readFileSync } from "node:fs";
 import { type Download, expect, type Locator, type Page, test } from "@playwright/test";
+import type { InvoiceDocument } from "../src/lib/types";
 import { breadth } from "../src/paper/measure";
 import { cut } from "./fits";
 import { openReader, readCode, readPdf } from "./pdf";
@@ -12,8 +13,17 @@ const paper = (page: Page) => page.locator(".book-paper");
 const field = (within: Locator, name: string) => within.getByRole("textbox", { name, exact: true });
 const bytes = async (download: Download) => readFileSync(await download.path());
 const download = async (page: Page, act: () => Promise<unknown>) => (await Promise.all([page.waitForEvent("download"), act()]))[0];
+const DOCUMENTS = "invoicecraft.documents.v2";
 /** The documents as they are kept in the browser. */
-const kept = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("invoicecraft.documents.v1") ?? "[]") as { id: string; number: string; type: string; status: string; items: { quantity: string }[]; reminders: string[] }[]);
+const kept = (page: Page) => page.evaluate((name) => (JSON.parse(localStorage.getItem(name) ?? "{}").documents ?? []) as InvoiceDocument[], DOCUMENTS);
+/** Changes what is kept, as if somebody had written for an hour, and opens the page with it. */
+async function rewrite(page: Page, change: (doc: InvoiceDocument) => void): Promise<void> {
+  const shelf = await page.evaluate((name) => JSON.parse(localStorage.getItem(name) ?? "{}") as { documents: InvoiceDocument[] }, DOCUMENTS);
+  shelf.documents.forEach(change);
+  await page.evaluate(([name, text]) => localStorage.setItem(name, text), [DOCUMENTS, JSON.stringify(shelf)]);
+  await page.reload();
+  await settle(page);
+}
 
 async function open(page: Page, address: string): Promise<void> {
   await page.goto(address);
@@ -24,6 +34,31 @@ async function ownDocument(page: Page): Promise<void> {
   await open(page, "/editor/");
   await field(paper(page), "Quantity of line 1").fill("20");
   await expect(page).toHaveURL(/\/editor\/\?id=/);
+}
+/** Sends the open invoice off with a last day that is long over, so that it is late. */
+async function makeLate(page: Page, within = paper(page)): Promise<void> {
+  await within.getByRole("button", { name: "Edit number and dates" }).click();
+  const details = page.getByRole("dialog", { name: "Number and dates" });
+  await details.getByLabel("Issue date").fill("2026-01-05");
+  await details.getByLabel("Due date").fill("2026-01-19");
+  await page.keyboard.press("Escape");
+  await expect(details).toBeHidden();
+  await page.getByRole("combobox", { name: "Status" }).selectOption("sent");
+}
+/** A file or cells that arrive the way a browser hands them over. */
+async function hand(target: Locator, kind: "drop" | "paste", { name, mimeType, buffer }: { name: string; mimeType: string; buffer: Buffer }): Promise<void> {
+  await target.evaluate(
+    (element, [kind, name, type, body]) => {
+      const data = new DataTransfer();
+      const bytes = Uint8Array.from(atob(body), (letter) => letter.charCodeAt(0));
+      if (name) data.items.add(new File([bytes], name, { type }));
+      else data.setData(type, new TextDecoder().decode(bytes));
+      const about = { bubbles: true, cancelable: true };
+      if (kind === "paste") element.dispatchEvent(new ClipboardEvent("paste", { ...about, clipboardData: data }));
+      else for (const step of ["dragenter", "dragover", "drop"]) element.dispatchEvent(new DragEvent(step, { ...about, dataTransfer: data }));
+    },
+    [kind, name, mimeType, buffer.toString("base64")],
+  );
 }
 /** Reads a PDF in a page of its own, takes a picture of it, and goes back to the app. */
 async function readFile(page: Page, file: Download, picture?: string): Promise<Awaited<ReturnType<typeof readPdf>>> {
@@ -303,7 +338,7 @@ test("design, currency, language and formats change the paper", async ({ page })
   await sheet.getByRole("button", { name: "Edit your details" }).click();
   await page.getByRole("dialog", { name: "Your business" }).getByRole("button", { name: "Save as defaults for new documents" }).click();
   await page.keyboard.press("Escape");
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("invoicecraft.profile.v1") ?? "{}").terms)).toContain("Payment is due within 14 days");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("invoicecraft.profile.v2") ?? "{}").profile.terms)).toContain("Payment is due within 14 days");
 
   // Arabic runs from right to left, on the paper and in the PDF.
   await page.getByRole("button", { name: "Change currency or language" }).click();
@@ -355,12 +390,7 @@ test("one document leads to the next", async ({ page }) => {
   expect(xml).toContain("Tick &amp; Tock");
 
   // The letter for an invoice that is late.
-  await sheet.getByRole("button", { name: "Edit number and dates" }).click();
-  const details = page.getByRole("dialog", { name: "Number and dates" });
-  await details.getByLabel("Issue date").fill("2026-01-05");
-  await details.getByLabel("Due date").fill("2026-01-19");
-  await page.keyboard.press("Escape");
-  await page.getByRole("combobox", { name: "Status" }).selectOption("sent");
+  await makeLate(page);
   await expect(page.locator(".stub")).toContainText("days late");
   await page.locator(".stub").getByRole("button", { name: "Write a reminder" }).click();
   const reminder = page.getByRole("dialog", { name: "Write a reminder" });
@@ -381,13 +411,9 @@ test("one document leads to the next", async ({ page }) => {
 
 test("a long invoice goes over several pages and prints without the interface", async ({ page }) => {
   await ownDocument(page);
-  await page.evaluate(() => {
-    const [doc] = JSON.parse(localStorage.getItem("invoicecraft.documents.v1") ?? "[]");
+  await rewrite(page, (doc) => {
     doc.items = Array.from({ length: 48 }, (_, i) => ({ ...doc.items[i % 3], id: `line-${i}`, description: `${i + 1}. ${doc.items[i % 3].description}` }));
-    localStorage.setItem("invoicecraft.documents.v1", JSON.stringify([doc]));
   });
-  await page.reload();
-  await settle(page);
   await expect(page.getByText("This is longer than one page.")).toBeVisible();
   await page.evaluate(() => {
     const tasks: number[] = [];
@@ -416,15 +442,11 @@ test("a long invoice goes over several pages and prints without the interface", 
 
 test("not a word is lost when a text is longer than a page", async ({ page }) => {
   await ownDocument(page);
-  await page.evaluate(() => {
-    const [doc] = JSON.parse(localStorage.getItem("invoicecraft.documents.v1") ?? "[]");
-    const steps = (name: string) => Array.from({ length: 90 }, (_, i) => `${name} ${i + 1} of 90: wait for the next full hour`).join("\n");
+  const steps = (name: string) => Array.from({ length: 90 }, (_, i) => `${name} ${i + 1} of 90: wait for the next full hour`).join("\n");
+  await rewrite(page, (doc) => {
     doc.items[1].details = steps("Step");
     doc.notes = steps("Note");
-    localStorage.setItem("invoicecraft.documents.v1", JSON.stringify([doc]));
   });
-  await page.reload();
-  await settle(page);
   const pdf = await readFile(page, await download(page, () => page.getByRole("button", { name: "Download PDF" }).click()), "invoicecraft-pdf-wordy");
   const words = pdf.pages.join("\n");
   expect(["Step", "Note"].flatMap((name) => Array.from({ length: 90 }, (_, i) => `${name} ${i + 1} of 90`).filter((line) => !words.includes(line)))).toEqual([]);
@@ -437,17 +459,14 @@ test("not a word is lost when a text is longer than a page", async ({ page }) =>
 test("very long names and sums keep to their places", async ({ page }) => {
   const problems = watch(page);
   await ownDocument(page);
-  await page.evaluate((name) => {
-    const [doc] = JSON.parse(localStorage.getItem("invoicecraft.documents.v1") ?? "[]");
+  const name = "The Honourable Company of Clock and Watch Repairers of Ballytock and the Surrounding Villages";
+  await rewrite(page, (doc) => {
     Object.assign(doc, { number: "INV-2026-000000000042", reference: "Order of the housekeeper from last Tuesday 2026/771", amountPaid: "12345678901.23", status: "sent" });
     doc.business.name = name;
     doc.client.name = name;
     Object.assign(doc.payment, { accountHolder: name, paymentLink: "https://pay.example/the-honourable-company-of-clock-and-watch-repairers/INV-2026-000000000042" });
-    doc.items = doc.items.map((item: object) => ({ ...item, unit: "evenings", quantity: "12345.6789", unitPrice: "9999999999.99", discount: "12.5" }));
-    localStorage.setItem("invoicecraft.documents.v1", JSON.stringify([doc]));
-  }, "The Honourable Company of Clock and Watch Repairers of Ballytock and the Surrounding Villages");
-  await page.reload();
-  await settle(page);
+    doc.items = doc.items.map((item) => ({ ...item, unit: "evenings", quantity: "12345.6789", unitPrice: "9999999999.99", discount: "12.5" }));
+  });
   const designs = page.getByRole("radiogroup", { name: "Design" });
   for (const design of ["Modern", "Classic", "Minimal", "Ledger"]) {
     await designs.locator(".design", { hasText: design }).click();
@@ -482,7 +501,200 @@ test("a document that is not there leads back to the others", async ({ page }) =
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("My documents");
 });
 
+/* What the numbers promise ---------------------------------------------- */
+
+test("a new invoice adds no tax by itself, and says why there is none", async ({ page }) => {
+  const problems = watch(page);
+  await open(page, "/editor/?new=invoice");
+  const sheet = paper(page);
+  await field(sheet, "Description of line 1").fill("Setting the tower clock");
+  await field(sheet, "Price of line 1").fill("100");
+  await expect(page.locator(".editor-total")).toContainText("100.00");
+  await sheet.getByRole("button", { name: "Edit tax, discount and what has been paid" }).click();
+  const totals = page.getByRole("dialog", { name: "Taxes, discounts & totals" });
+  await totals.getByRole("button", { name: "No tax, and say why" }).click();
+  await expect(sheet).toContainText("Reverse charge: the customer accounts for the tax.");
+  await totals.getByRole("combobox", { name: "Why no tax is charged" }).selectOption({ label: "Export" });
+  await expect(sheet).toContainText("Tax-exempt export.");
+  expect(await cut(page, ".panel")).toEqual([]);
+  await shoot(page, "invoicecraft-panel-reason");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".editor-total")).toContainText("100.00");
+  const pdf = await readFile(page, await download(page, () => page.getByRole("button", { name: "Download PDF" }).click()), "invoicecraft-pdf-reason");
+  expect(pdf.pages[0]).toContain("Tax-exempt export.");
+  // A tax that is charged needs no reason.
+  await sheet.getByRole("button", { name: "Edit tax, discount and what has been paid" }).click();
+  await totals.getByRole("textbox", { name: "Tax rate" }).fill("20");
+  await expect(totals.getByRole("combobox", { name: "Why no tax is charged" })).toHaveCount(0);
+  await expect(sheet).not.toContainText("Tax-exempt export.");
+  await expect(page.locator(".editor-total")).toContainText("120.00");
+  expect(problems).toEqual([]);
+});
+
+test("an invoice that is paid or cancelled asks for no money", async ({ page }) => {
+  const problems = watch(page);
+  await ownDocument(page);
+  const sheet = paper(page);
+  await expect(sheet.locator(".doc-code")).toBeVisible();
+  const status = page.getByRole("combobox", { name: "Status" });
+  await expect(status.locator("option")).toHaveText(["Draft", "Sent", "Paid", "Cancelled"]);
+  await status.selectOption("paid");
+  await expect(sheet.locator(".doc-code")).toHaveCount(0);
+  await expect(page.locator(".editor-total")).toContainText("€0.00");
+  const paid = await readFile(page, await download(page, () => page.getByRole("button", { name: "Download PDF" }).click()), "invoicecraft-pdf-paid");
+  // 694.34 less 694.34.
+  expect(paid.pages[0]).toContain("Balance due");
+  expect(paid.pages[0]).toContain("€0.00");
+  expect(paid.codes.filter(Boolean)).toEqual([]);
+  await status.selectOption("cancelled");
+  await expect(sheet.locator(".doc-code")).toHaveCount(0);
+  await expect(sheet).not.toContainText("Balance due");
+  await choose(page, "Download as an e-invoice");
+  const note = page.getByRole("dialog", { name: "E-invoice" });
+  await expect(note).toContainText("This invoice is cancelled, so there is nothing to send.");
+  await note.locator(".dialog-foot").getByRole("button", { name: "Close" }).click();
+  await expect(note).toBeHidden();
+  expect(problems).toEqual([]);
+});
+
+test("a number that can be read in two ways is marked", async ({ page }) => {
+  await ownDocument(page);
+  const price = field(paper(page), "Price of line 2");
+  await price.fill("1,234,56");
+  await price.press("Tab");
+  await expect(price).toHaveValue("1,234,56");
+  await expect(price).toHaveAttribute("aria-invalid", "true");
+  await expect(page.locator(".findings")).toContainText("“1,234,56” in line 2 counts as 123,456");
+  await shoot(page, "invoicecraft-editor-doubt");
+  await price.fill("1,234.56");
+  await price.press("Tab");
+  await expect(price).not.toHaveAttribute("aria-invalid", "true");
+  // 20 × 18 + 1,234.56 + 64.50 = 1,659.06, and 23 % of it is 381.58.
+  await expect(page.locator(".editor-total")).toContainText("€2,040.64");
+});
+
+test("the next number goes on where the last one stopped", async ({ page }) => {
+  const year = new Date().getFullYear();
+  await open(page, "/editor/?new=invoice");
+  await paper(page).getByRole("button", { name: "Edit number and dates" }).click();
+  await page.getByRole("dialog", { name: "Number and dates" }).getByRole("textbox", { name: "Invoice no." }).fill(`12/${year}`);
+  await expect(page).toHaveURL(/\/editor\/\?id=/);
+  await open(page, "/editor/?new=invoice");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Invoice 13/${year}`);
+});
+
+test("a double click makes one document, and Undo takes it back", async ({ page }) => {
+  const problems = watch(page);
+  await open(page, "/editor/?new=quote");
+  await field(paper(page), "Price of line 1").fill("1200");
+  await page.locator(".stub").getByRole("button", { name: "Convert to invoice" }).dblclick();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Invoice INV-0001");
+  await expect(page.locator(".k-toast")).toContainText("The quotation is marked as accepted now.");
+  await page.waitForTimeout(400);
+  expect((await kept(page)).map(({ number, status }) => `${number} ${status}`).sort()).toEqual(["INV-0001 draft", "QUO-0001 accepted"]);
+  await page.locator(".k-toast").getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Quotation QUO-0001");
+  expect((await kept(page)).map(({ number, status }) => `${number} ${status}`)).toEqual(["QUO-0001 draft"]);
+
+  await open(page, "/");
+  await page.getByRole("button", { name: "Open it in the editor" }).dblclick();
+  await expect(page).toHaveURL(/\/editor\/\?id=/);
+  await settle(page);
+  expect((await kept(page)).map(({ number }) => number).sort()).toEqual(["INV-0042", "QUO-0001"]);
+  expect(problems).toEqual([]);
+});
+
+test("rows of a table become lines, and one Undo takes them back", async ({ page }) => {
+  const problems = watch(page);
+  // The way Excel saves it on a German computer: semicolons, decimal commas, and 0x80 for the euro sign.
+  const rows = ["Beschreibung;Menge;Einzelpreis;MwSt. %;Gesamtpreis", "Zifferblatt säubern;3;1.250,00 €;19;3.750,00 €", "Zeiger biegen;2,5;64,50 €;19;161,25 €", "Zwischensumme;;;;3.911,25 €", ";;;;"];
+  const table = { name: "Angebot.csv", mimeType: "text/csv", buffer: Buffer.from(rows.join("\r\n").replaceAll("€", "\u0080"), "latin1") };
+  await open(page, "/editor/");
+  const sheet = paper(page);
+  await hand(page.locator("body"), "drop", table);
+  // The lines of the example make room. 3 × 1,250 + 2.5 × 64.50 = 3,911.25, and 19 % of it is 743.14.
+  await expect(sheet.locator(".paper-line")).toHaveCount(2);
+  await expect(field(sheet, "Description of line 1")).toHaveValue("Zifferblatt säubern");
+  await expect(page.locator(".editor-total")).toContainText("€4,654.39");
+  const message = page.locator(".k-toast");
+  await expect(message).toContainText("2 lines added from Angebot.csv");
+  await expect(message).toContainText("1 row with a sum or a tax was left out");
+  await shoot(page, "invoicecraft-table");
+  await message.getByRole("button", { name: "Undo" }).click();
+  await expect(sheet.locator(".paper-line")).toHaveCount(3);
+  await expect(page.locator(".editor-total")).toContainText("€539.36");
+
+  // Cells from a spreadsheet are pasted into a line. This time the lines are somebody's own, and stay.
+  await field(sheet, "Description of line 1").fill("Winding the station clock");
+  await hand(field(sheet, "Description of line 1"), "paste", { name: "", mimeType: "text/plain", buffer: Buffer.from("Item\tQty\tPrice\nOil\t2\t10.00\n") });
+  await expect(sheet.locator(".paper-line")).toHaveCount(4);
+  await expect(field(sheet, "Description of line 4")).toHaveValue("Oil");
+
+  // Words without a number are refused, and it says what is needed.
+  await hand(page.locator("body"), "drop", { name: "names.csv", mimeType: "text/csv", buffer: Buffer.from("Name,Town\nMinnie,Ballytock\n") });
+  await expect(page.getByText("There is no quantity or price in names.csv.")).toBeVisible();
+  await expect(sheet.locator(".paper-line")).toHaveCount(4);
+
+  // On the list of documents a table starts a new invoice.
+  await open(page, "/app/");
+  await page.locator("input[type=file]").first().setInputFiles(table);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Invoice INV-0043");
+  await expect(paper(page).locator(".paper-line")).toHaveCount(2);
+  await expect(page.locator(".editor-total")).toContainText("€4,654.39");
+  await expect(message).toContainText("The amounts are in EUR now, as in the table.");
+  expect(problems).toEqual([]);
+});
+
+test("two tabs write beside each other, not over each other", async ({ page, context }) => {
+  await ownDocument(page);
+  const second = await context.newPage();
+  // Both begin the same new invoice. The first one that is written on gets the number.
+  const third = await context.newPage();
+  for (const tab of [second, third]) {
+    await open(tab, "/editor/?new=invoice");
+    await expect(tab.getByRole("heading", { level: 1 })).toHaveText("Invoice INV-0043");
+  }
+  // A page that is asleep hears nothing of what the others store.
+  await page.evaluate(() => window.addEventListener("storage", (event) => event.stopImmediatePropagation(), true));
+  await field(paper(second), "Description of line 1").fill("Written in the second tab");
+  await expect(second.getByText("Saved in this browser")).toBeVisible();
+  await expect(third.getByRole("heading", { level: 1 })).toHaveText("Invoice INV-0044");
+  await field(paper(page), "Quantity of line 1").fill("21");
+  await expect(page.getByText("Saved in this browser")).toBeVisible();
+  await expect.poll(async () => (await kept(page)).map(({ number, items }) => `${number} ${items[0].quantity}`).sort()).toEqual(["INV-0042 21", "INV-0043 1"]);
+});
+
+test("the last letters are kept when the page goes at once", async ({ page }) => {
+  await ownDocument(page);
+  await field(paper(page), "Description of line 1").fill("Winding the tower clock");
+  await page.reload();
+  await settle(page);
+  await expect(field(paper(page), "Description of line 1")).toHaveValue("Winding the tower clock");
+});
+
 /* The ledger ----------------------------------------------------------- */
+
+test("a year is chosen for the sums and for the list", async ({ page }) => {
+  await ownDocument(page);
+  const [doc] = await kept(page);
+  const file = (number: string, issueDate: string, unitPrice: string) => ({ ...doc, id: number, number, issueDate, dueDate: issueDate, status: "sent", taxes: [], items: [{ ...doc.items[0], quantity: "1", unitPrice, taxIds: [] }], business: { ...doc.business, logo: "" } });
+  const documents = [file("INV-0007", "2024-05-02", "1003.68"), file("INV-0008", "2025-06-03", "250")];
+  await open(page, "/app/");
+  await page.locator("input[type=file]").first().setInputFiles({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ documents })) });
+  const rows = page.locator(".rows .row");
+  await expect(rows).toHaveCount(3);
+  await page.getByRole("combobox", { name: "Period" }).selectOption("2024");
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("INV-0007");
+  await expect(page.locator(".sum-total")).toContainText("€1,003.68");
+  await shoot(page, "invoicecraft-ledger-year");
+  await page.getByRole("button", { name: "Show all documents again" }).click();
+  await expect(rows).toHaveCount(3);
+  // An amount is found the way it stands in the list.
+  await page.getByRole("searchbox", { name: "Search documents" }).fill("1,003.68");
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("INV-0007");
+});
 
 test("the ledger adds up, and a paid invoice moves the sums", async ({ page }) => {
   const problems = watch(page);
@@ -685,6 +897,7 @@ test.describe("on a phone", () => {
     await client.getByRole("button", { name: "Close" }).tap();
     await expect(flow).toContainText("Hotel Quarter Past");
     // The windows come up from the lower edge, with their buttons in reach of a thumb.
+    await makeLate(page, flow);
     await more(page).tap();
     await page.getByRole("menuitem", { name: "Write a reminder" }).tap();
     const reminder = page.getByRole("dialog", { name: "Write a reminder" });
@@ -716,6 +929,28 @@ test.describe("on a phone", () => {
     await shoot(page, "invoicecraft-phone-ledger");
     expect(problems).toEqual([]);
   });
+});
+
+test("on a phone the pages and the other design are in one menu", async ({ page }) => {
+  const problems = watch(page);
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 700 });
+    await open(page, "/");
+    const head = page.locator(".site-head");
+    // One row: name, language, theme, menu and Loadout.
+    expect((await head.boundingBox())?.height).toBeLessThan(70);
+    await expect(head.getByRole("link", { name: "InvoiceCraft" })).toBeVisible();
+    await head.getByRole("button", { name: "Menu", exact: true }).click();
+    const menu = page.getByRole("navigation", { name: "Menu", exact: true });
+    await expect(menu.getByRole("link")).toHaveText(["Home", "My documents", "Editor", "FAQ", "Privacy", "Classic design"]);
+    expect(await overflow(page)).toEqual([]);
+    await page.waitForTimeout(200);
+    await shoot(page, `invoicecraft-phone-menu-${width}`);
+    await menu.getByRole("link", { name: "FAQ" }).click();
+    await expect(page).toHaveURL(/\/faq\/$/);
+    await expect(menu).toBeHidden();
+  }
+  expect(problems).toEqual([]);
 });
 
 /* The front page ------------------------------------------------------- */
@@ -814,7 +1049,7 @@ test("the front page moves a document on and pays an invoice", async ({ page }) 
   await expect(late).toHaveCount(before);
   await late.first().getByRole("button", { name: "Mark as paid" }).click();
   await expect(late).toHaveCount(before - 1);
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("invoicecraft.documents.v1"))).toBeNull();
+  await expect.poll(() => page.evaluate((name) => localStorage.getItem(name), DOCUMENTS)).toBeNull();
 
   await page.locator(".looks").getByRole("button", { name: "Use this design Classic" }).click();
   await expect(page).toHaveURL(/\/editor\/\?id=/);
@@ -937,6 +1172,7 @@ test("every word of the app goes through the dictionary", async ({ page }) => {
     await look(part);
     await page.keyboard.press("Escape");
   }
+  await makeLate(page);
   await more(page).click();
   await look("menu");
   await page.keyboard.press("Escape");

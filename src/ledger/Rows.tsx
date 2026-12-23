@@ -309,7 +309,7 @@ function RowMenu({ entry }: { entry: Entry }) {
       ))}
       <hr />
       {menuOf(doc, entry, actions)
-        .filter((action) => action === null || !["print", "formats", "defaults"].includes(action.id))
+        .filter((action) => action === null || !["print", "table", "formats", "defaults"].includes(action.id))
         .filter((action, i, all) => action !== null || all[i + 1])
         .map((action, i) =>
           action ? (

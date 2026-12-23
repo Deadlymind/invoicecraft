@@ -34,6 +34,14 @@ describe("where a document stands", () => {
     const over = read({ amountPaid: "1000" });
     expect([over.paid.toFixed(2), over.open.toFixed(2)]).toEqual(["539.36", "0.00"]);
   });
+  test("a credit note is money that still goes out, and never late", () => {
+    const [first] = invoice.items;
+    const back = (part: Partial<InvoiceDocument>) => read({ taxes: [], items: [{ ...first, quantity: "1", unitPrice: "-100", taxIds: [] }], ...part });
+    const shown = ({ paid, open, standing }: ReturnType<typeof read>) => [paid.toFixed(2), open.toFixed(2), standing];
+    expect(shown(back({}))).toEqual(["0.00", "-100.00", "open"]);
+    expect(shown(back({ amountPaid: "-40" }))).toEqual(["-40.00", "-60.00", "open"]);
+    expect(shown(back({ status: "paid" }))).toEqual(["-100.00", "0.00", "paid"]);
+  });
 });
 
 describe("the year", () => {
@@ -75,6 +83,11 @@ describe("the year", () => {
 test("search finds every word, with or without its accents", () => {
   const entry = read({ client: { ...invoice.client, name: "Café Zürich" }, number: "INV-0099" });
   for (const words of ["cafe zurich", "ZÜRICH", "0099 cafe", "cuckoo", "539.36", ""]) expect(matchesSearch(entry, words), words).toBe(true);
+  // 1003.68 stands in the list as €1,003.68, or as 1 003,68 €, and is found both ways.
+  const large = read({ items: [{ ...invoice.items[0], quantity: "1", unitPrice: "1003.68", taxIds: [] }] });
+  for (const words of ["1,003.68", "€1,003.68", "1003.68"]) expect(matchesSearch(large, words), words).toBe(true);
+  const french = read({ ...large.doc, currency: { ...invoice.currency, numberFormat: "space-comma", symbolPosition: "after" } });
+  for (const words of ["1 003,68", "1003,68 €"]) expect(matchesSearch(french, words), words).toBe(words !== "1003,68 €");
   for (const words of ["cafe berlin", "0100"]) expect(matchesSearch(entry, words), words).toBe(false);
 });
 

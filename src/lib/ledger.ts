@@ -1,5 +1,5 @@
 import { daysBetween, monthOf } from "./dates";
-import { ZERO, computeTotals, type Dec, type Totals } from "./money";
+import { computeTotals, type Dec, formatMoney, type Totals, ZERO } from "./money";
 import type { InvoiceDocument } from "./types";
 
 /** Reads the saved documents as a ledger: what was invoiced, what came in, what is still out and what is late. */
@@ -33,16 +33,18 @@ export function totalsOf(doc: InvoiceDocument): Totals {
 export function readEntry(doc: InvoiceDocument, today: string): Entry {
   const { total, amountPaid } = totalsOf(doc);
   const settled = doc.status === "paid";
-  // More than the total can come in, but an invoice is never more than paid.
-  const part = amountPaid.isNegative() ? ZERO : amountPaid.greaterThan(total) ? total : amountPaid;
+  // More than the total can come in, but an invoice is never more than paid. With a credit note it is the other way round.
+  const [least, most] = total.isNegative() ? [total, ZERO] : [ZERO, total];
+  const part = amountPaid.lessThan(least) ? least : amountPaid.greaterThan(most) ? most : amountPaid;
   const paid = settled ? total : doc.type === "quote" ? ZERO : part;
   const open = total.minus(paid);
   const over = doc.dueDate ? (daysBetween(doc.dueDate, today) ?? 0) : 0;
 
   let standing: Standing;
   if (doc.status === "draft" || doc.status === "cancelled") standing = doc.status;
-  else if (settled || (doc.type !== "quote" && total.greaterThan(0) && open.isZero())) standing = "paid";
-  else if (doc.type === "invoice") standing = over > 0 ? "late" : "open";
+  else if (settled || (doc.type !== "quote" && !total.isZero() && open.isZero())) standing = "paid";
+  // Only a client can be late. What a credit note still owes is open.
+  else if (doc.type === "invoice") standing = over > 0 && open.greaterThan(0) ? "late" : "open";
   else if (doc.status === "accepted") standing = "accepted";
   else standing = over > 0 ? "expired" : "waiting";
 
@@ -155,7 +157,7 @@ const plain = (text: string) => text.normalize("NFKD").replace(/[\u0300-\u036f]/
 export function matchesSearch({ doc, total }: Entry, search: string): boolean {
   const words = plain(search).split(/\s+/).filter(Boolean);
   if (!words.length) return true;
-  const text = plain([doc.number, doc.title, doc.subject, doc.reference, doc.client.name, doc.client.contactName, doc.client.email, doc.business.name, total.toFixed(2), ...doc.items.map((item) => item.description)].join(" "));
+  const text = plain([doc.number, doc.title, doc.subject, doc.reference, doc.client.name, doc.client.contactName, doc.client.email, doc.business.name, total.toFixed(2), formatMoney(total, doc.currency), ...doc.items.map((item) => item.description)].join(" "));
   return words.every((word) => text.includes(word));
 }
 

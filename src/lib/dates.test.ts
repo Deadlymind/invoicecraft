@@ -25,6 +25,7 @@ describe("dates", () => {
     expect(formatDate("2026-12-05", "MMM D, YYYY")).toBe("Dec 5, 2026");
     expect(formatDate("2026-12-05", "DD/MM/YYYY")).toBe("05/12/2026");
     expect(formatDate("2026-12-05", "MM/DD/YYYY")).toBe("12/05/2026");
+    expect(formatDate("2026-12-05", "DD.MM.YYYY")).toBe("05.12.2026");
     expect(formatDate("2026-12-05", "YYYY-MM-DD")).toBe("2026-12-05");
     expect(formatDate("2026-12-05", "D MMM YYYY", "de")).toMatch(/^5\. Dez\.? 2026$/);
     expect(formatDate("2026-12-05", "D MMM YYYY", "ja")).toBe("2026年12月5日");

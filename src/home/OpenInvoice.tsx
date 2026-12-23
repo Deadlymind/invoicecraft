@@ -6,7 +6,7 @@ import { t } from "@/i18n";
 import { toast } from "@/kit";
 import { CURRENCIES, currencyName, currencyStyle } from "@/lib/currencies";
 import { withCurrency } from "@/lib/documents";
-import { ZERO, computeTotals, countOn, formatMoney, formatPercent, parseDecimal } from "@/lib/money";
+import { computeTotals, countOn, formatMoney, formatQuantity, parseDecimal, ZERO } from "@/lib/money";
 import { warmUpPdf } from "@/lib/pdf-export";
 import type { InvoiceDocument, LineItem } from "@/lib/types";
 import { localizedDocument } from "@/lib/builtins";
@@ -170,7 +170,7 @@ export function OpenInvoice({ doc, words, onChange, shown }: Props) {
             <div>
               <dt>
                 <span aria-hidden="true">{localizedDocument(doc, words).taxes[0].name}</span>
-                <TypedNumber className="open-number open-percent" field="tax" value={tax.rate} shown={formatPercent(parseDecimal(tax.rate) ?? ZERO, format).replace("%", "")} label={t("Tax in percent")} onChange={(rate) => onChange({ ...doc, taxes: [{ ...tax, rate }] })} />
+                <TypedNumber className="open-number open-percent" field="tax" value={tax.rate} shown={formatQuantity(parseDecimal(tax.rate) ?? ZERO, format)} label={t("Tax in percent")} onChange={(rate) => onChange({ ...doc, taxes: [{ ...tax, rate }] })} />
                 <span aria-hidden="true">%</span>
               </dt>
               <dd className="fits">

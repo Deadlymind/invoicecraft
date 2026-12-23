@@ -26,7 +26,7 @@ export function Journey({ built }: { built: string }) {
     const year = sampleYear(today, words.lang);
     const found = year.find((doc) => doc.type === "quote" && doc.status === "sent") ?? year[0];
     const quote = { ...found, subject: "Clock repairs before opening night", options: { ...found.options, showStamp: true } };
-    const invoice = withStatus(copyDocument(quote, { type: "invoice", number: nextDocumentNumber("invoice", year), today, profile: defaultProfile() }), "sent", today);
+    const invoice = withStatus(copyDocument(quote, { type: "invoice", number: nextDocumentNumber("invoice", year, today), today, profile: defaultProfile() }), "sent", today);
     return [quote, invoice, withStatus(invoice, "paid", today)];
   }, [today, words.lang]);
   const view = useMemo(() => buildDocView(stages[step], words), [stages, step, words]);

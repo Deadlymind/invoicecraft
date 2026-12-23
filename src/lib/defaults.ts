@@ -1,7 +1,10 @@
+import { locale } from "@/i18n";
 import { builtIn, inheritText } from "./builtins";
-import { currencyForLanguage, currencySettingsFor } from "./currencies";
+import { currencyForLanguage, currencySettingsFor, currencyStyle } from "./currencies";
 import { addDaysIso, parseIsoDate, todayIso } from "./dates";
 import { newId } from "./ids";
+import { nextNumber } from "./numbering";
+import { REASONS } from "./tax";
 import type {
   BusinessInfo,
   CurrencySettings,
@@ -32,6 +35,9 @@ export const STATUSES: { value: DocumentStatus; label: string }[] = [
   { value: "paid", label: "Paid" },
   { value: "cancelled", label: "Cancelled" },
 ];
+
+/** The statuses that make sense: a quotation is accepted, an invoice is paid. */
+export const statusesFor = (type: DocumentType): DocumentStatus[] => ["draft", "sent", type === "quote" ? "accepted" : "paid", "cancelled"];
 
 export const TEMPLATES: { value: TemplateId; label: string }[] = [
   { value: "ledger", label: "Ledger" },
@@ -83,13 +89,24 @@ export function defaultOptions(): DocumentOptions {
   return { dateFormat: "D MMM YYYY", showUnitColumn: true, showLogo: true, showPaymentCode: true, showStamp: false };
 }
 
-/** What a first document starts with. The currency follows the region the browser is set to. */
+/**
+ * The currency of the region the browser is set to, written the way the reader does it. The language of the browser
+ * says more about that than the one of the app, because it knows the country: 1’234.50 in de-CH and 1.234,50 in de.
+ */
+function firstCurrency(): CurrencySettings {
+  if (typeof window === "undefined") return currencySettingsFor("USD");
+  const { language } = navigator;
+  return currencyStyle(currencyForLanguage(language), language.split("-")[0] === locale() ? language : locale());
+}
+
+/** What a first document starts with. */
 export function defaultProfile(): Profile {
   return builtIn<Profile>({
     business: emptyBusiness(),
     payment: emptyPayment(),
-    currency: currencySettingsFor(typeof window === "undefined" ? "USD" : currencyForLanguage(navigator.language)),
-    taxes: [builtIn({ id: "tax-default", name: "Tax", rate: "10" }, "name")],
+    currency: firstCurrency(),
+    // Which tax applies, and whether any does, is something only the visitor knows.
+    taxes: [],
     notes: "Thank you for your business!",
     terms: "Payment is due within 14 days of the invoice date.",
     template: "ledger",
@@ -104,35 +121,12 @@ export function newLineItem(taxIds: string[] = []): LineItem {
 
 export const QUOTE_TERMS = "This quotation is valid until the date shown above.";
 
-/** Next sequential number for a prefix, based on documents already saved. */
-export function nextDocumentNumber(type: DocumentType, existing: Pick<InvoiceDocument, "type" | "number">[]): string {
-  // Follows the newest document of this type (the list is newest first) and the highest number with its prefix,
-  // so "2026-015" is followed by "2026-016", and "2026-001" after "2025-120" by "2026-002", not "2025-121".
-  let prefix: string | null = null;
-  let max = BigInt(0);
-  let width = 4;
-  for (const d of existing) {
-    if (d.type !== type) continue;
-    const m = /(\d+)\s*$/.exec(d.number);
-    if (!m) continue;
-    const p = d.number.slice(0, m.index);
-    if (prefix === null) prefix = p;
-    if (p !== prefix) continue;
-    // Some number their invoices 20261222000123, which is more than a plain number can count.
-    const n = BigInt(m[1]);
-    if (n >= max) {
-      max = n;
-      width = m[1].length;
-    }
-  }
-  return `${prefix ?? docTypePrefix(type)}${String(max + BigInt(1)).padStart(width, "0")}`;
-}
+export type Numbered = Pick<InvoiceDocument, "type" | "number" | "issueDate">;
+/** The number for a document of this kind and date. The list is newest first. A copy goes on in the series of `like`. */
+export const nextDocumentNumber = (type: DocumentType, existing: readonly Numbered[], date: string, like?: Numbered): string =>
+  nextNumber(existing.filter((doc) => doc.type === type), docTypePrefix(type), date, like?.type === type ? like : undefined);
 
-export function createDocument(
-  type: DocumentType,
-  profile: Profile,
-  existing: Pick<InvoiceDocument, "type" | "number">[],
-): InvoiceDocument {
+export function createDocument(type: DocumentType, profile: Profile, existing: readonly Numbered[]): InvoiceDocument {
   const issueDate = todayIso();
   const now = new Date().toISOString();
   const taxes = profile.taxes.map((t) => ({ ...t }));
@@ -143,7 +137,7 @@ export function createDocument(
     status: "draft",
     title: "",
     subject: "",
-    number: nextDocumentNumber(type, existing),
+    number: nextDocumentNumber(type, existing, issueDate),
     reference: "",
     issueDate,
     dueDate: addDaysIso(issueDate, type === "quote" ? 30 : 14),
@@ -232,7 +226,10 @@ function normPayment(v: unknown): PaymentInfo {
 
 function normTaxes(v: unknown): TaxRate[] {
   if (!Array.isArray(v)) return [];
-  return v.filter(isObj).map((t, i) => ({ id: str(t.id) || `tax-${i + 1}`, name: str(t.name), rate: str(t.rate) }));
+  return v.filter(isObj).map((t, i) => {
+    const reason = REASONS.find(({ value }) => value === t.reason)?.value;
+    return { id: str(t.id) || `tax-${i + 1}`, name: str(t.name), rate: str(t.rate), ...(reason ? { reason } : {}) };
+  });
 }
 
 function normItems(v: unknown): LineItem[] {
@@ -255,7 +252,7 @@ function normOptions(v: unknown): DocumentOptions {
   return {
     dateFormat: oneOf<DateFormat>(
       o.dateFormat,
-      ["YYYY-MM-DD", "DD/MM/YYYY", "MM/DD/YYYY", "D MMM YYYY", "MMM D, YYYY"] as const,
+      ["YYYY-MM-DD", "DD/MM/YYYY", "MM/DD/YYYY", "DD.MM.YYYY", "D MMM YYYY", "MMM D, YYYY"] as const,
       d.dateFormat,
     ),
     showUnitColumn: flag(o.showUnitColumn, d.showUnitColumn),

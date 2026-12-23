@@ -10,13 +10,13 @@ describe("currencies", () => {
   });
   test("have as many decimal places as people pay with", () => {
     // Written down here, because the numbers that come with a browser change from version to version.
-    // Hungary and Indonesia have a smaller unit on paper, but no coins for it.
-    const others: Record<string, number> = { JPY: 0, KRW: 0, VND: 0, HUF: 0, IDR: 0, TND: 3 };
+    // Hungary, Indonesia, Iraq and Taiwan have a smaller unit on paper, but no coins for it.
+    const others: Record<string, number> = { JPY: 0, KRW: 0, VND: 0, HUF: 0, IDR: 0, IQD: 0, TWD: 0, ISK: 0, CLP: 0, XOF: 0, XAF: 0, UGX: 0, TND: 3, KWD: 3, BHD: 3, OMR: 3, JOD: 3, LYD: 3 };
     for (const { code, decimals } of CURRENCIES) expect(decimals, code).toBe(others[code] ?? 2);
     for (const code of Object.keys(others)) expect(CURRENCIES.some((currency) => currency.code === code), code).toBe(true);
   });
   test("a first invoice is in the money of the visitor's country", () => {
-    const tags: [string, string][] = [["de", "EUR"], ["de-CH", "CHF"], ["en-GB", "GBP"], ["en", "USD"], ["ja", "JPY"], ["pt-BR", "BRL"], ["ar-TN", "TND"], ["hi", "INR"], ["not a language", "USD"]];
+    const tags: [string, string][] = [["de", "EUR"], ["de-CH", "CHF"], ["en-GB", "GBP"], ["en", "USD"], ["ja", "JPY"], ["pt-BR", "BRL"], ["ar-TN", "TND"], ["hi", "INR"], ["ar-KW", "KWD"], ["is", "ISK"], ["zh-TW", "TWD"], ["es-CL", "CLP"], ["fr-SN", "XOF"], ["not a language", "USD"]];
     for (const [tag, code] of tags) expect(currencyForLanguage(tag), tag).toBe(code);
   });
   test("a language writes its amounts in its own way", () => {

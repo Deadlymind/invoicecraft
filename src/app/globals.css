@@ -407,24 +407,27 @@ svg {
 .site-foot :focus-visible {
   outline-color: var(--on-night);
 }
-@media (max-width: 720px) {
+.menu-button {
+  display: none;
+}
+/* On a phone the pages and the button for the other design are in a menu. */
+@media (max-width: 860px) {
   .site-head > .wrap {
-    flex-wrap: wrap;
-    gap: 0 18px;
-    padding-block: 10px 4px;
-    min-height: 0;
+    gap: 10px;
+    min-height: 62px;
   }
-  .site-nav {
-    order: 3;
-    width: 100%;
-    gap: 0 20px;
-    font-size: 0.98rem;
+  .site-nav,
+  .site-head .site-tools .ld-design {
+    display: none;
   }
-  .site-head .site-nav a {
-    padding-block: 10px;
+  .site-head .menu-button {
+    display: inline-grid;
+  }
+  .site-tools {
+    margin-inline-end: -8px;
   }
 }
-@media (max-width: 380px) {
+@media (max-width: 430px) {
   .brand {
     gap: 8px;
     font-size: 1.14rem;
@@ -432,6 +435,25 @@ svg {
   .brand img {
     width: 32px;
     height: 32px;
+  }
+  .site-tools {
+    gap: 0;
+  }
+}
+@media (max-width: 379px) {
+  .brand {
+    font-size: 1rem;
+  }
+}
+/* The sign says it alone where the name has no room. */
+@media (max-width: 349px) {
+  .brand span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 
@@ -755,6 +777,18 @@ select.control {
   .menu > :is(button, a) {
     min-height: 46px;
   }
+}
+
+.menu.page-menu {
+  top: 60px;
+  inset-inline-end: var(--side);
+}
+.page-menu > a[aria-current="page"] {
+  font-weight: 700;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+[dir="rtl"] .page-menu > a[aria-current="page"] {
+  box-shadow: inset -3px 0 0 var(--accent);
 }
 
 /* Fields for one part of the paper, next to that part. */

@@ -266,4 +266,8 @@ html[dir="rtl"] :is(.doc-sheet, #print-portal)[dir="rtl"] {
   #print-area :is(.doc-row, .doc-keep) {
     break-inside: avoid;
   }
+  /* The sums never stand on a page of their own. */
+  #print-area .doc-row:last-child {
+    break-after: avoid;
+  }
 }

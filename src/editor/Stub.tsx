@@ -6,7 +6,7 @@ import { t } from "@/i18n";
 import type { Finding } from "@/lib/checks";
 import { currencyName } from "@/lib/currencies";
 import { formatDate } from "@/lib/dates";
-import { STATUSES } from "@/lib/defaults";
+import { STATUSES, statusesFor } from "@/lib/defaults";
 import { withStatus } from "@/lib/documents";
 import type { Entry } from "@/lib/ledger";
 import type { DocumentStatus, InvoiceDocument } from "@/lib/types";
@@ -84,7 +84,7 @@ export function Standing({ doc, entry, edits, today }: Pick<Props, "doc" | "entr
           label="Status"
           value={status}
           onValue={(next: DocumentStatus) => edits.update((now) => withStatus(now, next, today))}
-          options={STATUSES}
+          options={STATUSES.filter(({ value }) => value === status || statusesFor(doc.type).includes(value))}
           hint={note ? <strong className={entry.standing === "late" ? "is-late" : undefined}>{note}</strong> : null}
         />
         {status === "paid" && <TextField label="Paid on" type="date" value={doc.paidOn} max={today} onValue={(paidOn) => edits.set({ paidOn }, "paidOn")} />}
@@ -98,7 +98,7 @@ export function Findings({ findings, onFinding }: Pick<Props, "findings" | "onFi
     return (
       <p className="stub-fine">
         <Check size={18} strokeWidth={2.2} aria-hidden="true" />
-        Everything a reader looks for is there.
+        InvoiceCraft has found nothing missing. The amounts and the tax are for you to check.
       </p>
     );
   }

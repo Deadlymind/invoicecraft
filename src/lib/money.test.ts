@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { currencySettingsFor } from "./currencies";
-import { type Dec, computeTotals, countOn, formatMoney, formatNumber, formatUnitPrice, isValidDecimal, parseDecimal, reformatAmount, roundTo, ZERO } from "./money";
+import { type Dec, computeTotals, countOn, formatMoney, formatNumber, formatPercent, formatQuantity, formatUnitPrice, isValidDecimal, parseDecimal, reformatAmount, roundTo, ZERO } from "./money";
 import { openInvoice } from "./sample";
 import type { InvoiceDocument, NumberFormat } from "./types";
 
@@ -44,6 +44,11 @@ describe("reading numbers", () => {
     expect(isValidDecimal(" ")).toBe(true);
     expect(isValidDecimal("twelve")).toBe(false);
   });
+  test("a mark where none belongs leaves a doubt, although the number counts", () => {
+    for (const typed of ["1234.5", "1,234,567.89", "1.234.567,89", "12,34,567", "1 234,50", "1’234.50", "EUR 1.200", "-,5"]) expect(isValidDecimal(typed), typed).toBe(true);
+    for (const typed of ["1,234,56", "1.2.3", "12,3456,789", "1 23", "1,234.56,7"]) expect(isValidDecimal(typed), typed).toBe(false);
+    expect(parseDecimal("1,234,56")?.toFixed()).toBe("123456");
+  });
   test("counting on keeps the way of writing, stops at zero and leaves credits below it", () => {
     expect(countOn("12", 1, "comma-dot")).toBe("13");
     expect(countOn("1,5", 1, "dot-comma")).toBe("2,5");
@@ -82,6 +87,13 @@ describe("writing amounts", () => {
   test("with every decimal place of a unit price that somebody typed", () => {
     expect(formatUnitPrice(dec("0.125"), currencySettingsFor("USD"))).toBe("$0.125");
     expect(formatUnitPrice(dec("18"), currencySettingsFor("USD"))).toBe("$18.00");
+    // 1,000 units at this price are $0.99, which nobody understands beside a price of $0.001.
+    expect(formatUnitPrice(dec("0.0009876"), currencySettingsFor("USD"))).toBe("$0.0009876");
+    expect(formatQuantity(dec("0.33333"), "comma-dot")).toBe("0.33333");
+  });
+  test("percentages stand where each language puts them", () => {
+    const written = (lang: string) => formatPercent(dec("7.5"), "dot-comma", lang);
+    expect(["en", "de", "fr", "tr", "it"].map(written)).toEqual(["7,5%", "7,5\u00a0%", "7,5\u00a0%", "%7,5", "7,5%"]);
   });
 });
 
@@ -103,6 +115,23 @@ describe("totals", () => {
     expect(totals.subtotal.toFixed(3)).toBe("300.313");
     expect(totals.documentDiscount.toFixed(3)).toBe("30.031");
     expect(totals.total.toFixed(3)).toBe("315.339");
+  });
+  test("round half a dinar's thousandth and half a yen up", () => {
+    // 3 × 33.3335 = 100.0005, and 19 % of 100.001 = 19.00019.
+    const dinars = computeTotals(doc({ currency: currencySettingsFor("TND"), taxes: [{ id: "a", name: "TVA", rate: "19" }], items: [item("3", "33.3335", ["a"])] }));
+    expect([dinars.subtotal, dinars.taxTotal, dinars.total].map((value) => value.toFixed(3))).toEqual(["100.001", "19.000", "119.001"]);
+    // 3 × 333.5 = 1000.5, and 10 % of 1001 = 100.1.
+    const yen = computeTotals(doc({ currency: currencySettingsFor("JPY"), taxes: [{ id: "a", name: "消費税", rate: "10" }], items: [item("3", "333.5", ["a"])] }));
+    expect([yen.subtotal, yen.taxTotal, yen.total].map((value) => value.toFixed())).toEqual(["1001", "100", "1101"]);
+  });
+  test("have nothing left to pay once they are paid, and are what was typed until then", () => {
+    const balance = (part: Partial<InvoiceDocument>) => [computeTotals(doc(part)).amountPaid, computeTotals(doc(part)).balanceDue].map((value) => value.toFixed(2));
+    const items = [item("1", "100")];
+    expect(balance({ items, status: "paid" })).toEqual(["100.00", "0.00"]);
+    expect(balance({ items, status: "paid", amountPaid: "40" })).toEqual(["100.00", "0.00"]);
+    expect(balance({ items, status: "paid", amountPaid: "120" })).toEqual(["120.00", "-20.00"]);
+    expect(balance({ items, status: "sent", amountPaid: "40" })).toEqual(["40.00", "60.00"]);
+    expect(balance({ items: [item("1", "-100")], status: "paid" })).toEqual(["-100.00", "0.00"]);
   });
   test("of the invoice on the front page", () => {
     const totals = computeTotals(openInvoice("2026-12-22"));
@@ -148,6 +177,10 @@ describe("totals", () => {
       const taxes = totals.taxes.reduce((sum, tax) => sum.plus(tax.amount), ZERO);
       expect(totals.subtotal.minus(totals.documentDiscount).plus(taxes).plus(totals.shipping).equals(totals.total)).toBe(true);
       expect(totals.total.minus(totals.amountPaid).equals(totals.balanceDue)).toBe(true);
+      // What the taxes are charged on adds up as well.
+      const spread = totals.shares.reduce((sum, share) => sum.plus(share.base), ZERO);
+      expect(spread.equals(totals.taxableAmount)).toBe(true);
+      for (const { id, base } of totals.taxes) expect(totals.shares.reduce((sum, share) => (share.taxIds.includes(id) ? sum.plus(share.base) : sum), ZERO).equals(base)).toBe(true);
       for (const value of [totals.subtotal, totals.documentDiscount, totals.taxTotal, totals.total, totals.balanceDue]) expect(roundTo(value, decimals).equals(value)).toBe(true);
     }
   });

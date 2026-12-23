@@ -68,6 +68,37 @@ describe("the e-invoice", () => {
     expect(cents(root, `${sum}/TaxInclusiveAmount`)).toBe(cents(root, `${sum}/TaxExclusiveAmount`) + cents(root, "TaxTotal/TaxAmount"));
     expect(cents(root, `${sum}/PayableAmount`)).toBe(cents(root, `${sum}/TaxInclusiveAmount`) - cents(root, `${sum}/PrepaidAmount`));
   });
+  test("spreads a discount to the cent over what is taxed alike", () => {
+    const taxes = [{ id: "a", name: "VAT", rate: "20" }, { id: "b", name: "VAT", rate: "10" }];
+    const [first] = sample.items;
+    const items = ([["33.33", ["a"]], ["33.33", ["b"]], ["33.34", []]] as const).map(([unitPrice, taxIds], i) => ({ ...first, id: String(i), quantity: "1", unitPrice, taxIds: [...taxIds] }));
+    const root = parse(ublInvoice({ ...sample, taxes, items, discount: { type: "percent", value: "10" } }));
+    const allowances = root.children.filter((tag) => tag.name === "cac:AllowanceCharge");
+    // 90 % of 33.33 is 29.997, and of 33.34 it is 30.006. Rounded alone they would come to 90.01.
+    expect(allowances.map((tag) => [child(tag, "BaseAmount").text, child(tag, "MultiplierFactorNumeric").text, child(tag, "Amount").text])).toEqual([["33.33", "10", "3.33"], ["33.33", "10", "3.33"], ["33.34", "10", "3.34"]]);
+    expect(child(root, "LegalMonetaryTotal/AllowanceTotalAmount").text).toBe("10.00");
+    const parts = child(root, "TaxTotal").children.filter((tag) => tag.name === "cac:TaxSubtotal");
+    expect(parts.map((tag) => [child(tag, "TaxableAmount").text, child(tag, "TaxAmount").text])).toEqual([["30.00", "6.00"], ["30.00", "3.00"]]);
+    expect(child(root, "LegalMonetaryTotal/PayableAmount").text).toBe("99.00");
+  });
+  test("says why no tax is charged, in codes and in words", () => {
+    const category = (reason: NonNullable<InvoiceDocument["taxes"][number]["reason"]>, rate = "0") => {
+      const root = parse(ublInvoice({ ...sample, taxes: [{ id: "vat", name: "VAT", rate, reason }] }));
+      return child(root, "TaxTotal/TaxSubtotal/TaxCategory").children.map((tag) => `${tag.name.slice(4)} ${tag.text}`.trim());
+    };
+    expect(category("reverse").slice(0, -1)).toEqual(["ID AE", "Percent 0", "TaxExemptionReasonCode VATEX-EU-AE", "TaxExemptionReason Reverse charge: the customer accounts for the tax."]);
+    expect(category("intra").slice(0, 3)).toEqual(["ID K", "Percent 0", "TaxExemptionReasonCode VATEX-EU-IC"]);
+    expect(category("export").slice(0, 3)).toEqual(["ID G", "Percent 0", "TaxExemptionReasonCode VATEX-EU-G"]);
+    expect(category("exempt").slice(0, -1)).toEqual(["ID E", "Percent 0", "TaxExemptionReason Exempt from tax."]);
+    expect(category("outside").slice(0, -1)).toEqual(["ID O", "TaxExemptionReasonCode VATEX-EU-O", "TaxExemptionReason Not subject to tax."]);
+    // With a rate it is an ordinary tax again.
+    expect(category("reverse", "23").slice(0, -1)).toEqual(["ID S", "Percent 23"]);
+  });
+  test("gives back with a negative quantity, never with a negative price", () => {
+    const [first] = sample.items;
+    const root = parse(ublInvoice({ ...sample, taxes: [], items: [{ ...first, quantity: "2", unitPrice: "-7.5", taxIds: [] }] }));
+    expect([child(root, "InvoiceLine/InvoicedQuantity").text, child(root, "InvoiceLine/Price/PriceAmount").text, child(root, "InvoiceLine/LineExtensionAmount").text]).toEqual(["-2", "7.5", "-15.00"]);
+  });
   test("survives every letter somebody can type", () => {
     const name = 'Tick & "Tock" <Ltd> \u0007 時計';
     const xml = ublInvoice({ ...sample, business: { ...sample.business, name } });
@@ -81,6 +112,7 @@ describe("the e-invoice", () => {
   test("says what is missing before it is written", () => {
     expect(ublProblem(sample)).toBeNull();
     expect(ublProblem({ ...sample, type: "quote" })).toBe("quote");
+    expect(ublProblem({ ...sample, status: "cancelled" })).toBe("cancelled");
     expect(ublProblem({ ...sample, number: " " })).toBe("number");
     expect(ublProblem({ ...sample, issueDate: "" })).toBe("date");
     expect(ublProblem({ ...sample, business: { ...sample.business, name: "" } })).toBe("seller");

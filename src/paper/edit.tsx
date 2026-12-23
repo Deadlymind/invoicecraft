@@ -2,7 +2,7 @@
 
 import { type CSSProperties, type KeyboardEvent, type ReactNode, use, useLayoutEffect, useRef, useState } from "react";
 import type { Part } from "@/lib/checks";
-import { countOn, parseDecimal } from "@/lib/money";
+import { countOn, isValidDecimal } from "@/lib/money";
 import type { NumberFormat } from "@/lib/types";
 import { breadthOf } from "@/parts/Rolling";
 import { ToolsContext } from "./tools";
@@ -82,7 +82,8 @@ interface TypedNumberProps {
 export function TypedNumber({ value, shown, label, onChange, onKeyDown, format, field: name, placeholder, className = "paper-number", id, describedBy, step = 1 }: TypedNumberProps) {
   const field = useRef<HTMLInputElement>(null);
   const [active, setActive] = useState(false);
-  const unreadable = value.trim() !== "" && parseDecimal(value, format) === null;
+  // It stays the way it was typed, and marked, as long as it does not count the way it looks.
+  const doubtful = !isValidDecimal(value, format);
 
   useLayoutEffect(() => {
     if (active) field.current?.select();
@@ -100,10 +101,10 @@ export function TypedNumber({ value, shown, label, onChange, onKeyDown, format, 
       dir="ltr"
       aria-label={label}
       aria-describedby={describedBy}
-      aria-invalid={unreadable || undefined}
+      aria-invalid={doubtful || undefined}
       placeholder={placeholder}
-      style={breadthOf(active || unreadable ? value : shown)}
-      value={active || unreadable ? value : shown}
+      style={breadthOf(active || doubtful ? value : shown)}
+      value={active || doubtful ? value : shown}
       onPointerDown={(event) => {
         // The first click takes the whole number, the next one sets the cursor.
         if (event.pointerType !== "mouse" || document.activeElement === event.currentTarget) return;

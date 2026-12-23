@@ -53,6 +53,30 @@ export const CURRENCIES: CurrencyDef[] = [
   { code: "PHP", name: "Philippine Peso", symbol: "₱", decimals: 2, position: "before", format: "comma-dot" },
   { code: "PKR", name: "Pakistani Rupee", symbol: "Rs", decimals: 2, position: "before", format: "comma-dot" },
   { code: "BDT", name: "Bangladeshi Taka", symbol: "Tk", decimals: 2, position: "before", format: "lakh-dot" },
+  { code: "LKR", name: "Sri Lankan Rupee", symbol: "Rs", decimals: 2, position: "before", format: "comma-dot" },
+  { code: "NPR", name: "Nepalese Rupee", symbol: "Rs", decimals: 2, position: "before", format: "lakh-dot" },
+  { code: "TWD", name: "New Taiwan Dollar", symbol: "NT$", decimals: 0, position: "before", format: "comma-dot" },
+  { code: "KWD", name: "Kuwaiti Dinar", symbol: "KWD", decimals: 3, position: "before", format: "comma-dot" },
+  { code: "BHD", name: "Bahraini Dinar", symbol: "BHD", decimals: 3, position: "before", format: "comma-dot" },
+  { code: "OMR", name: "Omani Rial", symbol: "OMR", decimals: 3, position: "before", format: "comma-dot" },
+  { code: "QAR", name: "Qatari Riyal", symbol: "QAR", decimals: 2, position: "before", format: "comma-dot" },
+  { code: "JOD", name: "Jordanian Dinar", symbol: "JOD", decimals: 3, position: "before", format: "comma-dot" },
+  { code: "IQD", name: "Iraqi Dinar", symbol: "IQD", decimals: 0, position: "before", format: "comma-dot" },
+  { code: "LYD", name: "Libyan Dinar", symbol: "LYD", decimals: 3, position: "before", format: "comma-dot" },
+  { code: "ISK", name: "Icelandic Króna", symbol: "kr", decimals: 0, position: "after", format: "dot-comma" },
+  { code: "RSD", name: "Serbian Dinar", symbol: "RSD", decimals: 2, position: "after", format: "dot-comma" },
+  { code: "GEL", name: "Georgian Lari", symbol: "GEL", decimals: 2, position: "after", format: "space-comma" },
+  { code: "KZT", name: "Kazakhstani Tenge", symbol: "KZT", decimals: 2, position: "after", format: "space-comma" },
+  { code: "ARS", name: "Argentine Peso", symbol: "ARS", decimals: 2, position: "before", format: "dot-comma" },
+  { code: "CLP", name: "Chilean Peso", symbol: "CLP", decimals: 0, position: "before", format: "dot-comma" },
+  { code: "COP", name: "Colombian Peso", symbol: "COP", decimals: 2, position: "before", format: "dot-comma" },
+  { code: "PEN", name: "Peruvian Sol", symbol: "S/", decimals: 2, position: "before", format: "comma-dot" },
+  { code: "UYU", name: "Uruguayan Peso", symbol: "UYU", decimals: 2, position: "before", format: "dot-comma" },
+  { code: "XOF", name: "West African CFA Franc", symbol: "F CFA", decimals: 0, position: "after", format: "space-comma" },
+  { code: "XAF", name: "Central African CFA Franc", symbol: "FCFA", decimals: 0, position: "after", format: "space-comma" },
+  { code: "GHS", name: "Ghanaian Cedi", symbol: "GHS", decimals: 2, position: "before", format: "comma-dot" },
+  { code: "UGX", name: "Ugandan Shilling", symbol: "USh", decimals: 0, position: "before", format: "comma-dot" },
+  { code: "TZS", name: "Tanzanian Shilling", symbol: "TSh", decimals: 2, position: "before", format: "comma-dot" },
 ];
 
 /** Where each currency is spent, by country code. */
@@ -61,7 +85,9 @@ const COUNTRIES: Record<string, string> = {
   USD: "US EC PA PR SV", GBP: "GB GG IM JE", TND: "TN", CAD: "CA", AUD: "AU", NZD: "NZ", CHF: "CH LI", JPY: "JP", CNY: "CN", INR: "IN",
   SGD: "SG", HKD: "HK", SEK: "SE", NOK: "NO", DKK: "DK", PLN: "PL", MAD: "MA", DZD: "DZ", EGP: "EG", AED: "AE", SAR: "SA", ZAR: "ZA",
   NGN: "NG", KES: "KE", BRL: "BR", MXN: "MX", TRY: "TR", CZK: "CZ", HUF: "HU", RON: "RO", UAH: "UA", RUB: "RU", ILS: "IL", KRW: "KR",
-  IDR: "ID", VND: "VN", THB: "TH", MYR: "MY", PHP: "PH", PKR: "PK", BDT: "BD",
+  IDR: "ID", VND: "VN", THB: "TH", MYR: "MY", PHP: "PH", PKR: "PK", BDT: "BD", LKR: "LK", NPR: "NP", TWD: "TW", KWD: "KW", BHD: "BH",
+  OMR: "OM", QAR: "QA", JOD: "JO", IQD: "IQ", LYD: "LY", ISK: "IS", RSD: "RS", GEL: "GE", KZT: "KZ", ARS: "AR", CLP: "CL", COP: "CO",
+  PEN: "PE", UYU: "UY", XOF: "BF BJ CI GW ML NE SN TG", XAF: "CF CG CM GA GQ TD", GHS: "GH", UGX: "UG", TZS: "TZ",
 };
 
 /** The currency for a browser language such as "de-AT" or "ja". Dollars when nothing fits. */

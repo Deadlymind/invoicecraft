@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { DesignNote } from "@/design/DesignSwitch";
+import { SITE } from "@/lib/site";
 import { Footer } from "@/shell/Footer";
 import { Header } from "@/shell/Header";
-import { SITE } from "@/lib/site";
 import { ClearWork } from "./ClearWork";
 import "../article.css";
 
@@ -23,6 +24,7 @@ export default function PrivacyPage() {
             <dt>What this browser keeps</dt>
             <dd>
               <p>Your documents with clients, prices, bank details and logo, the defaults you saved for new documents, the date of your last backup, the language and the light or dark colours.</p>
+              <p>The classic design of InvoiceCraft keeps its own documents in the same place. This design copies what is new there and leaves the originals as they are.</p>
               <p>They are in the storage of this browser on this device. Anyone who uses the same browser profile can open them, so do not leave them on a computer you share.</p>
             </dd>
           </div>
@@ -31,6 +33,7 @@ export default function PrivacyPage() {
             <dd>
               <p>The pages, the fonts and the translations come from the address you see in the address bar. After the first visit the app also opens without a connection.</p>
               <p>The provider that hosts these files sees which address asks for them, as with every website. It never sees what you write, because that is not sent.</p>
+              <DesignNote />
             </dd>
           </div>
           <div>

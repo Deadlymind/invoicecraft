@@ -12,8 +12,9 @@ Write invoices, quotations and proforma invoices on the paper itself, download t
 
 - The A4 sheet is the editor. Click a line, a price or the notes and type. The parts with more to fill in, such as your address, the client, dates, taxes and bank details, open their fields right beside them.
 - Invoice, quotation and proforma invoice. Each has its own number series, and one button turns an accepted quotation into an invoice.
-- Any number of tax rates, several on one line if needed. Discounts per line and on the whole document, shipping, and what has been paid already.
-- 42 currencies and any other one you type in. You choose symbol, position, number format and 0 to 4 decimal places.
+- Any number of tax rates, several on one line if needed, each with the net amount it is on. A rate of 0% can say why no tax is charged, for example for reverse charge or an export. Discounts per line and on the whole document, shipping, and what has been paid already.
+- Lines from a spreadsheet: drop a CSV or TSV file, paste the cells, or send a table from another Loadout app. It finds the columns by their headings and says what it has left out.
+- 66 currencies and any other one you type in. You choose symbol, position, number format and 0 to 4 decimal places.
 - Four designs, any accent colour, and your logo. The document can be in another language than the app: 20 are there, including Arabic from right to left.
 - Undo and redo for everything, automatic saving, shortcuts and a command palette (press `?` for the list). On a phone the document runs down the screen in large type instead of a tiny sheet.
 
@@ -27,14 +28,20 @@ Write invoices, quotations and proforma invoices on the paper itself, download t
 **Keeping track**
 
 - *My documents* is a ledger: what was invoiced, paid, open and late, by month and by client, as a chart or a table, for each currency. The late ones come first.
-- Search and filters, repeat an invoice next month, duplicate, mark as paid, delete. The last two can be undone, also with Ctrl+Z.
+- Search and filters, repeat an invoice next month, duplicate, mark as paid, delete. All of it can be undone, also with Ctrl+Z.
 - Backup of everything in one file. Opening it twice doubles nothing. The ledger reminds you when documents have changed since the last backup.
 
 InvoiceCraft does not check whether a document follows the tax rules of your country, and the e-invoice file has not been checked against the additional rules of XRechnung, Peppol or other networks.
 
 ## Privacy
 
-There is no account, no server that receives your data and no tracking. Documents, clients, saved defaults and your logo are in the `localStorage` of your browser. After the first visit the app also opens without a connection. Clearing the data of the site deletes your documents, so keep a backup.
+There is no account, no server that receives your data and no tracking. Documents, clients, saved defaults and your logo are in the `localStorage` of your browser. The one cookie there is remembers the design if you change it. After the first visit the app also opens without a connection. Clearing the data of the site deletes your documents, so keep a backup.
+
+## Two designs
+
+Two designs of this app live at the same address: the classic one, which visitors see first, and this new one. The button in the header changes between them, and a cookie remembers the choice. The branch `new-design` holds the finished state of the new design, [`main`](https://github.com/Deadlymind/invoicecraft/tree/main) the classic one. `.github/workflows/publish.yml` on `main` builds both and publishes them together, and `src/design/` explains how the change works.
+
+Both keep their documents in the same browser under names of their own. This design copies what is saved or changed in the classic one, field by field (`src/lib/classic.ts`), and never writes there. A new number also looks at the documents that are only in the classic design, so that none is given twice.
 
 ## How it is built
 
@@ -69,7 +76,7 @@ e2e/          browser tests
 1. **Line** = quantity × price, rounded half up to the decimal places of the currency, less its discount, rounded.
 2. **Subtotal** = sum of the lines.
 3. **Discount on the document**: a percentage of the subtotal, or a fixed amount up to the subtotal.
-4. **Each tax rate**: the lines it applies to, reduced by the same share as the document discount, rounded. Times the rate, rounded.
+4. **Each tax rate**: the lines it applies to, less their share of the document discount, times the rate, rounded. The shares are rounded so that together they are exactly the discount.
 5. **Total** = subtotal − discount + taxes + shipping. Shipping is not taxed.
 6. **Balance due** = total − what has been paid.
 

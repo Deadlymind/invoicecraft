@@ -331,6 +331,9 @@
   gap: 10px;
   width: 100%;
 }
+.tax-row > .full {
+  grid-column: 1 / -1;
+}
 .line-actions {
   display: flex;
   flex-wrap: wrap;

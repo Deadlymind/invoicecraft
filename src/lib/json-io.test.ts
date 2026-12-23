@@ -1,20 +1,34 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { defaultProfile } from "./defaults";
 import { buildExport, parseImport } from "./json-io";
 import { openInvoice } from "./sample";
+import { loadWords } from "./words";
 
 /** What is left of a value in a file. */
 const plain = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
 
 describe("files", () => {
-  test("a backup comes back exactly as it went out", () => {
+  test("a backup comes back exactly as it went out", async () => {
     const doc = openInvoice("2026-12-22");
     const profile = { ...defaultProfile(), notes: "See you soon" };
-    const text = JSON.stringify(buildExport([doc], profile));
+    const text = JSON.stringify(await buildExport([doc], profile));
     const back = parseImport(`\ufeff${text}`);
     expect(back.skipped).toBe(0);
     expect(plain(back.documents)).toEqual(plain([doc]));
     expect(back.profile?.notes).toBe("See you soon");
+  });
+  test("a document in another language is in the file as it is on paper", async () => {
+    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ "Winding the lobby clock": "Die Uhr in der Halle aufziehen" })));
+    await loadWords("de");
+    const doc = openInvoice("2026-12-22");
+    const { documents } = await buildExport([{ ...doc, language: "de" }, doc]);
+    expect(documents.map(({ items }) => items[0].description)).toEqual(["Die Uhr in der Halle aufziehen", "Winding the lobby clock"]);
+    // Without a connection to load it with, it is in the language of the app.
+    vi.stubGlobal("fetch", () => Promise.reject(new TypeError("offline")));
+    expect((await buildExport([{ ...doc, language: "fr" }])).documents[0].items[0].description).toBe("Winding the lobby clock");
+  });
+  test("a file of another program is not taken for one of ours", () => {
+    for (const other of [{ number: 7 }, { items: [{ price: 5 }] }, { items: { a: 1 }, business: { name: "Shop" } }]) expect(() => parseImport(JSON.stringify(other))).toThrow("No InvoiceCraft documents were found in this file.");
   });
   test("a single document and a bare list are fine too, and junk is counted", () => {
     const doc = openInvoice("2026-12-22");

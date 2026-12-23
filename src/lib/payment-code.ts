@@ -18,7 +18,7 @@ export interface Transfer {
 /** Why there is no payment code. The editor turns this into a sentence. */
 export type NoCode =
   | "off" | "quote" | "currency" | "no-account" | "not-iban" | "iban-country" | "iban-length" | "iban-checksum" | "outside-sepa" | "needs-bic" | "bic"
-  | "no-name" | "nothing-due" | "too-much";
+  | "no-name" | "cancelled" | "nothing-due" | "too-much";
 
 export type PaymentCode = { ok: true; text: string; transfer: Transfer } | { ok: false; reason: NoCode };
 
@@ -45,6 +45,7 @@ export function paymentCode(doc: InvoiceDocument): PaymentCode {
   const no = (reason: NoCode): PaymentCode => ({ ok: false, reason });
   if (!doc.options.showPaymentCode) return no("off");
   if (doc.type === "quote") return no("quote");
+  if (doc.status === "cancelled") return no("cancelled");
   if (doc.currency.code !== "EUR") return no("currency");
   const { accountNumber, accountHolder, swift } = doc.payment;
   if (!accountNumber.trim()) return no("no-account");

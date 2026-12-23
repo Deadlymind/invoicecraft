@@ -33,6 +33,7 @@ import { Look } from "./Look";
 import { BusinessPanel, ClientPanel, DetailsPanel, LinePanel, PaymentPanel, TotalsPanel } from "./panels";
 import { ReminderDialog } from "./ReminderDialog";
 import { Findings, Formats, NextSteps, Standing, Stub } from "./Stub";
+import { isTable, TABLE_TYPES, useTables } from "./tables";
 import { type SaveState, useDocument } from "./useDocument";
 import "./editor.css";
 
@@ -142,8 +143,24 @@ export function Editor({ initial, stored, example, start }: Props) {
     moveLine: edits.moveLine,
   };
 
+  const takeTables = useTables({ doc, update: edits.update, undo });
+  const { pick, field } = useIntake({
+    accept: `${LOGO_TYPES},${TABLE_TYPES}`,
+    dropText: t("Drop your logo or a table here"),
+    onFiles: async ([file]) => {
+      if (isTable(file)) return takeTables([file]);
+      try {
+        const logo = await processLogo(file);
+        edits.update((now) => ({ ...now, business: { ...now.business, logo }, options: { ...now.options, showLogo: true } }));
+        toast.success(t("Your logo is on the paper."), { action: { label: t("Undo"), onClick: undo } });
+      } catch (error) {
+        toast.error(t(error instanceof Error ? error.message : "Could not load the image."));
+      }
+    },
+  });
+
   const [callbacks] = useState(() => ({ reminder: () => setExtra("reminder"), eInvoice: () => setExtra("e-invoice"), formats: () => setExtra("formats") }));
-  const actions = useActions({ doc, example, flush, onReminder: callbacks.reminder, onEInvoice: callbacks.eInvoice, onFormats: callbacks.formats });
+  const actions = useActions({ doc, example, flush, onReminder: callbacks.reminder, onEInvoice: callbacks.eInvoice, onFormats: callbacks.formats, onTable: pick });
   const menu = menuOf(doc, entry, actions).filter((action) => action?.id !== "delete" || state !== "untouched");
   const next = nextSteps(doc, entry, actions);
   useCommands([
@@ -157,20 +174,6 @@ export function Editor({ initial, stored, example, start }: Props) {
     { id: "count", title: t("Count a number up or down"), group: t("On the paper"), keys: ["up", "down"], when: !phone },
     { id: "count-tens", title: t("Count in tens"), group: t("On the paper"), keys: ["shift+up", "shift+down"], when: !phone },
   ]);
-
-  const { field } = useIntake({
-    accept: LOGO_TYPES,
-    dropText: t("Drop your logo here"),
-    onFiles: async ([file]) => {
-      try {
-        const logo = await processLogo(file);
-        edits.update((now) => ({ ...now, business: { ...now.business, logo }, options: { ...now.options, showLogo: true } }));
-        toast.success(t("Your logo is on the paper."), { action: { label: t("Undo"), onClick: undo } });
-      } catch (error) {
-        toast.error(t(error instanceof Error ? error.message : "Could not load the image."));
-      }
-    },
-  });
 
   const name = `${t(docTypeLabel(doc.type))} ${doc.number}`.trim();
   useEffect(() => {

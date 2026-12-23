@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { t } from "@/i18n";
 import { currencySettingsFor } from "@/lib/currencies";
 import { monthOf } from "@/lib/dates";
-import { type Entry, counts, currenciesOf, monthsUpTo, summarise, yearsOf } from "@/lib/ledger";
+import { counts, currenciesOf, type Entry, monthsUpTo, summarise, yearsOf } from "@/lib/ledger";
 import { formatMoney, ZERO } from "@/lib/money";
 import type { CurrencySettings } from "@/lib/types";
 import { Segments, SelectField } from "@/parts/Fields";
@@ -21,22 +21,21 @@ export interface Picked {
 interface Props {
   entries: readonly Entry[];
   today: string;
+  /** One calendar year, or nothing for the last twelve months. */
+  year: string;
+  onYear: (year: string) => void;
   picked?: Picked;
   onPick?: (picked: Picked) => void;
 }
 
-const RECENT = "recent";
-
 /** What was invoiced, what came in and what is still out: as a sum that adds up, and month by month. */
-export function Overview({ entries, today, picked = {}, onPick }: Props) {
-  const [period, setPeriod] = useState(RECENT);
+export function Overview({ entries, today, year, onYear, picked = {}, onPick }: Props) {
   const [wanted, setCurrency] = useState("");
   const [face, setFace] = useState<"months" | "clients" | "table">("months");
   const currencies = useMemo(() => currenciesOf(entries), [entries]);
   const code = currencies.includes(wanted) ? wanted : (currencies[0] ?? "EUR");
   const years = useMemo(() => yearsOf(entries), [entries]);
-  const chosen = years.includes(period) ? period : RECENT;
-  const months = useMemo(() => monthsUpTo(chosen === RECENT ? monthOf(today) : `${chosen}-12`), [chosen, today]);
+  const months = useMemo(() => monthsUpTo(year ? `${year}-12` : monthOf(today)), [year, today]);
   const summary = useMemo(() => summarise(entries, code, months), [entries, code, months]);
   const currency = useMemo(() => settingsOf(entries, code), [entries, code]);
   // Money that is still out from before these months must not be forgotten.
@@ -51,9 +50,9 @@ export function Overview({ entries, today, picked = {}, onPick }: Props) {
           <SelectField
             asWritten
             label="Period"
-            value={chosen}
-            onValue={setPeriod}
-            options={[{ value: RECENT, label: t("Last 12 months") }, ...years.map((year) => ({ value: year, label: year }))]}
+            value={year}
+            onValue={onYear}
+            options={[{ value: "", label: t("Last 12 months") }, ...years.map((value) => ({ value, label: value }))]}
           />
           {currencies.length > 1 && <SelectField asWritten label="Currency" value={code} onValue={setCurrency} options={currencies.map((value) => ({ value, label: value }))} />}
         </div>

@@ -15,8 +15,36 @@ describe("the printed document", () => {
   });
   test("goes on with what was paid and what is due", () => {
     expect(view({ amountPaid: "100" }).summary.slice(-2).map(({ label, value }) => [label, value])).toEqual([["Amount paid", "-€100.00"], ["Balance due", "€439.36"]]);
-    // Nobody pays a quotation.
+    // Nobody pays a quotation, and nobody has to pay what was cancelled.
     expect(view({ amountPaid: "100", type: "quote" }).showBalance).toBe(false);
+    expect(view({ amountPaid: "100", status: "cancelled" })).toMatchObject({ showBalance: false, code: null });
+  });
+  test("asks for nothing once it is marked as paid, whatever was written down before", () => {
+    for (const amountPaid of ["", "100"]) {
+      const paid = view({ status: "paid", amountPaid });
+      expect(paid.summary.slice(-2).map(({ label, value }) => [label, value])).toEqual([["Amount paid", "-€539.36"], ["Balance due", "€0.00"]]);
+      expect(paid).toMatchObject({ balanceDue: "€0.00", code: null });
+    }
+  });
+  test("says what each of several rates was charged on", () => {
+    const [first, second, third] = sample.items;
+    const taxes = [...sample.taxes, { id: "low", name: "VAT", rate: "13.5" }];
+    const shown = view({ taxes, items: [first, second, { ...third, taxIds: ["low"] }] });
+    // 23 % of 374.00 is 86.02, and 13.5 % of 64.50 is 8.7075.
+    expect(shown.summary.map(({ label, value }) => [label, value])).toEqual([["Subtotal", "€438.50"], ["VAT 23% on €374.00", "€86.02"], ["VAT 13.5% on €64.50", "€8.71"], ["Total", "€533.23"]]);
+    // One rate, but not for all of it.
+    expect(view({ items: [first, second, { ...third, taxIds: [] }] }).summary[1].label).toBe("VAT 23% on €374.00");
+  });
+  test("says why no tax is charged, once for each reason", () => {
+    const taxes = (["reverse", "reverse", "exempt"] as const).map((reason, i) => ({ id: String(i), name: "VAT", rate: "0", reason }));
+    const shown = view({ taxes, items: sample.items.map((item, i) => ({ ...item, taxIds: [String(i)] })) });
+    expect(shown.reasons).toEqual(["Reverse charge: the customer accounts for the tax.", "Exempt from tax."]);
+    // A reason means nothing as soon as there is a rate again.
+    expect(view({ taxes: [{ id: "vat", name: "VAT", rate: "23", reason: "reverse" }] }).reasons).toEqual([]);
+  });
+  test("writes percentages the way each language does", () => {
+    const label = (lang: string, numberFormat: "comma-dot" | "dot-comma") => buildDocView({ ...sample, taxes: [{ id: "vat", name: "X", rate: "7.7" }], currency: { ...sample.currency, numberFormat } }, wordsFrom(lang, {})).summary[1].label;
+    expect([label("en", "comma-dot"), label("de", "dot-comma"), label("tr", "dot-comma"), label("ar", "comma-dot")]).toEqual(["X 7.7%", "X 7,7 %", "X %7,7", "X 7.7%"]);
   });
   test("shows columns only when there is something in them", () => {
     const [first, ...rest] = sample.items;
@@ -44,7 +72,8 @@ describe("the printed document", () => {
   });
   test("has a name that every computer accepts", () => {
     expect(documentFileName(sample, english)).toBe("Invoice-INV-0042-Hotel-Halfpast");
-    expect(documentFileName({ ...sample, number: "2026/12:7", client: { ...sample.client, name: " A <b> | c? " } }, english)).toBe("Invoice-2026127-A-b-c");
+    expect(documentFileName({ ...sample, number: "2026/12:7", client: { ...sample.client, name: " A <b> | c? " } }, english)).toBe("Invoice-2026-12-7-A-b-c");
+    expect(documentFileName({ ...sample, number: "F-12/2026", client: { ...sample.client, name: "" } }, english)).toBe("Invoice-F-12-2026");
   });
 });
 

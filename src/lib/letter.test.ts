@@ -20,6 +20,13 @@ describe("the reminder letter", () => {
     expect(reminderLetter(late, { ...options, tone: "firm" }).paragraphs[0]).toContain("7 days late");
     expect(reminderLetter(late, { ...options, today: "2026-12-16", tone: "firm" }).paragraphs[0]).toContain("1 day late");
   });
+  test("speaks of no due date when there is none", () => {
+    for (const { value: tone } of TONES) {
+      const text = letterText(reminderLetter({ ...late, dueDate: "" }, { ...options, tone }));
+      expect(text).toContain("€539.36");
+      expect(text).not.toMatch(/due on|days? late|\{\w+\}/);
+    }
+  });
   test("asks only for what is still open", () => {
     expect(letterText(reminderLetter({ ...late, amountPaid: "39.36" }, { ...options, tone: "friendly" }))).toContain("€500.00");
   });

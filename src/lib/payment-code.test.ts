@@ -52,6 +52,8 @@ describe("the payment code", () => {
   test.each<[NoCode, Partial<InvoiceDocument>]>([
     ["off", { options: { ...sample.options, showPaymentCode: false } }],
     ["quote", { type: "quote" }],
+    ["cancelled", { status: "cancelled" }],
+    ["nothing-due", { status: "paid" }],
     ["currency", { currency: { ...sample.currency, code: "GBP" } }],
     ["no-account", paid({ accountNumber: "" })],
     ["not-iban", paid({ accountNumber: "0012345678" })],

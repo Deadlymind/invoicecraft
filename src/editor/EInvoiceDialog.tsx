@@ -9,6 +9,7 @@ import { downloadUbl } from "@/parts/files";
 
 const MISSING: Record<UblProblem, { text: string; part: Part }> = {
   quote: { text: "A quotation has no e-invoice. Convert it to an invoice first.", part: "details" },
+  cancelled: { text: "This invoice is cancelled, so there is nothing to send.", part: "details" },
   number: { text: "The number is missing.", part: "details" },
   date: { text: "The date is missing.", part: "details" },
   seller: { text: "Your name or company is missing.", part: "business" },
@@ -20,6 +21,8 @@ const MISSING: Record<UblProblem, { text: string; part: Part }> = {
 export function EInvoiceDialog({ doc, onOpen, onClose }: { doc: InvoiceDocument; onOpen: (part: Part) => void; onClose: () => void }) {
   const problem = ublProblem(doc);
   const missing = problem && MISSING[problem];
+  /** Nothing that could be filled in. */
+  const never = problem === "quote" || problem === "cancelled";
   return (
     <Dialog
       title="E-invoice"
@@ -31,10 +34,10 @@ export function EInvoiceDialog({ doc, onOpen, onClose }: { doc: InvoiceDocument;
             className="btn btn-main"
             onClick={() => {
               onClose();
-              if (problem !== "quote") onOpen(missing.part);
+              if (!never) onOpen(missing.part);
             }}
           >
-            {problem === "quote" ? "Close" : "Fill it in"}
+            {never ? "Close" : "Fill it in"}
           </button>
         ) : (
           <button

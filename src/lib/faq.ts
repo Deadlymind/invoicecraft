@@ -28,7 +28,7 @@ export const FAQ: { id: string; q: string; a: string }[] = [
   {
     id: "currencies",
     q: "Which currencies are supported?",
-    a: "42 currencies, and any other one you type in yourself. You choose the sign and where it stands, the way of writing numbers, such as 1,234.56 or 1.234,56, and between 0 and 4 decimal places.",
+    a: "66 currencies, and any other one you type in yourself. You choose the sign and where it stands, the way of writing numbers, such as 1,234.56 or 1.234,56, and between 0 and 4 decimal places.",
   },
   {
     id: "accuracy",
@@ -41,9 +41,14 @@ export const FAQ: { id: string; q: string; a: string }[] = [
     a: "Yes. Define as many rates as you need (for example VAT and a local levy), then choose which ones apply on each line. A document-level discount is spread proportionally across the lines before tax is calculated, and each rate is shown separately in the totals.",
   },
   {
+    id: "no-tax",
+    q: "What if I charge no tax?",
+    a: "Then add none. If the law wants the reason on the invoice, for example for reverse charge or an export, add a tax of 0% in the totals and choose the reason there. It is printed below the sums and goes into the e-invoice.",
+  },
+  {
     id: "rules",
     q: "Are the invoices compliant with the tax rules in my country?",
-    a: "InvoiceCraft does not check that. Which details an invoice needs, how it is numbered and whether it has to be an electronic one differs from country to country. Find out what applies to you or ask an accountant. There are fields for everything that is usually asked for.",
+    a: "InvoiceCraft does not check that. Which details an invoice needs, how it is numbered and whether it has to be an electronic one differs from country to country. Find out what applies to you or ask an accountant. A detail without a field of its own, such as the date of delivery, fits into the subject or the notes.",
   },
   {
     id: "e-invoice",
@@ -51,9 +56,14 @@ export const FAQ: { id: string; q: string; a: string }[] = [
     a: "It is the same invoice in UBL 2.1, a format that accounting programs read. It has not been checked against the extra rules of a country or network, such as XRechnung or Peppol, so ask your client which kind they accept.",
   },
   {
+    id: "table",
+    q: "Can I take lines from a spreadsheet?",
+    a: "Yes. Drop a CSV or TSV file on the invoice, or copy the cells and paste them into a line. The first row needs headings such as Description, Quantity and Price. Other Loadout apps, such as CalcCanvas and TimeMirror, can send their table straight here.",
+  },
+  {
     id: "long",
     q: "What happens with long invoices?",
-    a: "The PDF engine splits long documents across as many A4 pages as needed. Table headers repeat on every page, rows are never cut in half, and each page gets a page number.",
+    a: "They take as many A4 pages as they need. The head of the table is repeated on every page, and each page has a number.",
   },
   {
     id: "logo",
@@ -64,6 +74,11 @@ export const FAQ: { id: string; q: string; a: string }[] = [
     id: "move",
     q: "How do I move my documents to another computer?",
     a: "On My documents, download a backup. Open the file on the other computer in the same place, and everything is there, including your saved details. Documents you already have are not doubled.",
+  },
+  {
+    id: "classic",
+    q: "Where are my documents from the classic design?",
+    a: "In both designs. This one copies what you have saved in the classic design, also later on, and leaves the originals as they are. It does not work the other way round: what you write or change here is only here.",
   },
   {
     id: "phone",

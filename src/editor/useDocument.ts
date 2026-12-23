@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useHistory } from "@/kit";
 import { editFields } from "@/lib/builtins";
-import { newLineItem } from "@/lib/defaults";
+import { newLineItem, nextDocumentNumber } from "@/lib/defaults";
 import { newId } from "@/lib/ids";
-import { getDocument, saveDocument, subscribe } from "@/lib/store";
+import { getDocument, numbersInUse, saveDocument, subscribe } from "@/lib/store";
 import type { InvoiceDocument, LineItem } from "@/lib/types";
 import { sayWhy } from "@/parts/files";
 
@@ -19,33 +19,32 @@ export function useDocument(initial: InvoiceDocument, stored: boolean) {
   const { value: doc, set: change, undo, redo, canUndo, canRedo, reset } = useHistory(initial);
   const [kept, setKept] = useState<InvoiceDocument | null>(stored ? initial : null);
   const [failed, setFailed] = useState(false);
+  /** What it looks like as long as nobody has written on it. */
+  const [start, setStart] = useState(initial);
   // For everything that happens outside of a render: a timer, leaving the page, another tab.
-  const now = useRef({ doc, kept, stamp: initial.updatedAt, failed: false });
+  const now = useRef({ doc, kept, start, stamp: initial.updatedAt, failed: false });
 
   /** Writes what has not been written yet. `always` also keeps an untouched document. */
-  const flush = useCallback(
-    (always = false): boolean => {
-      const { doc, kept } = now.current;
-      if (doc === kept || (kept === null && doc === initial && !always)) return true;
-      try {
-        const saved = saveDocument(doc);
-        now.current = { doc, kept: doc, stamp: saved.updatedAt, failed: false };
-        setKept(doc);
-        setFailed(false);
-        // From now on a reload finds this document again.
-        const address = `/editor/?id=${encodeURIComponent(doc.id)}`;
-        if (`${location.pathname}${location.search}` !== address && location.pathname.startsWith("/editor")) window.history.replaceState(null, "", address);
-        return true;
-      } catch (error) {
-        // Said once. After that the line under the title says it, and not a message with every letter.
-        if (always || !now.current.failed) sayWhy(error, "Could not save the document.");
-        now.current.failed = true;
-        setFailed(true);
-        return false;
-      }
-    },
-    [initial],
-  );
+  const flush = useCallback((always = false): boolean => {
+    const { doc, kept, start } = now.current;
+    if (doc === kept || (kept === null && doc === start && !always)) return true;
+    try {
+      const saved = saveDocument(doc);
+      now.current = { ...now.current, kept: doc, stamp: saved.updatedAt, failed: false };
+      setKept(doc);
+      setFailed(false);
+      // From now on a reload finds this document again.
+      const address = `/editor/?id=${encodeURIComponent(doc.id)}`;
+      if (`${location.pathname}${location.search}` !== address && location.pathname.startsWith("/editor")) window.history.replaceState(null, "", address);
+      return true;
+    } catch (error) {
+      // Said once. After that the line under the title says it, and not a message with every letter.
+      if (always || !now.current.failed) sayWhy(error, "Could not save the document.");
+      now.current.failed = true;
+      setFailed(true);
+      return false;
+    }
+  }, []);
 
   useEffect(() => {
     now.current.doc = doc;
@@ -68,11 +67,22 @@ export function useDocument(initial: InvoiceDocument, stored: boolean) {
 
   useEffect(
     () =>
-      // The same document can be open in another tab. Its changes come over unless there are newer ones here.
       subscribe(() => {
+        const { doc, kept, start, stamp } = now.current;
+        if (kept === null && doc === start) {
+          // Nobody has written on this one yet, and another tab has given its number away.
+          const numbers = numbersInUse();
+          if (getDocument(doc.id) || !numbers.some(({ type, number }) => type === doc.type && number === doc.number)) return;
+          const next = { ...doc, number: nextDocumentNumber(doc.type, numbers, doc.issueDate) };
+          now.current = { ...now.current, doc: next, start: next };
+          setStart(next);
+          reset(next);
+          return;
+        }
+        // The same document can be open in another tab. Its changes come over unless there are newer ones here.
         const theirs = getDocument(initial.id);
-        if (!theirs || theirs.updatedAt === now.current.stamp || now.current.doc !== now.current.kept) return;
-        now.current = { doc: theirs, kept: theirs, stamp: theirs.updatedAt, failed: false };
+        if (!theirs || theirs.updatedAt === stamp || doc !== kept) return;
+        now.current = { ...now.current, doc: theirs, kept: theirs, stamp: theirs.updatedAt, failed: false };
         setKept(theirs);
         reset(theirs);
       }),
@@ -116,7 +126,7 @@ export function useDocument(initial: InvoiceDocument, stored: boolean) {
     };
   }, [change]);
 
-  const state: SaveState = failed ? "failed" : doc === kept ? "saved" : kept === null && doc === initial ? "untouched" : "saving";
+  const state: SaveState = failed ? "failed" : doc === kept ? "saved" : kept === null && doc === start ? "untouched" : "saving";
   return { doc, state, flush, undo, redo, canUndo, canRedo, ...edits };
 }
 export type Edits = Omit<ReturnType<typeof useDocument>, "doc" | "state" | "flush" | "undo" | "redo" | "canUndo" | "canRedo">;

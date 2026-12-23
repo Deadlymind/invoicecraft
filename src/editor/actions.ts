@@ -1,22 +1,23 @@
 "use client";
 
-import { Bell, CalendarPlus, Copy, Download, FileCode2, FileJson, FileOutput, type LucideIcon, Printer, Repeat2, Save, Settings2, Share2, Trash2 } from "lucide-react";
+import { Bell, CalendarPlus, Copy, Download, FileCode2, FileJson, FileOutput, type LucideIcon, Printer, Repeat2, Save, Settings2, Share2, Table2, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 import { t } from "@/i18n";
 import { type Command, toast } from "@/kit";
 import { docTypeLabel } from "@/lib/defaults";
 import type { Entry } from "@/lib/ledger";
-import { deleteDocument, duplicateDocument, repeatNextMonth } from "@/lib/store";
+import { type Copied, deleteDocument, duplicateDocument, repeatNextMonth } from "@/lib/store";
 import type { InvoiceDocument } from "@/lib/types";
 import { canShareFiles, downloadCalendar, downloadJson, downloadPdf, sayWhy, sharePdf } from "@/parts/files";
+import { isRepeated } from "@/parts/once";
 import { sayWithUndo } from "@/parts/undo";
 import { useLocale } from "@/use-locale";
 import { saveDefaults } from "./panels";
 
 /** One thing that can be done with a document. The menu, the stub, the palette and the keyboard all use this list. */
 export interface Action {
-  id: "pdf" | "print" | "share" | "convert" | "repeat" | "duplicate" | "reminder" | "calendar" | "ubl" | "json" | "defaults" | "formats" | "delete";
+  id: "pdf" | "print" | "share" | "convert" | "repeat" | "duplicate" | "reminder" | "calendar" | "ubl" | "json" | "table" | "defaults" | "formats" | "delete";
   title: string;
   icon: LucideIcon;
   run: () => void;
@@ -33,19 +34,29 @@ interface Options {
   onReminder: () => void;
   onEInvoice: () => void;
   onFormats: () => void;
+  /** Only the editor has lines to add to. */
+  onTable?: () => void;
 }
+const nothing = () => undefined;
 
-export function useActions({ doc, example = false, flush, onReminder, onEInvoice, onFormats }: Options): Record<Action["id"], Action> {
+export function useActions({ doc, example = false, flush, onReminder, onEInvoice, onFormats, onTable = nothing }: Options): Record<Action["id"], Action> {
   const router = useRouter();
   const lang = useLocale();
   return useMemo(() => {
-    const go = (make: () => InvoiceDocument | null, say: (copy: InvoiceDocument) => string) => () => {
-      if (!flush(true)) return;
+    /** Makes another document out of this one and goes there. */
+    const go = (make: () => Copied | null, say: (number: string) => string, note: (made: Copied) => string | undefined = nothing) => () => {
+      if (isRepeated(doc.id) || !flush(true)) return;
       try {
-        const copy = make();
-        if (!copy) return;
-        toast.success(say(copy));
-        router.push(`/editor/?id=${encodeURIComponent(copy.id)}`);
+        const made = make();
+        if (!made) return;
+        const { id, number } = made.copy;
+        const back = () => {
+          if (!made.undo()) toast(t("{number} has been changed since then, so it stays.", { number }));
+          // The page of a document that is gone is no place to stay.
+          else if (new URLSearchParams(location.search).get("id") === id) router.back();
+        };
+        sayWithUndo(say(number), back, { description: note(made), about: id });
+        router.push(`/editor/?id=${encodeURIComponent(id)}`);
       } catch (error) {
         sayWhy(error, "Could not duplicate the document.");
       }
@@ -59,15 +70,16 @@ export function useActions({ doc, example = false, flush, onReminder, onEInvoice
       pdf: { id: "pdf", title: t("Download PDF"), icon: Download, keys: "mod+s", run: after(() => void downloadPdf(doc)) },
       print: { id: "print", title: t("Print"), icon: Printer, keys: "mod+p", run: after(() => window.print()) },
       share: { id: "share", title: t("Share the PDF"), icon: Share2, run: after(() => void sharePdf(doc)) },
-      convert: { id: "convert", title: t("Convert to invoice"), icon: FileOutput, run: go(() => duplicateDocument(doc.id, "invoice"), ({ number }) => t("Converted to invoice {number}", { number })) },
-      repeat: { id: "repeat", title: t("Repeat next month"), icon: Repeat2, also: "recurring monthly", run: go(() => repeatNextMonth(doc.id, lang), ({ number }) => t("Next month’s invoice is {number}", { number })) },
-      duplicate: { id: "duplicate", title: t("Duplicate"), icon: Copy, also: "copy", run: go(() => duplicateDocument(doc.id), ({ number }) => t("Duplicated as {number}", { number })) },
-      reminder: { id: "reminder", title: t("Write a reminder"), icon: Bell, also: "letter late overdue dunning", run: onReminder },
+      convert: { id: "convert", title: t("Convert to invoice"), icon: FileOutput, run: go(() => duplicateDocument(doc.id, "invoice"), (number) => t("Converted to invoice {number}", { number }), ({ accepted }) => (accepted ? t("The quotation is marked as accepted now.") : undefined)) },
+      repeat: { id: "repeat", title: t("Repeat next month"), icon: Repeat2, also: t("recurring monthly rent subscription"), run: go(() => repeatNextMonth(doc.id, lang), (number) => t("Next month’s invoice is {number}", { number }), ({ moved }) => (moved ? t("The months in its texts have moved on as well. Please check them.") : undefined)) },
+      duplicate: { id: "duplicate", title: t("Duplicate"), icon: Copy, also: t("copy"), run: go(() => duplicateDocument(doc.id), (number) => t("Duplicated as {number}", { number })) },
+      reminder: { id: "reminder", title: t("Write a reminder"), icon: Bell, also: t("letter late overdue"), run: onReminder },
       calendar: { id: "calendar", title: t("Put the due date in your calendar"), icon: CalendarPlus, also: "ics", run: after(() => void downloadCalendar(doc)) },
       ubl: { id: "ubl", title: t("Download as an e-invoice"), icon: FileCode2, also: "UBL XML Peppol", run: onEInvoice },
-      json: { id: "json", title: t("Export as JSON"), icon: FileJson, also: "backup", run: after(() => downloadJson(doc)) },
+      json: { id: "json", title: t("Export as JSON"), icon: FileJson, also: t("backup"), run: after(() => void downloadJson(doc)) },
+      table: { id: "table", title: t("Add lines from a table"), icon: Table2, also: t("import csv excel spreadsheet"), run: onTable },
       defaults: { id: "defaults", title: t("Save as defaults for new documents"), icon: Save, run: () => saveDefaults(doc) },
-      formats: { id: "formats", title: t("Currency, language and formats"), icon: Settings2, also: "euro dollar decimals", run: onFormats },
+      formats: { id: "formats", title: t("Currency, language and formats"), icon: Settings2, also: t("euro dollar decimals"), run: onFormats },
       delete: {
         id: "delete",
         title: t("Delete document"),
@@ -85,7 +97,7 @@ export function useActions({ doc, example = false, flush, onReminder, onEInvoice
       },
     };
     // `lang` is here because the titles are written in it.
-  }, [doc, example, flush, lang, onEInvoice, onFormats, onReminder, router]);
+  }, [doc, example, flush, lang, onEInvoice, onFormats, onReminder, onTable, router]);
 }
 
 /** What fits the document as it stands, most useful first. */
@@ -101,8 +113,10 @@ export function nextSteps(doc: InvoiceDocument, { standing }: Entry, actions: Re
 
 /** The order of the menu. A gap stands for a line between groups. */
 export function menuOf(doc: InvoiceDocument, { standing }: Entry, actions: Record<Action["id"], Action>): (Action | null)[] {
-  const { print, share, convert, repeat, duplicate, reminder, calendar, ubl, json, defaults, formats } = actions;
+  const { print, share, convert, repeat, duplicate, reminder, calendar, ubl, json, table, defaults, formats } = actions;
   const invoice = doc.type === "invoice";
+  /** Money that should have come in, or that nobody has named a day for. */
+  const missing = invoice && (standing === "late" || (standing === "open" && !doc.dueDate));
   /** Nothing is expected any more, so there is nothing to remember or to remind of. */
   const over = standing === "paid" || standing === "cancelled";
   return [
@@ -115,8 +129,9 @@ export function menuOf(doc: InvoiceDocument, { standing }: Entry, actions: Recor
     ...(invoice ? [] : [convert]),
     duplicate,
     ...(invoice ? [repeat] : []),
-    ...(invoice && !over ? [reminder] : []),
+    ...(missing ? [reminder] : []),
     null,
+    table,
     formats,
     defaults,
     null,

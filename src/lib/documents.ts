@@ -1,8 +1,10 @@
 import { inheritText, isBuiltIn, markers, restoreMarkers } from "./builtins";
-import { addDaysIso, addMonthsIso, daysBetween, parseIsoDate } from "./dates";
-import { QUOTE_TERMS, docTypePrefix, nextDocumentNumber } from "./defaults";
-import { computeTotals, reformatAmount } from "./money";
+import { currencySettingsFor, currencyStyle } from "./currencies";
+import { addDaysIso, addMonthsIso, daysBetween, todayIso } from "./dates";
+import { docTypePrefix, nextDocumentNumber, type Numbered, QUOTE_TERMS, statusesFor } from "./defaults";
 import { newId } from "./ids";
+import { computeTotals, reformatAmount, typedDecimal } from "./money";
+import { monthMover } from "./months";
 import type { CurrencySettings, DocumentStatus, DocumentType, InvoiceDocument, Profile } from "./types";
 
 /** What happens to a document in its life: it is copied, turned into an invoice, repeated, sent and paid. */
@@ -18,7 +20,7 @@ interface CopyOptions {
 
 /** What came in on a proforma, as it is written on the invoice made from it. */
 function advanceOf(source: InvoiceDocument): string {
-  return source.status === "paid" ? reformatAmount(computeTotals(source).total.toFixed(), "comma-dot", source.currency.numberFormat) : source.amountPaid;
+  return source.status === "paid" ? typedDecimal(computeTotals(source).amountPaid, source.currency.numberFormat) : source.amountPaid;
 }
 
 /** A copy is a new, unpaid document dated today. The due date keeps its distance from the issue date. */
@@ -35,7 +37,8 @@ export function copyDocument(source: InvoiceDocument, { number, today, type = so
     // "Estimate" is a fine heading for a quotation and a wrong one for the invoice made from it.
     title: converted ? "" : source.title,
     number,
-    reference: converted ? source.number : source.reference,
+    // The client's order number stays, and the quotation can be found again.
+    reference: converted ? [source.reference, source.number].map((text) => text.trim()).filter(Boolean).join(", ") : source.reference,
     issueDate: today,
     dueDate: !converted && !source.dueDate ? "" : addDaysIso(today, span !== null && span >= 0 ? span : type === "quote" ? 30 : 14),
     paidOn: "",
@@ -51,32 +54,16 @@ export function copyDocument(source: InvoiceDocument, { number, today, type = so
   return copy;
 }
 
-/** "December 2026" becomes "January 2027" in the texts of a repeated invoice, in the language of the document. */
-function moveMonth(text: string, from: string, to: string, lang: string): string {
-  const a = parseIsoDate(from);
-  const b = parseIsoDate(to);
-  if (!text || !a || !b) return text;
-  const pairs: [string, string][] = [];
-  const at = (date: typeof a) => Date.UTC(date.y, date.m - 1, 1);
-  for (const language of new Set([lang || "en", "en"])) {
-    for (const month of ["long", "short"] as const) {
-      const format = new Intl.DateTimeFormat(language, { month, year: "numeric", timeZone: "UTC", calendar: "gregory", numberingSystem: "latn" });
-      pairs.push([format.format(at(a)), format.format(at(b))]);
-    }
-  }
-  const two = (value: number) => String(value).padStart(2, "0");
-  pairs.push([`${two(a.m)}/${a.y}`, `${two(b.m)}/${b.y}`], [`${two(a.m)}.${a.y}`, `${two(b.m)}.${b.y}`]);
-  return pairs.reduce(
-    (moved, [old, next]) => moved.replace(new RegExp(`(?<![\\p{L}\\p{N}./-])${old.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "giu"), () => next),
-    text,
-  );
-}
+/** The day of the invoice that is written a month after this one. */
+export const monthAfter = ({ issueDate }: Pick<InvoiceDocument, "issueDate">): string => addMonthsIso(issueDate, 1) || todayIso();
 
-/** The same invoice one month on: for rent, retainers and winding the lobby clock. */
-export function repeatDocument(source: InvoiceDocument, number: string, lang: string): InvoiceDocument {
-  const from = source.issueDate;
-  const issueDate = addMonthsIso(from, 1);
-  const span = daysBetween(from, source.dueDate);
+/**
+ * The same invoice one month on: for rent, retainers and winding the lobby clock. The months in the subject and in the
+ * lines move on with it. `moved` says whether there were any.
+ */
+export function repeatDocument(source: InvoiceDocument, number: string, lang: string): { copy: InvoiceDocument; moved: boolean } {
+  const issueDate = monthAfter(source);
+  const span = daysBetween(source.issueDate, source.dueDate);
   const now = new Date().toISOString();
   const copy: InvoiceDocument = {
     ...structuredClone(source),
@@ -93,21 +80,32 @@ export function repeatDocument(source: InvoiceDocument, number: string, lang: st
     updatedAt: now,
   };
   restoreMarkers(copy, markers(source));
-  const move = (text: string) => moveMonth(text, from, issueDate, lang);
+  const mover = monthMover(source.issueDate, lang);
+  let moved = false;
+  const move = (text: string) => {
+    const next = mover(text);
+    moved ||= next !== text;
+    return next;
+  };
   copy.subject = move(copy.subject);
   copy.items = copy.items.map((item) => ({ ...item, id: newId(), description: move(item.description), details: move(item.details) }));
-  return copy;
+  return { copy, moved };
 }
 
 const usualSpan = (type: DocumentType) => (type === "quote" ? 30 : 14);
 
 /** Makes a quotation out of an invoice and the other way round, before it goes out. What was still at its default follows. */
-export function switchType(doc: InvoiceDocument, type: DocumentType, others: readonly InvoiceDocument[], profile: Profile): InvoiceDocument {
+export function switchType(doc: InvoiceDocument, type: DocumentType, numbers: readonly (Numbered & { id?: string })[], profile: Profile): InvoiceDocument {
   if (doc.type === type) return doc;
-  // A number in the automatic style (INV-0003) follows the type; one that somebody wrote stays.
-  const number = doc.number.startsWith(docTypePrefix(doc.type)) ? nextDocumentNumber(type, others.filter((other) => other.id !== doc.id)) : doc.number;
+  const others = numbers.filter(({ id }) => id !== doc.id);
+  const date = doc.issueDate || todayIso();
+  // A number the app has proposed follows the type. One that somebody wrote stays.
+  const proposed = doc.number.startsWith(docTypePrefix(doc.type)) || doc.number === nextDocumentNumber(doc.type, others, date);
+  const number = proposed ? nextDocumentNumber(type, others, date) : doc.number;
   const dueDate = daysBetween(doc.issueDate, doc.dueDate) === usualSpan(doc.type) ? addDaysIso(doc.issueDate, usualSpan(type)) : doc.dueDate;
-  const next = { ...doc, type, number, dueDate };
+  // An invoice cannot be accepted, and nobody pays a quotation.
+  const status = statusesFor(type).includes(doc.status) ? doc.status : "draft";
+  const next = { ...doc, type, number, dueDate, status, paidOn: status === "paid" ? doc.paidOn : "" };
   if (doc.type === "quote" && doc.terms === QUOTE_TERMS && isBuiltIn(doc, "terms")) return inheritText({ ...next, terms: profile.terms }, doc, profile);
   if (type === "quote" && doc.terms === profile.terms) return inheritText({ ...next, terms: QUOTE_TERMS }, doc);
   return next;
@@ -127,6 +125,19 @@ export function withCurrency(doc: InvoiceDocument, currency: CurrencySettings): 
     shipping: move(doc.shipping),
     amountPaid: move(doc.amountPaid),
   };
+}
+
+/**
+ * Another language for the document. It brings its own way of writing amounts, unless somebody has chosen another one
+ * by hand. `app` is the language of the app, for a document without one of its own.
+ */
+export function withLanguage(doc: InvoiceDocument, language: string, app: string): InvoiceDocument {
+  const { currency } = doc;
+  const usual = [currencySettingsFor(currency.code), currencyStyle(currency.code, doc.language || app)];
+  const next = { ...doc, language };
+  if (!usual.some((style) => style.symbolPosition === currency.symbolPosition && style.numberFormat === currency.numberFormat)) return next;
+  const { symbolPosition, numberFormat } = currencyStyle(currency.code, language || app);
+  return withCurrency(next, { ...currency, symbolPosition, numberFormat });
 }
 
 /** Sets the status. The day of payment is kept as long as the document counts as paid. */

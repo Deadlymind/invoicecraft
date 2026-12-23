@@ -110,6 +110,7 @@ function TableHead({ view, cols }: { view: DocView; cols: Columns }) {
   );
 }
 
+/** The table and the sums below it, which never start a page without at least one line above them. */
 function Table({ view }: { view: DocView }) {
   const { template, columns, accent } = view;
   const ledger = template === "ledger";
@@ -119,40 +120,48 @@ function Table({ view }: { view: DocView }) {
   // What is left for the description, for texts that are drawn.
   const used = cols.qty + cols.unit + cols.price + cols.discount + cols.tax + cols.amount;
   const room = PAGE.width - 2 * MARGIN[template].x - used - 14;
+  const long = (item: DocView["items"][number]) => goesOn(`${item.description}\n${item.details}`, cols.size, room);
+  const rows = view.items.map((item, index) => (
+    <View
+      key={item.id}
+      wrap={long(item)}
+      style={{
+        flexDirection: across(view),
+        paddingVertical: ledger ? 0 : 8,
+        borderBottomWidth: 0.6,
+        borderBottomColor: ledger ? tint(accent, 0.2) : template === "classic" ? BORDER : HAIRLINE,
+        backgroundColor: template === "modern" && index % 2 ? "#fafafa" : undefined,
+      }}
+    >
+      <View style={[cell(view, undefined, "start"), ledger ? { paddingVertical: 7 } : {}]}>
+        <Text limit={room} style={{ fontWeight: 500, color: ink, textAlign: start(view) }}>
+          {item.description || " "}
+        </Text>
+        {item.details ? (
+          <Text limit={room} style={{ color: MUTED, fontSize: 8, marginTop: 1.5, textAlign: start(view) }}>
+            {item.details}
+          </Text>
+        ) : null}
+      </View>
+      <Text style={[cell(view, cols.qty), ruled(view), figure]}>{item.quantity}</Text>
+      {columns.unit && <Text style={[cell(view, cols.unit, "start"), ruled(view), figure, { color: MUTED }]}>{item.unit}</Text>}
+      <Text style={[cell(view, cols.price), ruled(view), figure]}>{ledger ? item.plainPrice : item.unitPrice}</Text>
+      {columns.discount && <Text style={[cell(view, cols.discount), ruled(view), figure]}>{item.discount}</Text>}
+      {columns.tax && <Text style={[cell(view, cols.tax), ruled(view), figure]}>{item.tax}</Text>}
+      <Text style={[cell(view, cols.amount), ruled(view, true), figure, { fontWeight: 500, color: ink }]}>{ledger ? item.plainAmount : item.amount}</Text>
+    </View>
+  ));
+  const last = view.items.at(-1);
+  const together = last !== undefined && !long(last);
   return (
     <View style={{ marginTop: view.subject ? 12 : 22 }}>
       <TableHead view={view} cols={cols} />
-      {view.items.map((item, index) => (
-        <View
-          key={item.id}
-          wrap={goesOn(`${item.description}\n${item.details}`, cols.size, room)}
-          style={{
-            flexDirection: across(view),
-            paddingVertical: ledger ? 0 : 8,
-            borderBottomWidth: 0.6,
-            borderBottomColor: ledger ? tint(accent, 0.2) : template === "classic" ? BORDER : HAIRLINE,
-            backgroundColor: template === "modern" && index % 2 ? "#fafafa" : undefined,
-          }}
-        >
-          <View style={[cell(view, undefined, "start"), ledger ? { paddingVertical: 7 } : {}]}>
-            <Text limit={room} style={{ fontWeight: 500, color: ink, textAlign: start(view) }}>
-              {item.description || " "}
-            </Text>
-            {item.details ? (
-              <Text limit={room} style={{ color: MUTED, fontSize: 8, marginTop: 1.5, textAlign: start(view) }}>
-                {item.details}
-              </Text>
-            ) : null}
-          </View>
-          <Text style={[cell(view, cols.qty), ruled(view), figure]}>{item.quantity}</Text>
-          {columns.unit && <Text style={[cell(view, cols.unit, "start"), ruled(view), figure, { color: MUTED }]}>{item.unit}</Text>}
-          <Text style={[cell(view, cols.price), ruled(view), figure]}>{ledger ? item.plainPrice : item.unitPrice}</Text>
-          {columns.discount && <Text style={[cell(view, cols.discount), ruled(view), figure]}>{item.discount}</Text>}
-          {columns.tax && <Text style={[cell(view, cols.tax), ruled(view), figure]}>{item.tax}</Text>}
-          <Text style={[cell(view, cols.amount), ruled(view, true), figure, { fontWeight: 500, color: ink }]}>{ledger ? item.plainAmount : item.amount}</Text>
-        </View>
-      ))}
+      {together ? rows.slice(0, -1) : rows}
       {view.items.length === 0 && <Text style={{ paddingVertical: 14, paddingHorizontal: 6, color: MUTED, textAlign: start(view) }}>{view.copy.empty}</Text>}
+      <View wrap={false}>
+        {together && rows.at(-1)}
+        <Summary view={view} />
+      </View>
     </View>
   );
 }
@@ -250,13 +259,20 @@ function Summary({ view }: { view: DocView }) {
   const cols = columnsOf(view);
   const width = sumsWidth(view.template, cols);
   return (
-    <View wrap={false} style={{ flexDirection: across(view), justifyContent: "flex-end", minHeight: view.stamp ? STAMP + 14 : undefined, marginTop: ledger ? 0 : 14 }}>
+    <View style={{ flexDirection: across(view), justifyContent: "flex-end", minHeight: view.stamp ? STAMP + 14 : undefined, marginTop: ledger ? 0 : 14 }}>
       {view.stamp && (
         <View style={{ position: "absolute", top: 8, ...(view.rtl ? { right: 46 } : { left: 46 }) }}>
           <Stamp stamp={view.stamp} accent={view.accent} />
         </View>
       )}
-      <View style={{ width }}>{ledger ? <LedgerTotals view={view} cols={cols} width={width} /> : <OtherTotals view={view} cols={cols} width={width} />}</View>
+      <View style={{ width }}>
+        {ledger ? <LedgerTotals view={view} cols={cols} width={width} /> : <OtherTotals view={view} cols={cols} width={width} />}
+        {view.reasons.map((reason) => (
+          <Text key={reason} limit={width - 12} style={{ fontSize: 8, color: MUTED, paddingTop: 5, paddingHorizontal: 6, textAlign: start(view) }}>
+            {reason}
+          </Text>
+        ))}
+      </View>
     </View>
   );
 }
@@ -620,7 +636,6 @@ export function DocumentPdf({ view, logo }: HeadProps) {
           </Text>
         ) : null}
         <Table view={view} />
-        <Summary view={view} />
         <Footnotes view={view} />
       </SheetPage>
     </Document>

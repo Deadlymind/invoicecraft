@@ -19,8 +19,9 @@ export function Year({ built }: { built: string }) {
   const today = useToday(built);
   const words = useWords("");
   const [paid, setPaid] = useState<ReadonlySet<string>>(new Set());
-  const year = useMemo(() => sampleYear(today, words.lang).map((doc) => localizedDocument(doc, words)), [today, words]);
-  const entries = useMemo(() => year.map((doc) => readEntry(paid.has(doc.id) ? withStatus(doc, "paid", today) : doc, today)), [year, today, paid]);
+  const [year, setYear] = useState("");
+  const documents = useMemo(() => sampleYear(today, words.lang).map((doc) => localizedDocument(doc, words)), [today, words]);
+  const entries = useMemo(() => documents.map((doc) => readEntry(paid.has(doc.id) ? withStatus(doc, "paid", today) : doc, today)), [documents, today, paid]);
   const due = entries.filter(out);
   const pay = (entry: Entry) => {
     const { id } = entry.doc;
@@ -35,7 +36,7 @@ export function Year({ built }: { built: string }) {
           <p className="lead">Every invoice you write goes into the ledger. It knows what came in, what is still out and who is late. Mark one below as paid and watch the sums.</p>
         </div>
         <div className="ledger-sheet">
-          <Overview entries={entries} today={today} />
+          <Overview entries={entries} today={today} year={year} onYear={setYear} />
           <div className="ledger-list">
             {due.length ? (
               <Rows entries={due} today={today} example onPaid={pay} />

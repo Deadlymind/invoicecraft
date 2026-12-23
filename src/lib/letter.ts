@@ -41,32 +41,38 @@ export function reminderLetter(doc: InvoiceDocument, { tone, today, payBy, words
   const date = (iso: string) => formatDate(iso, doc.options.dateFormat, lang);
   const amount = formatMoney(computeTotals(doc).balanceDue, doc.currency);
   const late = Math.max(0, daysBetween(doc.dueDate, today) ?? 0);
+  // Without a day it was due on, no letter may speak of one.
+  const wasDue = late > 0;
   const values = { number: doc.number, date: date(doc.issueDate), due: date(doc.dueDate), amount, payBy: date(payBy) };
 
   const written: Record<Tone, { subject: string; paragraphs: string[] }> = {
     friendly: {
       subject: t("A reminder about invoice {number}", values),
       paragraphs: [
-        t("Invoice {number} of {date} was due on {due}, and we have not seen the payment of {amount} yet. It may simply have slipped through.", values),
+        wasDue
+          ? t("Invoice {number} of {date} was due on {due}, and we have not seen the payment of {amount} yet. It may simply have slipped through.", values)
+          : t("We have not seen the payment of {amount} for invoice {number} of {date} yet. It may simply have slipped through.", values),
         t("If the money is already on its way, thank you, and please ignore this letter. If not, we would be glad to receive it by {payBy}.", values),
       ],
     },
     firm: {
       subject: t("Second reminder: invoice {number}", values),
       paragraphs: [
-        plural(
-          late,
-          "Invoice {number} of {date} for {amount} was due on {due}. It is now {count} day late, and we have not heard from you.",
-          "Invoice {number} of {date} for {amount} was due on {due}. It is now {count} days late, and we have not heard from you.",
-          values,
-        ),
+        wasDue
+          ? plural(
+              late,
+              "Invoice {number} of {date} for {amount} was due on {due}. It is now {count} day late, and we have not heard from you.",
+              "Invoice {number} of {date} for {amount} was due on {due}. It is now {count} days late, and we have not heard from you.",
+              values,
+            )
+          : t("Invoice {number} of {date} for {amount} is still open, and we have not heard from you.", values),
         t("Please pay by {payBy}. If something on the invoice is not right, tell us and we will put it in order.", values),
       ],
     },
     final: {
       subject: t("Final reminder: invoice {number}", values),
       paragraphs: [
-        t("Invoice {number} of {date} was due on {due}. The amount of {amount} is still open.", values),
+        wasDue ? t("Invoice {number} of {date} was due on {due}. The amount of {amount} is still open.", values) : t("The amount of {amount} for invoice {number} of {date} is still open.", values),
         t("This is our last reminder. Please pay the full amount by {payBy}. After that day we will have to take further steps to collect it.", values),
       ],
     },

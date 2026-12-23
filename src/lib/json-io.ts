@@ -1,9 +1,10 @@
 import { t } from "@/i18n";
-import { localizedDocument } from "./builtins";
+import { localizedDocument, localizedProfile } from "./builtins";
 import { todayIso } from "./dates";
 import { docTypeLabel, normalizeDocument, normalizeProfile } from "./defaults";
+import { isObject } from "./shelf";
 import type { InvoiceDocument, Profile } from "./types";
-import { appWords } from "./words";
+import { appWords, loadWords } from "./words";
 
 const EXPORT_FORMAT = "invoicecraft";
 
@@ -16,16 +17,18 @@ export interface ExportFile {
   profile?: Profile;
 }
 
-export function buildExport(documents: InvoiceDocument[], profile?: Profile | null): ExportFile {
-  // Snapshot the wording visible at export time. Imported text belongs to
-  // the customer, so reopening a backup cannot silently change the terms.
-  const words = appWords();
+/**
+ * Every document says in the file what it says on paper, in its own language: imported text belongs to the customer,
+ * so opening a backup never changes the terms. Without a connection it may have to be the language of the app.
+ */
+export async function buildExport(documents: readonly InvoiceDocument[], profile?: Profile | null): Promise<ExportFile> {
+  const written = documents.map(async (doc) => localizedDocument(doc, await loadWords(doc.language).catch(() => appWords())));
   return {
     format: EXPORT_FORMAT,
     version: 1,
     exportedAt: new Date().toISOString(),
-    documents: documents.map((doc) => localizedDocument(doc, words)),
-    ...(profile ? { profile } : {}),
+    documents: await Promise.all(written),
+    ...(profile ? { profile: localizedProfile(profile, appWords()) } : {}),
   };
 }
 
@@ -40,6 +43,9 @@ export interface ImportFile {
   profile: Profile | null;
   skipped: number;
 }
+
+/** Every version of InvoiceCraft wrote these parts. A price list with an "items" of its own is something else. */
+const isOurs = (value: unknown): boolean => isObject(value) && Array.isArray(value.items) && isObject(value.business);
 
 /**
  * Accepts an InvoiceCraft export, a bare array of documents, or a single document.
@@ -58,7 +64,7 @@ export function parseImport(text: string): ImportFile {
   const documents: InvoiceDocument[] = [];
   let skipped = 0;
   for (const c of candidates) {
-    const doc = normalizeDocument(c);
+    const doc = isOurs(c) ? normalizeDocument(c) : null;
     if (doc) documents.push(doc);
     else skipped++;
   }

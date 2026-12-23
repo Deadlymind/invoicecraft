@@ -7,7 +7,7 @@ import { todayIso } from "@/lib/dates";
 import { nextDocumentNumber } from "@/lib/defaults";
 import { newId } from "@/lib/ids";
 import { sampleDocument, sampleYear } from "@/lib/sample";
-import { documentsAreStored, getDocument, getDocuments, lastDocument, newDocument } from "@/lib/store";
+import { getDocument, isStored, lastDocument, newDocument, numbersInUse } from "@/lib/store";
 import type { InvoiceDocument } from "@/lib/types";
 import { useLocale } from "@/use-locale";
 import { Editor, type Extra } from "./Editor";
@@ -21,16 +21,16 @@ interface Opened {
 /** The example gets an id of its own, and a number that fits the visitor's documents, so that it can become a real one. */
 function openExample(lang: string): Opened {
   const doc = sampleDocument(todayIso(), lang);
-  const mine = getDocuments();
+  const numbers = numbersInUse();
   const now = new Date().toISOString();
-  return { doc: { ...doc, id: newId(), status: "draft", number: mine.length ? nextDocumentNumber(doc.type, mine) : doc.number, createdAt: now, updatedAt: now }, stored: false, example: true };
+  return { doc: { ...doc, id: newId(), status: "draft", number: numbers.length ? nextDocumentNumber(doc.type, numbers, doc.issueDate) : doc.number, createdAt: now, updatedAt: now }, stored: false, example: true };
 }
 
 /** What the address asks for. Without a wish it is the document somebody worked on last, or an example. */
 function openDocument(id: string | null, kind: string | null, sample: string | null, lang: string): Opened | null {
   if (id) {
     const doc = getDocument(id);
-    return doc ? { doc, stored: documentsAreStored(), example: false } : null;
+    return doc ? { doc, stored: isStored(doc.id), example: false } : null;
   }
   if (sample) {
     const doc = sampleYear(todayIso(), lang).find((entry) => entry.id === sample);
@@ -38,7 +38,7 @@ function openDocument(id: string | null, kind: string | null, sample: string | n
   }
   if (kind === "invoice" || kind === "quote" || kind === "proforma") return { doc: newDocument(kind), stored: false, example: false };
   const last = kind ? undefined : lastDocument();
-  return last ? { doc: last, stored: documentsAreStored(), example: false } : openExample(lang);
+  return last ? { doc: last, stored: isStored(last.id), example: false } : openExample(lang);
 }
 
 const EXTRAS: readonly Extra[] = ["formats", "reminder", "e-invoice"];

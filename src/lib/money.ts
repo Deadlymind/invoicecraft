@@ -1,5 +1,6 @@
 import Decimal from "decimal.js";
-import type { CurrencySettings, InvoiceDocument, NumberFormat } from "./types";
+import { toLatin } from "./digits";
+import type { CurrencySettings, DocumentStatus, InvoiceDocument, NumberFormat } from "./types";
 
 /**
  * All money math runs on arbitrary-precision decimals (never JS floats).
@@ -11,36 +12,53 @@ const D = Decimal.clone({ precision: 40, rounding: Decimal.ROUND_HALF_UP });
 export type Dec = InstanceType<typeof D>;
 
 export const ZERO = new D(0);
+/** A number that is written with a point and no other marks. */
+export const exactly = (text: string): Dec => new D(text);
 
-// Zero of every digit row people type on their own keyboards: Arabic, Persian and Urdu, Hindi, Bengali, full width.
-const ZEROS = [0x0660, 0x06f0, 0x0966, 0x09e6, 0xff10];
+/** What people write around a number goes, and what other keyboards write becomes what is read here. */
+function bare(input: string): string {
+  return (
+    toLatin(input)
+      .replace(/\u060c/g, ",") // Arabic comma
+      .replace(/[\u2212\u2013]/g, "-")
+      .trim()
+      // A currency sign or code around the amount, or a percent sign after it, comes along when pasting.
+      .replace(/^[A-Z]{3}\s*(?=[-+\d.,])|(?<=\d)\s*[A-Z]{3}$/g, "")
+      .replace(/[\p{Sc}%\u066a]/gu, "")
+      .trim()
+      .replace(/^([-+])\s+/, "$1")
+  );
+}
 
-/** Brings digits, signs and marks of other keyboards to the ones JavaScript reads. */
-function plainDigits(input: string): string {
-  return input
-    .replace(/[\u0660-\u0669\u06f0-\u06f9\u0966-\u096f\u09e6-\u09ef\uff10-\uff19]/g, (digit) => {
-      const code = digit.charCodeAt(0);
-      const zero = ZEROS.find((start) => code >= start && code <= start + 9) ?? code;
-      return String(code - zero);
-    })
-    .replace(/\u066b/g, ".") // Arabic decimal mark
-    .replace(/\u066c/g, "") // Arabic thousands mark
-    .replace(/[\u2212\u2013]/g, "-");
+/** The ways to write a number that leave no doubt: 1234,5 and 1 234,50 and 1’234.50, 1.234,50, 1,234.50 and 12,34,567.00. */
+const REGULAR = [
+  /^[-+]?(\d+[.,]?\d*|[.,]\d+)$/,
+  /^[-+]?\d{1,3}([\s'\u2019]\d{3})+([.,]\d*)?$/,
+  /^[-+]?\d{1,3}(\.\d{3})+(,\d*)?$/,
+  /^[-+]?\d{1,3}(,\d{3})+(\.\d*)?$/,
+  /^[-+]?\d{1,2}(,\d{2})+,\d{3}(\.\d*)?$/,
+];
+
+export interface ReadNumber {
+  value: Dec;
+  /** False when a mark stands where none belongs, as in "1,234,56". It still counts, as 123456, but somebody should look. */
+  clear: boolean;
 }
 
 /**
- * Parses what people type or paste: "1,234.5", "1.234,5", "12,5", "  7 ", "1’234.50", "€ 40", "19 %".
+ * Reads what people type or paste: "1,234.5", "1.234,5", "12,5", "  7 ", "1’234.50", "€ 40", "19 %".
  * Null means it cannot be read as a number.
  */
-export function parseDecimal(input: string | number | null | undefined, format?: NumberFormat): Dec | null {
+export function readDecimal(input: string | number | null | undefined, format?: NumberFormat): ReadNumber | null {
   if (input === null || input === undefined) return null;
-  let s = plainDigits(String(input))
-    .trim()
-    // A currency sign or code around the amount, or a percent sign after it, comes along when pasting.
-    .replace(/^[A-Z]{3}\s*(?=[-+\d.,])|(?<=\d)\s*[A-Z]{3}$/g, "")
-    .replace(/[\p{Sc}%]/gu, "")
-    .replace(/[\s'\u2019]/g, "");
-  if (s === "") return null;
+  let text = bare(String(input));
+  if (text === "") return null;
+  // An Arabic keyboard has marks of its own, and they say which one is which.
+  if (/[\u066b\u066c]/.test(text)) {
+    text = text.replace(/[.,\u066c]/g, ",").replace(/\u066b/g, ".");
+    format = "comma-dot";
+  }
+  let s = text.replace(/[\s'\u2019]/g, "");
   const hasComma = s.includes(",");
   const hasDot = s.includes(".");
   // With the document's number format known, "1,200" in a 1,234.56 document (or "1.200" in a 1.234,56 one)
@@ -60,12 +78,10 @@ export function parseDecimal(input: string | number | null | undefined, format?:
     if (parts.length > 2 || (format === "dot-comma" && grouped(parts[0], parts[1]))) s = parts.join("");
   }
   if (!/^[-+]?(\d+\.?\d*|\.\d+)$/.test(s)) return null;
-  try {
-    return new D(s);
-  } catch {
-    return null;
-  }
+  return { value: new D(s), clear: REGULAR.some((writing) => writing.test(text)) };
 }
+
+export const parseDecimal = (input: string | number | null | undefined, format?: NumberFormat): Dec | null => readDecimal(input, format)?.value ?? null;
 
 const decimalMark = (format: NumberFormat): string => (format === "dot-comma" || format === "space-comma" ? "," : ".");
 
@@ -79,6 +95,9 @@ export function reformatAmount(input: string, from: NumberFormat, to: NumberForm
   return (/^\d+\.\d+$/.test(digits) && v.equals(digits) ? digits : v.toFixed()).replace(".", decimalMark(to));
 }
 
+/** A number the way somebody would type it into a document of this format. */
+export const typedDecimal = (value: Dec, format: NumberFormat): string => value.toFixed().replace(".", decimalMark(format));
+
 /**
  * One more or one less of a typed number. Counting down stops at zero, but a credit that starts below it goes on.
  * Without a format, for percentages, the decimal mark stays the one that was typed.
@@ -90,9 +109,9 @@ export function countOn(input: string, by: number, format?: NumberFormat): strin
   return (next.isNegative() && !from.isNegative() ? ZERO : next).toFixed().replace(".", mark);
 }
 
-/** Nothing at all is fine: an empty field counts as zero. Letters are not. */
+/** Nothing at all is fine: an empty field counts as zero. Letters are not, and neither are marks that leave a doubt. */
 export function isValidDecimal(input: string, format?: NumberFormat): boolean {
-  return input.trim() === "" || parseDecimal(input, format) !== null;
+  return input.trim() === "" || readDecimal(input, format)?.clear === true;
 }
 
 function num(input: string | null | undefined, format?: NumberFormat): Dec {
@@ -122,8 +141,17 @@ export interface TaxLine {
   id: string;
   name: string;
   rate: Dec;
+  /** What it was charged on: the shares of all lines with this tax. */
   base: Dec;
   amount: Dec;
+}
+
+/** Lines that are taxed alike. */
+export interface Share {
+  taxIds: string[];
+  net: Dec;
+  /** After the document discount. All shares together are the taxable amount, to the cent. */
+  base: Dec;
 }
 
 export interface Totals {
@@ -135,12 +163,32 @@ export interface Totals {
   subtotal: Dec;
   documentDiscount: Dec;
   taxableAmount: Dec;
+  shares: Share[];
   taxes: TaxLine[];
   taxTotal: Dec;
   shipping: Dec;
   total: Dec;
   amountPaid: Dec;
   balanceDue: Dec;
+}
+
+const sum = (values: readonly Dec[]): Dec => values.reduce((a, b) => a.plus(b), ZERO);
+
+/**
+ * Spreads the document discount over the shares. Each is rounded, so together they can be a cent off. That cent goes
+ * where no tax is charged on it, or to the largest share whose tax stays the same.
+ */
+function discounted(shares: Share[], taxable: Dec, factor: Dec, cent: Dec, fits: (shares: Share[]) => boolean): Share[] {
+  let next = shares.map((share) => ({ ...share, base: roundTo(share.net.times(factor), cent.decimalPlaces()) }));
+  const order = shares.map((_, i) => i).sort((a, b) => Number(shares[a].taxIds.length > 0) - Number(shares[b].taxIds.length > 0) || shares[b].net.abs().comparedTo(shares[a].net.abs()));
+  for (let i = 0; i < shares.length; i += 1) {
+    const rest = taxable.minus(sum(next.map(({ base }) => base)));
+    if (rest.isZero()) break;
+    const step = rest.isNegative() ? cent.negated() : cent;
+    const tries = order.map((at) => next.map((share, j) => (j === at ? { ...share, base: share.base.plus(step) } : share)));
+    next = tries.find(fits) ?? tries[0];
+  }
+  return next;
 }
 
 function clampPercent(p: Dec): Dec {
@@ -150,7 +198,7 @@ function clampPercent(p: Dec): Dec {
 }
 
 export function computeTotals(
-  doc: Pick<InvoiceDocument, "items" | "taxes" | "discount" | "shipping" | "amountPaid" | "currency">,
+  doc: Pick<InvoiceDocument, "items" | "taxes" | "discount" | "shipping" | "amountPaid" | "currency"> & { status?: DocumentStatus },
 ): Totals {
   const dp = clampDecimals(doc.currency.decimals);
   // Amounts and quantities are read in the document's number format; percentages are not (7,125% is 7.125%).
@@ -173,7 +221,6 @@ export function computeTotals(
     };
   });
 
-  const sum = (values: Dec[]) => values.reduce((a, b) => a.plus(b), ZERO);
   const grossTotal = sum(lines.map((l) => l.gross));
   const lineDiscountTotal = sum(lines.map((l) => l.discountAmount));
   const subtotal = sum(lines.map((l) => l.net));
@@ -200,11 +247,25 @@ export function computeTotals(
     const amount = roundTo(base.times(rate).dividedBy(100), dp);
     return { id: tax.id, name: tax.name, rate, base, amount };
   });
-  const usedTaxes = taxes.filter((t) => !t.base.isZero());
+
+  // Two rates are printed with what they were charged on, and those amounts have to add up, too.
+  const alike = new Map<string, Share>();
+  doc.items.forEach((item, i) => {
+    const taxIds = doc.taxes.filter(({ id }) => item.taxIds.includes(id)).map(({ id }) => id);
+    const key = JSON.stringify(taxIds);
+    alike.set(key, { taxIds, net: (alike.get(key)?.net ?? ZERO).plus(lines[i].net), base: ZERO });
+  });
+  const baseOf = (id: string, among: readonly Share[]) => sum(among.filter(({ taxIds }) => taxIds.includes(id)).map(({ base }) => base));
+  const fits = (among: readonly Share[]) => taxes.every(({ id, rate, amount }) => roundTo(baseOf(id, among).times(rate).dividedBy(100), dp).equals(amount));
+  const shares = discounted([...alike.values()], taxableAmount, discountFactor, new D(10).pow(-dp), fits);
+  const usedTaxes = taxes.filter((t) => !t.base.isZero()).map((tax) => ({ ...tax, base: baseOf(tax.id, shares) }));
   const taxTotal = sum(usedTaxes.map((t) => t.amount));
   const shipping = roundTo(num(doc.shipping, nf), dp);
   const total = taxableAmount.plus(taxTotal).plus(shipping);
-  const amountPaid = roundTo(num(doc.amountPaid, nf), dp);
+  const typed = roundTo(num(doc.amountPaid, nf), dp);
+  // "Paid" means that all of it came in, unless more did. A credit note is settled once it has been paid out.
+  const short = total.isNegative() ? typed.greaterThan(total) : typed.lessThan(total);
+  const amountPaid = doc.status === "paid" && short ? total : typed;
 
   return {
     lines,
@@ -213,6 +274,7 @@ export function computeTotals(
     subtotal,
     documentDiscount,
     taxableAmount,
+    shares,
     taxes: usedTaxes,
     taxTotal,
     shipping,
@@ -256,6 +318,9 @@ export function formatNumber(
   return negative && /[1-9]/.test(out) ? `-${out}` : out;
 }
 
+/** Nobody types more digits behind the mark than this. */
+const MOST_DECIMALS = 10;
+
 /** The sign keeps its distance with a space that never breaks across two lines. */
 const GAP = "\u00a0";
 
@@ -277,9 +342,12 @@ export function formatMoney(value: Dec, currency: CurrencySettings, { showSymbol
 /** Unit prices keep extra precision if the user typed it (e.g. 0.125 per unit). */
 export function formatUnitPrice(value: Dec, currency: CurrencySettings, { showSymbol = true } = {}): string {
   const dp = clampDecimals(currency.decimals);
-  return amountText(value, currency, dp, Math.max(dp, Math.min(6, value.decimalPlaces())), showSymbol);
+  return amountText(value, currency, dp, Math.max(dp, Math.min(MOST_DECIMALS, value.decimalPlaces())), showSymbol);
 }
 
-export function formatPercent(value: Dec, format: NumberFormat): string {
-  return `${formatNumber(value, format, { minDecimals: 0, maxDecimals: 3 })}%`;
-}
+/** Quantities and percentages are shown the way they count, so nobody wonders why the line comes to something else. */
+export const formatQuantity = (value: Dec, format: NumberFormat): string => formatNumber(value, format, { maxDecimals: MOST_DECIMALS });
+
+/** Most languages write 23%, some 23 %, and Turkish %23. */
+const PERCENT: Readonly<Record<string, string>> = { de: `#${GAP}%`, es: `#${GAP}%`, fr: `#${GAP}%`, ru: `#${GAP}%`, tr: "%#" };
+export const formatPercent = (value: Dec, format: NumberFormat, lang = "en"): string => (PERCENT[lang] ?? "#%").replace("#", formatQuantity(value, format));

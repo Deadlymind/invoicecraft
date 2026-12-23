@@ -2,9 +2,10 @@ import { localizedDocument } from "./builtins";
 import { formatDate } from "./dates";
 import { STATUSES, docTypeLabel, typeLabels } from "./defaults";
 import { checkIban, spacedIban } from "./iban";
-import { type Dec, ZERO, computeTotals, formatMoney, formatNumber, formatPercent, formatUnitPrice, parseDecimal } from "./money";
+import { computeTotals, type Dec, formatMoney, formatPercent, formatQuantity, formatUnitPrice, parseDecimal, ZERO } from "./money";
 import { paymentCode } from "./payment-code";
 import { qrMatrix, qrPath } from "./qr";
+import { reasonOf } from "./tax";
 import type { DocumentStatus, InvoiceDocument, Party, TemplateId } from "./types";
 import { appWords, isRtl, type Words } from "./words";
 
@@ -56,6 +57,8 @@ export interface DocView {
     plainAmount: string;
   }[];
   summary: { key: string; label: string; value: string; plain: string; kind: SummaryKind }[];
+  /** Why no tax is charged, a sentence for each reason. */
+  reasons: string[];
   total: string;
   balanceDue: string;
   showBalance: boolean;
@@ -106,22 +109,23 @@ export function buildDocView(original: InvoiceDocument, words: Words = appWords(
   const showUnit = doc.options.showUnitColumn && doc.items.some((it) => it.unit.trim() !== "");
 
   const plain = (value: Dec) => formatMoney(value, cur, { showSymbol: false });
+  const percent = (value: Dec) => formatPercent(value, fmt, lang);
   const items = doc.items.map((it, i) => {
     const line = t.lines[i];
     const rates = it.taxIds
       .map((id) => taxById.get(id))
       .filter((x): x is NonNullable<typeof x> => Boolean(x))
-      .map((tx) => formatPercent(parseDecimal(tx.rate) ?? ZERO, fmt));
+      .map((tx) => percent(parseDecimal(tx.rate) ?? ZERO));
     return {
       id: it.id,
       description: it.description,
       details: it.details,
-      quantity: formatNumber(line.quantity, fmt, { maxDecimals: 4 }),
+      quantity: formatQuantity(line.quantity, fmt),
       unit: it.unit,
       unitPrice: formatUnitPrice(line.unitPrice, cur),
       plainPrice: formatUnitPrice(line.unitPrice, cur, { showSymbol: false }),
       plainAmount: plain(line.net),
-      discount: line.discountPercent.isZero() ? "" : formatPercent(line.discountPercent, fmt),
+      discount: line.discountPercent.isZero() ? "" : percent(line.discountPercent),
       tax: rates.join(", "),
       amount: formatMoney(line.net, cur),
     };
@@ -132,17 +136,21 @@ export function buildDocView(original: InvoiceDocument, words: Words = appWords(
   sum("subtotal", "subtotal", tr("Subtotal"), t.subtotal);
   if (!t.documentDiscount.isZero()) {
     const v = parseDecimal(doc.discount.value);
-    const pct = doc.discount.type === "percent" && v ? ` (${formatPercent(v, fmt)})` : "";
+    const pct = doc.discount.type === "percent" && v ? ` (${percent(v)})` : "";
     sum("discount", "discount", `${tr("Discount")}${pct}`, t.documentDiscount.negated());
   }
   for (const tx of t.taxes) {
-    const name = tx.name.trim() || tr("Tax");
-    sum(`tax-${tx.id}`, "tax", `${name} ${formatPercent(tx.rate, fmt)}`, tx.amount);
+    const tax = `${tx.name.trim() || tr("Tax")} ${percent(tx.rate)}`;
+    // What it was charged on is worth saying unless it is simply the subtotal above.
+    const label = t.taxes.length > 1 || !tx.base.equals(t.subtotal) ? tr("{tax} on {amount}", { tax, amount: formatMoney(tx.base, cur) }) : tax;
+    sum(`tax-${tx.id}`, "tax", label, tx.amount);
   }
+  const reasons = new Set(t.taxes.map((tx) => reasonOf(taxById.get(tx.id) ?? {}, tx.rate)?.sentence).filter((text) => text !== undefined));
   if (!t.shipping.isZero()) sum("shipping", "shipping", tr("Shipping & fees"), t.shipping);
   sum("total", "total", labels.total, t.total);
 
-  const showBalance = doc.type !== "quote" && !t.amountPaid.isZero();
+  // Nobody owes anything on a cancelled one, so it says no more than what it came to.
+  const showBalance = doc.type !== "quote" && doc.status !== "cancelled" && !t.amountPaid.isZero();
   if (showBalance) {
     sum("paid", "paid", tr("Amount paid"), t.amountPaid.negated());
     sum("balance", "balance", labels.balance, t.balanceDue);
@@ -185,6 +193,7 @@ export function buildDocView(original: InvoiceDocument, words: Words = appWords(
     columns: { unit: showUnit, discount: showDiscount, tax: showTaxColumn },
     items,
     summary,
+    reasons: [...reasons].map((text) => tr(text)),
     total: formatMoney(t.total, cur),
     balanceDue: formatMoney(showBalance ? t.balanceDue : t.total, cur),
     showBalance,
@@ -263,11 +272,12 @@ export function webAddress(typed: string): string {
   }
 }
 
-/** "Invoice-INV-0042-Hotel-Halfpast", in the language of the document. */
+/** "Invoice-INV-0042-Hotel-Halfpast", in the language of the document. F-12/2026 becomes F-12-2026. */
 export function documentFileName(doc: InvoiceDocument, words: Words = appWords()): string {
   return [words.t(docTypeLabel(doc.type)), doc.number, doc.client.name]
     .join(" ")
-    .replace(/[\\/:*?"<>|]+/g, "")
-    .trim()
-    .replace(/\s+/g, "-");
+    .replace(/[\\/:|]+/g, "-")
+    .replace(/[*?"<>]+/g, "")
+    .replace(/[\s-]*\s[\s-]*|-{2,}/g, "-")
+    .replace(/^-|-$/g, "");
 }

@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { isBuiltIn } from "./builtins";
 import { currencySettingsFor } from "./currencies";
 import { createDocument, defaultProfile, QUOTE_TERMS } from "./defaults";
-import { copyDocument, repeatDocument, switchType, withCurrency, withStatus } from "./documents";
+import { copyDocument, repeatDocument, switchType, withCurrency, withLanguage, withStatus } from "./documents";
 import { computeTotals, formatMoney } from "./money";
 import { openInvoice, sampleDocument, sampleYear } from "./sample";
 import type { InvoiceDocument } from "./types";
@@ -26,6 +26,9 @@ describe("a copy", () => {
 
 describe("an invoice made from a quotation", () => {
   const quote: InvoiceDocument = { ...createDocument("quote", profile, []), title: "Estimate", number: "QUO-0007", issueDate: "2026-11-01", dueDate: "2026-12-01" };
+  test("keeps the order number of the client", () => {
+    expect(copyDocument({ ...quote, reference: " PO-4711 " }, { type: "invoice", number: "INV-0001", today: "2026-12-22", profile }).reference).toBe("PO-4711, QUO-0007");
+  });
   const invoice = copyDocument(quote, { type: "invoice", number: "INV-0001", today: "2026-12-22", profile });
   test("refers to the quotation and is due in two weeks", () => {
     expect(invoice).toMatchObject({ type: "invoice", title: "", reference: "QUO-0007", issueDate: "2026-12-22", dueDate: "2027-01-05" });
@@ -52,12 +55,17 @@ test("what came in on a proforma counts for the invoice made from it, but not fo
 describe("the same again next month", () => {
   test("moves both dates and the month in the texts", () => {
     const rent: InvoiceDocument = { ...paid, issueDate: "2026-12-31", dueDate: "2027-01-14", subject: "Rent for December 2026", items: [{ ...paid.items[0], description: "Rent 12/2026", details: "Dec 2026, December 20266, 112/2026" }] };
-    const next = repeatDocument(rent, "INV-0043", "en");
+    const { copy: next, moved } = repeatDocument(rent, "INV-0043", "en");
+    expect(moved).toBe(true);
     expect(next).toMatchObject({ number: "INV-0043", status: "draft", issueDate: "2027-01-31", dueDate: "2027-02-14", subject: "Rent for January 2027", amountPaid: "", reminders: [] });
     expect(next.items[0]).toMatchObject({ description: "Rent 01/2027", details: "Jan 2027, December 20266, 112/2026" });
   });
   test("in the language of the document too", () => {
-    expect(repeatDocument({ ...paid, issueDate: "2026-02-28", subject: "Miete Februar 2026" }, "7", "de").subject).toBe("Miete März 2026");
+    expect(repeatDocument({ ...paid, issueDate: "2026-02-28", subject: "Miete Februar 2026" }, "7", "de").copy.subject).toBe("Miete März 2026");
+  });
+  test("says when nothing in the texts has moved", () => {
+    const { copy, moved } = repeatDocument({ ...paid, issueDate: "2026-02-28", subject: "Order of 2025-11-30" }, "7", "en");
+    expect([copy.subject, moved]).toEqual(["Order of 2025-11-30", false]);
   });
 });
 
@@ -67,6 +75,11 @@ describe("changing the kind before it goes out", () => {
     const quote = switchType(invoice, "quote", [invoice], profile);
     expect(quote).toMatchObject({ type: "quote", number: "QUO-0001", terms: QUOTE_TERMS });
     expect(switchType(quote, "invoice", [quote], profile)).toMatchObject({ type: "invoice", number: "INV-0001", terms: profile.terms, dueDate: invoice.dueDate });
+  });
+  test("counts on in the way the numbers are written, and an invoice is never accepted", () => {
+    const quote = { ...createDocument("quote", profile, []), number: "QUO-0001", status: "accepted" as const };
+    const own = [{ type: "invoice" as const, number: "2026-014", issueDate: "2026-12-01" }];
+    expect(switchType(quote, "invoice", own, profile)).toMatchObject({ number: "2026-015", status: "draft" });
   });
   test("leaves what somebody wrote", () => {
     const own = { ...invoice, number: "2026-15", terms: "Cash only", dueDate: "2027-06-01" };
@@ -81,6 +94,16 @@ test("another number format keeps every amount", () => {
   // "1.250" would be one thousand two hundred and fifty now.
   expect(german).toMatchObject({ shipping: "1250", discount: { value: "10,125" }, items: [{ quantity: "1,250", unitPrice: "1200" }] });
   expect(computeTotals(german).balanceDue.toFixed(2)).toBe(computeTotals(doc).balanceDue.toFixed(2));
+});
+
+test("another language writes the amounts its own way, unless somebody has chosen one", () => {
+  const doc: InvoiceDocument = { ...paid, currency: { ...currencySettingsFor("EUR"), numberFormat: "comma-dot", symbolPosition: "before" } };
+  const written = (one: InvoiceDocument) => formatMoney(computeTotals(one).total, one.currency);
+  const german = withLanguage(doc, "de", "en");
+  expect([written(doc), written(german), german.items[2].unitPrice]).toEqual(["€539.36", "539,36\u00a0€", "64,50"]);
+  expect(written(withLanguage(german, "", "en"))).toBe("€539.36");
+  const chosen = { ...doc, currency: { ...doc.currency, numberFormat: "apostrophe-dot" as const } };
+  expect(withLanguage(chosen, "de", "en")).toMatchObject({ language: "de", currency: { numberFormat: "apostrophe-dot", symbolPosition: "before" } });
 });
 
 test("the samples are written the way the reader's language does it, and add up to the same", () => {

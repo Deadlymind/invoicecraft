@@ -268,6 +268,11 @@ export function Summary({ view }: { view: DocView }) {
               </div>
             );
           })}
+        {view.reasons.map((reason) => (
+          <div key={reason} style={{ fontSize: pt(8), color: MUTED, padding: box(5, 6, 0) }}>
+            {reason}
+          </div>
+        ))}
       </Region>
     </div>
   );

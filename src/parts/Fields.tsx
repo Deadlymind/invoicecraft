@@ -2,7 +2,7 @@
 
 import { type ComponentProps, type ReactNode, useId } from "react";
 import { t } from "@/i18n";
-import { isValidDecimal } from "@/lib/money";
+import { formatQuantity, isValidDecimal, parseDecimal } from "@/lib/money";
 import type { NumberFormat } from "@/lib/types";
 
 interface FieldProps {
@@ -44,10 +44,16 @@ export function TextField({ label, hint, problem, full, value, onValue, ...input
   );
 }
 
-/** A number as people type it. Says so when it cannot be read, because it would count as zero. */
+/** Says when a number does not count as it may be meant: nothing for "ten", and 1234 for "1,23,4". */
+function doubtOf(typed: string, format?: NumberFormat): string | null {
+  if (isValidDecimal(typed, format)) return null;
+  const value = parseDecimal(typed, format);
+  return value ? t("This counts as {number}.", { number: formatQuantity(value, format ?? "comma-dot") }) : t("This is not a number.");
+}
+
+/** A number as people type it. */
 export function NumberField({ format, problem, ...field }: TextFieldProps & { format?: NumberFormat }) {
-  const unreadable = !isValidDecimal(field.value, format);
-  return <TextField inputMode="decimal" autoComplete="off" dir="ltr" placeholder="0" {...field} problem={unreadable ? t("This is not a number.") : problem} />;
+  return <TextField inputMode="decimal" autoComplete="off" dir="ltr" placeholder="0" {...field} problem={doubtOf(field.value, format) ?? problem} />;
 }
 
 type AreaFieldProps = FieldProps & Omit<ComponentProps<"textarea">, "onChange" | "value"> & { value: string; onValue: (value: string) => void };

@@ -3,7 +3,7 @@ export type DocumentStatus = "draft" | "sent" | "paid" | "accepted" | "cancelled
 export type TemplateId = "ledger" | "modern" | "classic" | "minimal";
 export type NumberFormat = "comma-dot" | "dot-comma" | "space-comma" | "apostrophe-dot" | "lakh-dot";
 export type SymbolPosition = "before" | "after";
-export type DateFormat = "YYYY-MM-DD" | "DD/MM/YYYY" | "MM/DD/YYYY" | "D MMM YYYY" | "MMM D, YYYY";
+export type DateFormat = "YYYY-MM-DD" | "DD/MM/YYYY" | "MM/DD/YYYY" | "DD.MM.YYYY" | "D MMM YYYY" | "MMM D, YYYY";
 export type DiscountType = "percent" | "fixed";
 
 export interface Party {
@@ -21,11 +21,16 @@ export interface BusinessInfo extends Party {
   logo: string;
 }
 
+/** Why no tax is charged: see tax.ts. */
+export type TaxReason = "reverse" | "intra" | "export" | "exempt" | "outside";
+
 export interface TaxRate {
   id: string;
   name: string;
   /** Percent as a decimal string, e.g. "19" or "7.5". */
   rate: string;
+  /** Only means something at a rate of zero. */
+  reason?: TaxReason;
 }
 
 export interface LineItem {

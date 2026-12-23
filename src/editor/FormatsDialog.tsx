@@ -5,7 +5,7 @@ import { t } from "@/i18n";
 import { toast } from "@/kit";
 import { CURRENCIES, NUMBER_FORMATS, currencyName, currencySettingsFor, currencyStyle, findCurrency } from "@/lib/currencies";
 import { DATE_FORMATS, formatDate } from "@/lib/dates";
-import { withCurrency } from "@/lib/documents";
+import { withCurrency, withLanguage } from "@/lib/documents";
 import { formatMoney, parseDecimal, ZERO } from "@/lib/money";
 import type { DateFormat, InvoiceDocument, NumberFormat, SymbolPosition } from "@/lib/types";
 import { loadWords } from "@/lib/words";
@@ -19,7 +19,7 @@ const CUSTOM = "custom";
 const asPrinted = (amount: string) => `\u2066${amount}\u2069`;
 
 /** How amounts, dates and words are written on this document. */
-export function FormatsDialog({ doc, edits: { update, set, setOptions }, onClose }: { doc: InvoiceDocument; edits: Edits; onClose: () => void }) {
+export function FormatsDialog({ doc, edits: { update, setOptions }, onClose }: { doc: InvoiceDocument; edits: Edits; onClose: () => void }) {
   const lang = useLocale();
   const { currency, options } = doc;
   const spoken = doc.language || lang;
@@ -56,7 +56,7 @@ export function FormatsDialog({ doc, edits: { update, set, setOptions }, onClose
           label="Language of the document"
           value={doc.language}
           onValue={(language) => {
-            set({ language });
+            update((now) => withLanguage(now, language, lang));
             if (language) loadWords(language).catch(() => toast.error(t("The language could not be loaded. Check your connection and try again.")));
           }}
           options={[{ value: "", label: t("Same as the app") }, ...Object.entries(languages).map(([value, label]) => ({ value, label }))]}

@@ -90,13 +90,13 @@ export async function sharePdf(doc: InvoiceDocument): Promise<void> {
 
 export const canShareFiles = (): boolean => typeof navigator !== "undefined" && Boolean(navigator.canShare?.({ files: [new File([""], "invoice.pdf", { type: "application/pdf" })] }));
 
-export function downloadJson(doc: InvoiceDocument): void {
-  save(jsonBlob(buildExport([doc])), fileName(exportName(doc), "json"));
+export async function downloadJson(doc: InvoiceDocument): Promise<void> {
+  save(jsonBlob(await buildExport([doc])), fileName(exportName(doc), "json"));
 }
 
 /** Every document and the saved defaults in one file. */
-export function downloadBackup(): void {
-  save(jsonBlob(buildExport(getDocuments(), savedProfile())), fileName(backupName(), "json"));
+export async function downloadBackup(): Promise<void> {
+  save(jsonBlob(await buildExport(getDocuments(), savedProfile())), fileName(backupName(), "json"));
   noteBackup();
 }
 
@@ -116,5 +116,5 @@ export async function downloadCalendar(doc: InvoiceDocument): Promise<void> {
 export async function downloadUbl(doc: InvoiceDocument): Promise<void> {
   const words = await wordsOf(doc);
   // Notes and terms say the same as on the paper, in the same language.
-  save(new Blob([ublInvoice(localizedDocument(doc, words))], { type: "application/xml" }), fileName(documentFileName(doc, words), "xml"));
+  save(new Blob([ublInvoice(localizedDocument(doc, words), words)], { type: "application/xml" }), fileName(documentFileName(doc, words), "xml"));
 }

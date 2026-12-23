@@ -12,13 +12,16 @@ import { switchType } from "@/lib/documents";
 import { checkIban, isBic, looksLikeIban, spacedIban } from "@/lib/iban";
 import { newId } from "@/lib/ids";
 import { LOGO_TYPES, processLogo } from "@/lib/image";
+import { totalsOf } from "@/lib/ledger";
 import { formatMoney, formatPercent, parseDecimal, ZERO } from "@/lib/money";
 import { type NoCode, paymentCode } from "@/lib/payment-code";
-import { totalsOf } from "@/lib/ledger";
-import { getDocuments, saveProfileFromDocument, startingProfile, useDocuments } from "@/lib/store";
-import type { DocumentType, InvoiceDocument, Party, TaxRate } from "@/lib/types";
+import { numbersInUse, saveProfileFromDocument, startingProfile, useDocuments } from "@/lib/store";
+import { REASONS } from "@/lib/tax";
+import type { DocumentType, InvoiceDocument, Party, TaxRate, TaxReason } from "@/lib/types";
 import { AreaField, NumberField, Segments, SelectField, Switch, TextField } from "@/parts/Fields";
 import { sayWhy } from "@/parts/files";
+import { sayWithUndo } from "@/parts/undo";
+import { useLocale } from "@/use-locale";
 import type { Edits } from "./useDocument";
 
 /** The fields behind each part of the paper. They open where the part was clicked. */
@@ -40,7 +43,7 @@ export function DetailsPanel({ doc, edits: { set, update } }: Props) {
         <Segments
           label="Document type"
           value={doc.type}
-          onValue={(type: DocumentType) => update((now) => switchType(now, type, getDocuments(), startingProfile()))}
+          onValue={(type: DocumentType) => update((now) => switchType(now, type, numbersInUse(), startingProfile()))}
           options={DOC_TYPES.map(({ value, label }) => ({ value, label: value === "proforma" ? "Proforma" : label }))}
         />
       </div>
@@ -72,7 +75,7 @@ function PartyFields({ value, name, onChange }: { value: Party; name: string; on
       <TextField {...text("email", "Email")} type="email" dir="ltr" />
       <TextField {...text("phone", "Phone")} type="tel" dir="ltr" />
       <TextField {...text("website", "Website")} dir="ltr" />
-      <TextField full {...text("taxId", "Tax / VAT / registration number")} placeholder={t("e.g. VAT GB123456789")} hint="Printed exactly as typed — include the label you need." />
+      <TextField full {...text("taxId", "Tax / VAT / registration number")} placeholder={t("e.g. VAT GB123456789")} hint="Printed exactly as you type it, so put the word it needs in front." />
     </>
   );
 }
@@ -126,8 +129,7 @@ function LogoField({ doc, edits: { update, setBusiness } }: Props) {
 
 export function saveDefaults(doc: InvoiceDocument): void {
   try {
-    saveProfileFromDocument(doc);
-    toast.success(t("Saved as defaults"), { description: t("New documents will start with these business, payment, tax, currency and design settings.") });
+    sayWithUndo(t("Saved as defaults"), saveProfileFromDocument(doc), { about: "defaults", description: t("New documents will start with these business, payment, tax, currency and design settings.") });
   } catch (error) {
     sayWhy(error, "Could not save defaults.");
   }
@@ -181,6 +183,7 @@ export function ClientPanel({ doc, edits: { setClient, update } }: Props) {
 /* One line -------------------------------------------------------------- */
 
 export function LinePanel({ doc, edits, id, onClose }: Props & { id: string; onClose: () => void }) {
+  const lang = useLocale();
   const index = doc.items.findIndex((item) => item.id === id);
   const item = doc.items[index];
   if (!item) return <p>This line was removed.</p>;
@@ -204,7 +207,7 @@ export function LinePanel({ doc, edits, id, onClose }: Props & { id: string; onC
           {doc.taxes.map((tax) => (
             <Switch
               key={tax.id}
-              label={`${tax.name || t("Tax")} ${formatPercent(parseDecimal(tax.rate) ?? ZERO, doc.currency.numberFormat)}`}
+              label={`${tax.name || t("Tax")} ${formatPercent(parseDecimal(tax.rate) ?? ZERO, doc.currency.numberFormat, lang)}`}
               checked={item.taxIds.includes(tax.id)}
               onValue={(on) => edits.setLine(id, { taxIds: on ? [...item.taxIds, tax.id] : item.taxIds.filter((other) => other !== tax.id) })}
             />
@@ -238,12 +241,13 @@ export function LinePanel({ doc, edits, id, onClose }: Props & { id: string; onC
 export function TotalsPanel({ doc, edits: { update, set } }: Props) {
   const { currency } = doc;
   const setTax = (id: string, patch: Partial<TaxRate>, step: string) => update((now) => ({ ...now, taxes: now.taxes.map((tax) => (tax.id === id ? editFields(tax, patch) : tax)) }), `tax-${id}-${step}`);
-  const addTax = () =>
+  const addTax = (part: Partial<TaxRate> = {}) =>
     update((now) => {
-      const tax = builtIn({ id: newId(), name: "Tax", rate: "" }, "name");
+      const tax = builtIn<TaxRate>({ id: newId(), name: "Tax", rate: "", ...part }, "name");
       // A new rate applies to every line. Lines without it are switched off one by one.
       return { ...now, taxes: [...now.taxes, tax], items: now.items.map((item) => ({ ...item, taxIds: [...item.taxIds, tax.id] })) };
     });
+  const isZero = (rate: string) => rate.trim() !== "" && (parseDecimal(rate)?.isZero() ?? false);
   const removeTax = (id: string) => update((now) => ({ ...now, taxes: now.taxes.filter((tax) => tax.id !== id), items: now.items.map((item) => ({ ...item, taxIds: item.taxIds.filter((other) => other !== id) })) }));
   const totals = totalsOf(doc);
   return (
@@ -256,12 +260,29 @@ export function TotalsPanel({ doc, edits: { update, set } }: Props) {
             <button type="button" className="icon-button" aria-label={t("Remove {tax}", { tax: tax.name || t("tax") })} onClick={() => removeTax(tax.id)}>
               <Trash2 size={18} strokeWidth={1.9} aria-hidden="true" />
             </button>
+            {isZero(tax.rate) && (
+              <SelectField
+                full
+                label="Why no tax is charged"
+                value={tax.reason ?? ""}
+                onValue={(reason: TaxReason | "") => setTax(tax.id, { reason: reason || undefined }, "reason")}
+                options={[{ value: "", label: "Not said on the document" }, ...REASONS.map(({ value, label }) => ({ value, label }))]}
+                hint="The reason stands below the sums and in the e-invoice."
+              />
+            )}
           </div>
         ))}
-        <button type="button" className="btn btn-small" onClick={addTax}>
-          <Plus size={18} strokeWidth={2} aria-hidden="true" />
-          Add tax rate
-        </button>
+        <div className="line-actions">
+          <button type="button" className="btn btn-small" onClick={() => addTax()}>
+            <Plus size={18} strokeWidth={2} aria-hidden="true" />
+            Add tax rate
+          </button>
+          {!doc.taxes.length && (
+            <button type="button" className="btn btn-small" onClick={() => addTax({ rate: "0", reason: "reverse" })}>
+              No tax, and say why
+            </button>
+          )}
+        </div>
       </div>
       <NumberField label="Document discount" format={doc.discount.type === "fixed" ? currency.numberFormat : undefined} value={doc.discount.value} onValue={(value) => update((now) => ({ ...now, discount: { ...now.discount, value } }), "discount")} />
       <SelectField
@@ -296,6 +317,7 @@ function codeNote(reason: NoCode): string | null {
   switch (reason) {
     case "off":
     case "quote":
+    case "cancelled":
       return null;
     case "currency":
       return t("The payment code only works with euros.");

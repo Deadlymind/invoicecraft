@@ -23,6 +23,13 @@ export function editFields<T extends object>(value: T, patch: Partial<T>): T {
   return { ...value, ...patch, [source]: fields(value).filter((k) => !Object.hasOwn(patch, k)) };
 }
 
+/** Takes fields over from another version of the same thing, together with who wrote them. */
+export function takeFields<T extends object>(value: T, from: T, keys: readonly string[]): T {
+  const taken = Object.fromEntries(keys.map((key) => [key, from[key as keyof T]]));
+  const own = fields(value).filter((key) => !keys.includes(key));
+  return { ...value, ...taken, [source]: [...own, ...fields(from).filter((key) => keys.includes(key))] };
+}
+
 export function inheritText<T extends RecordSet>(target: T, notes: RecordSet, terms?: RecordSet): T {
   const keys: ("notes" | "terms")[] = [];
   if (fields(notes).includes("notes")) keys.push("notes");
@@ -55,17 +62,15 @@ function display<T extends object>(value: T, t: Words["t"]): T {
   return result;
 }
 
+export function localizedProfile<T extends RecordSet>(value: T, { lang, t }: Words): T {
+  if (lang === "en") return value;
+  return { ...display(value, t), business: display(value.business, t), payment: display(value.payment, t), taxes: value.taxes.map((tax) => display(tax, t)) };
+}
+
 // Produce a presentation copy for display and export. Autosave keeps the original.
-export function localizedDocument(doc: InvoiceDocument, { lang, t }: Words): InvoiceDocument {
-  if (lang === "en") return doc;
-  return {
-    ...display(doc, t),
-    business: display(doc.business, t),
-    client: display(doc.client, t),
-    payment: display(doc.payment, t),
-    taxes: doc.taxes.map((tax) => display(tax, t)),
-    items: doc.items.map((item) => display(item, t)),
-  };
+export function localizedDocument(doc: InvoiceDocument, words: Words): InvoiceDocument {
+  if (words.lang === "en") return doc;
+  return { ...localizedProfile(doc, words), client: display(doc.client, words.t), items: doc.items.map((item) => display(item, words.t)) };
 }
 
 // Keep provenance separate from the v1 document/profile schemas. Store only

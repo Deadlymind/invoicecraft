@@ -5,6 +5,7 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 export const DATE_FORMATS: { value: DateFormat; label: string }[] = [
   { value: "D MMM YYYY", label: "17 Dec 2026" },
   { value: "MMM D, YYYY", label: "Dec 17, 2026" },
+  { value: "DD.MM.YYYY", label: "17.12.2026" },
   { value: "DD/MM/YYYY", label: "17/12/2026" },
   { value: "MM/DD/YYYY", label: "12/17/2026" },
   { value: "YYYY-MM-DD", label: "2026-12-17" },
@@ -62,6 +63,8 @@ export function formatDate(iso: string, format: DateFormat, lang = "en"): string
   switch (format) {
     case "DD/MM/YYYY":
       return `${pad(p.d)}/${pad(p.m)}/${p.y}`;
+    case "DD.MM.YYYY":
+      return `${pad(p.d)}.${pad(p.m)}.${p.y}`;
     case "MM/DD/YYYY":
       return `${pad(p.m)}/${pad(p.d)}/${p.y}`;
     case "D MMM YYYY":

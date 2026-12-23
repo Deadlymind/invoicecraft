@@ -4,6 +4,7 @@ import { Archive, ChevronDown, FilePlus2, FolderOpen, Search, X } from "lucide-r
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useDeferredValue, useMemo, useRef, useState } from "react";
+import { isTable, leaveTables, readTables, TABLE_TYPES, usePastedCells } from "@/editor/tables";
 import { plural, t } from "@/i18n";
 import { toast, useCommands, useIntake } from "@/kit";
 import { backupNote } from "@/lib/backup";
@@ -11,9 +12,9 @@ import { localizedDocument } from "@/lib/builtins";
 import { formatDate } from "@/lib/dates";
 import { DOC_TYPES } from "@/lib/defaults";
 import { parseImport } from "@/lib/json-io";
-import { type Entry, matchesSearch, readEntry } from "@/lib/ledger";
+import { type Entry, matchesSearch, readEntry, yearsOf } from "@/lib/ledger";
 import { sampleYear } from "@/lib/sample";
-import { dropProfile, importDocuments, remindOfBackupLater, savedProfile, saveProfile, StorageError, useBackupState, useDocuments, useHydrated } from "@/lib/store";
+import { importDocuments, remindOfBackupLater, savedProfile, saveProfile, StorageError, useBackupState, useDocuments, useHydrated } from "@/lib/store";
 import type { DocumentType } from "@/lib/types";
 import { SelectField } from "@/parts/Fields";
 import { downloadBackup } from "@/parts/files";
@@ -36,13 +37,13 @@ const VIEWS = {
 type View = keyof typeof VIEWS;
 
 /** Reads files from another InvoiceCraft, and says exactly what came of it. */
-async function openFiles(files: File[]): Promise<void> {
+async function openBackups(files: File[]): Promise<void> {
   for (const file of files) {
     try {
       const { documents, skipped, profile } = parseImport(await file.text());
       const { added, updated, known, undo } = importDocuments(documents);
       const defaults = savedProfile() === null ? profile : null;
-      if (defaults) saveProfile(defaults);
+      const drop = defaults && saveProfile(defaults);
       const parts = [
         added ? plural(added, "{count} document added", "{count} documents added") : "",
         updated ? plural(updated, "{count} document updated", "{count} documents updated") : "",
@@ -54,7 +55,7 @@ async function openFiles(files: File[]): Promise<void> {
       const description = parts.join(". ");
       const back = () => {
         undo();
-        if (defaults) dropProfile(defaults);
+        drop?.();
       };
       if (added || updated || defaults) sayWithUndo(text, back, { description });
       else toast(text, { description });
@@ -97,31 +98,56 @@ function Ledger() {
   const [type, setType] = useState<DocumentType | "">("");
   const [search, setSearch] = useState("");
   const [picked, setPicked] = useState<Picked>({});
+  const [wantedYear, setYear] = useState("");
+  // The last document of a year can be deleted while that year is chosen.
+  const year = useMemo(() => (yearsOf(entries).includes(wantedYear) ? wantedYear : ""), [entries, wantedYear]);
   const list = useRef<HTMLElement>(null);
   const wanted = useDeferredValue(search);
 
   const found = useMemo(
-    () => entries.filter((entry) => (!type || entry.doc.type === type) && (!picked.month || entry.month === picked.month) && (picked.client === undefined || entry.doc.client.name.trim() === picked.client) && matchesSearch(entry, wanted)),
-    [entries, type, picked, wanted],
+    () =>
+      entries.filter(
+        (entry) =>
+          (!type || entry.doc.type === type) &&
+          entry.month.startsWith(picked.month ?? year) &&
+          (picked.client === undefined || entry.doc.client.name.trim() === picked.client) &&
+          matchesSearch(entry, wanted),
+      ),
+    [entries, type, picked, year, wanted],
   );
   const shown = useMemo(() => found.filter(VIEWS[view].shows), [found, view]);
-  const filtered = view !== "all" || type !== "" || search.trim() !== "" || picked.month !== undefined || picked.client !== undefined;
+  /** What the choices above the list have left of it, in words. */
+  const part = [picked.month ? monthName(picked.month, lang, "long") : year, picked.client === "" ? t("No client") : picked.client].filter(Boolean).join(" · ");
+  const filtered = view !== "all" || type !== "" || search.trim() !== "" || part !== "";
   const everything = () => {
     setView("all");
     setType("");
     setSearch("");
     setPicked({});
+    setYear("");
   };
 
-  const { pick, field } = useIntake({ accept: ".json,application/json", multiple: true, onFiles: (files) => openFiles(files), dropText: t("Drop a backup here") });
   const start = (kind: DocumentType) => router.push(`/editor/?new=${kind}`);
+  const open = async (files: File[]) => {
+    await openBackups(files.filter((file) => !isTable(file)));
+    const tables = await readTables(files.filter(isTable));
+    if (!tables.length) return;
+    leaveTables(tables);
+    start("invoice");
+  };
+  const { pick, field } = useIntake({ accept: `.json,application/json,${TABLE_TYPES}`, multiple: true, onFiles: open, dropText: t("Drop a backup or a table here") });
+  usePastedCells((table) => {
+    leaveTables([table]);
+    start("invoice");
+  });
   const undo = useLastUndo();
   useCommands([
     { id: "new-invoice", title: t("New invoice"), group: t("My documents"), run: () => start("invoice") },
-    { id: "new-quote", title: t("New quotation"), group: t("My documents"), also: "offer estimate", run: () => start("quote") },
+    { id: "new-quote", title: t("New quotation"), group: t("My documents"), also: t("offer estimate"), run: () => start("quote") },
     { id: "new-proforma", title: t("New proforma invoice"), group: t("My documents"), run: () => start("proforma") },
-    { id: "open-backup", title: t("Open a backup"), group: t("My documents"), keys: "mod+o", also: "import json", run: pick },
-    { id: "backup", title: t("Download a backup"), group: t("My documents"), keys: "mod+s", also: "export all json", run: downloadBackup, when: !example },
+    { id: "table", title: t("New invoice from a table"), group: t("My documents"), also: t("import csv excel spreadsheet"), run: pick },
+    { id: "open-backup", title: t("Open a backup"), group: t("My documents"), keys: "mod+o", also: t("import json restore"), run: pick },
+    { id: "backup", title: t("Download a backup"), group: t("My documents"), keys: "mod+s", also: t("export all json save"), run: () => void downloadBackup(), when: !example },
     // In the search field these keys take back what was typed there.
     { id: "undo", title: t("Undo"), group: t("My documents"), keys: "mod+z", run: () => undo?.(), when: undo !== undefined, whileWriting: false },
   ]);
@@ -136,7 +162,7 @@ function Ledger() {
         <h1>My documents</h1>
         <div className="ledger-tools">
           <Menu className="btn" button={<><Archive size={18} strokeWidth={1.9} aria-hidden="true" /><span>Backup</span></>}>
-            <MenuItem icon={Archive} disabled={example} onSelect={downloadBackup}>
+            <MenuItem icon={Archive} disabled={example} onSelect={() => void downloadBackup()}>
               {t("Download a backup")}
             </MenuItem>
             <MenuItem icon={FolderOpen} onSelect={pick}>
@@ -151,6 +177,7 @@ function Ledger() {
             <Menu label={t("Other new documents")} className="btn btn-main" button={<ChevronDown size={18} strokeWidth={2.2} aria-hidden="true" />}>
               <MenuItem onSelect={() => start("quote")}>{t("New quotation")}</MenuItem>
               <MenuItem onSelect={() => start("proforma")}>{t("New proforma invoice")}</MenuItem>
+              <MenuItem onSelect={pick}>{t("New invoice from a table")}</MenuItem>
             </Menu>
           </div>
         </div>
@@ -171,7 +198,7 @@ function Ledger() {
               ? plural(reminder.changed, "{count} document has changed since your last backup on {date}.", "{count} documents have changed since your last backup on {date}.", { date: formatDate(reminder.at.slice(0, 10), "D MMM YYYY", lang) })
               : plural(reminder.changed, "{count} document is only in this browser. A backup keeps it safe.", "{count} documents are only in this browser. A backup keeps them safe.")}
           </p>
-          <button type="button" className="text-button" onClick={downloadBackup}>
+          <button type="button" className="text-button" onClick={() => void downloadBackup()}>
             Download a backup
           </button>
           <button type="button" className="text-button" onClick={remindOfBackupLater}>
@@ -184,6 +211,11 @@ function Ledger() {
         <Overview
           entries={entries}
           today={today}
+          year={year}
+          onYear={(next) => {
+            setYear(next);
+            setPicked({});
+          }}
           picked={picked}
           onPick={(next) => {
             setPicked(next);
@@ -208,10 +240,18 @@ function Ledger() {
             </div>
             <SelectField label="Type" value={type} onValue={setType} options={[{ value: "", label: "All types" }, ...DOC_TYPES.map(({ value, plural: many }) => ({ value, label: many }))]} />
           </div>
-          {(picked.month || picked.client !== undefined) && (
+          {part && (
             <p className="picked" translate="no">
-              <span>{picked.month ? monthName(picked.month, lang, "long") : picked.client || t("No client")}</span>
-              <button type="button" className="icon-button" aria-label={t("Show all documents again")} onClick={() => setPicked({})}>
+              <span>{part}</span>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label={t("Show all documents again")}
+                onClick={() => {
+                  setPicked({});
+                  setYear("");
+                }}
+              >
                 <X size={17} strokeWidth={2} aria-hidden="true" />
               </button>
             </p>

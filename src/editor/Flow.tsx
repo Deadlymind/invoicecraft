@@ -108,6 +108,11 @@ export function Flow({ view }: { view: DocView }) {
             </div>
           ))}
         </dl>
+        {view.reasons.map((reason) => (
+          <p key={reason} className="hint">
+            {reason}
+          </p>
+        ))}
         <Pen />
       </Region>
 
