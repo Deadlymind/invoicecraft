@@ -32,7 +32,9 @@ type Seen = { wide: number; what: string; torn: string[]; over: string[]; near: 
 /** Runs in the page. */
 function measure(): Seen {
   const width = document.documentElement.clientWidth;
-  const wide = document.documentElement.scrollWidth - width;
+  // Behind an open dialog the page stands still, and nobody can push it aside.
+  const isHeld = !![...document.querySelectorAll("[role=dialog], [role=alertdialog], dialog[open]")].find((e) => e.checkVisibility()) && [document.documentElement, document.body].some((e) => /hidden|clip/.test(getComputedStyle(e).overflowX));
+  const wide = isHeld ? 0 : document.documentElement.scrollWidth - width;
   let what = "";
   if (wide > 0) {
     const past = [...document.querySelectorAll("body *")].filter((e) => e.getBoundingClientRect().width && e.getBoundingClientRect().right > width + 0.6 && getComputedStyle(e).position !== "fixed");
@@ -62,7 +64,8 @@ function measure(): Seen {
         const rows = [...range.getClientRects()].filter((r) => r.width > 0);
         // After a soft hyphen the row before still shows the hyphen.
         if (text.data[word.index - 1] === "\u00ad" && rows.length > 1 && rows[0].width < rows[0].height * 0.6) rows.shift();
-        if (!rows.length) continue;
+        // Pages drawn as a small picture are no texts to read.
+        if (!rows.length || rows[0].height < 6) continue;
         const [r] = rows;
         if (rows.length > 1 && rows[rows.length - 1].top - r.top > r.height * 0.4) torn.push(word[0]);
         else if (isButton && !isCut && box.width > 12 && (r.right > box.right + 1 || r.left < box.left - 1 || r.bottom > box.bottom + 3 || r.top < box.top - 3)) over.push(word[0]);
@@ -79,7 +82,7 @@ function measure(): Seen {
     range.setStart(text, sign[0].length - 1);
     range.setEnd(text, sign[0].length);
     const r = range.getBoundingClientRect();
-    if (r.width > 0 && r.top > before.getBoundingClientRect().bottom - 2) torn.push(`a line begins with “${sign[1]}” after “${(before.textContent ?? "").trim().slice(-18)}”`);
+    if (r.width > 0 && r.height > 6 && r.top > before.getBoundingClientRect().bottom - 2) torn.push(`a line begins with “${sign[1]}” after “${(before.textContent ?? "").trim().slice(-18)}”`);
   }
   const near: string[] = [];
   const rows = new Map<Element, Element[]>();
@@ -109,9 +112,12 @@ function measure(): Seen {
 function covered(): string[] {
   const out: string[] = [];
   const say = (e: Element) => (e.getAttribute("aria-label") || (e as HTMLElement).innerText || e.getAttribute("title") || "").replaceAll("\u00ad", "").trim().replace(/\s+/g, " ").slice(0, 26);
+  const modal = [...document.querySelectorAll('[aria-modal="true"], dialog:modal')].filter((e) => e.checkVisibility()).at(-1);
   const isShown = (e: Element) => {
     // What lies in a closed <details> has a size all the same, but nobody sees it.
     if (!e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return false;
+    // What stands behind an open dialog is out of reach on purpose.
+    if (e.closest('[aria-hidden="true"]') || (modal && !modal.contains(e))) return false;
     for (let c: Element | null = e; c; c = c.parentElement) if (getComputedStyle(c).pointerEvents === "none" || (c as HTMLElement).inert) return false;
     const { width, height } = e.getBoundingClientRect();
     return width > 6 && height > 6;
@@ -130,6 +136,8 @@ function covered(): string[] {
     const hits = [0.5, 0.15, 0.85].map((part) => document.elementFromPoint(r.left + r.width * part, y));
     const wrong = hits.filter((hit) => !isOwn(e, hit)) as Element[];
     if (wrong.length < 2 && isOwn(e, hits[0])) return "";
+    // Messages that go away by themselves may lie on something for a moment.
+    if (wrong[0].closest("[role=status], [role=alert], [role=log], [aria-live], .k-toasts, [data-sonner-toaster]")) return "";
     const top = wrong[0].closest("button, a, label, [role=tab], input, select") ?? wrong[0];
     return `lies under ${say(top) || `${top.tagName.toLowerCase()}.${String(top.getAttribute("class") ?? "").slice(0, 24)}`}`;
   };
@@ -180,6 +188,14 @@ function buttons(selector: string): Pressable[] {
 
 /** A real press, because many menus open when the finger goes down. False: the page has other buttons this time. */
 async function press(page: Page, { index, count }: Pressable): Promise<boolean> {
+  // Some buttons come late, or can only be pressed when the work before them is done.
+  await page
+    .waitForFunction(
+      ([selector, wanted]) => [...document.querySelectorAll(selector)].filter((e) => e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) && !(e as HTMLButtonElement).disabled && !e.closest(".ld-lang, [popover]")).length === wanted,
+      [pressable, count] as const,
+      { timeout: 5000 },
+    )
+    .catch(() => undefined);
   const found = await page.evaluateHandle(
     ([selector, at, wanted]) => {
       const all = [...document.querySelectorAll(selector)].filter((e) => e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) && !(e as HTMLButtonElement).disabled && !e.closest(".ld-lang, [popover]"));
@@ -330,7 +346,8 @@ for (const design of ["classic", "new"] as const) {
             if (!isThere || new URL(page.url()).pathname !== before) missed += 1;
             else {
               await compare(page, where, found, () => press(page, step));
-              if (step === sample) await reachable(page, where, found, reach.widths);
+              // An open menu lies over other things on purpose.
+              if (step === sample && !(await page.evaluate(opened))) await reachable(page, where, found, reach.widths);
               done += 1;
             }
           } catch {
