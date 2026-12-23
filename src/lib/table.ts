@@ -1,4 +1,4 @@
-import { findCurrency } from "./currencies";
+import { currencyBeside, findCurrency } from "./currencies";
 import { toLatin } from "./digits";
 import { type Meaning, type Role, isUnit, meaningOf, namesSum } from "./headings";
 import { type Dec, ZERO, exactly, roundTo } from "./money";
@@ -36,7 +36,7 @@ export interface TableRows {
   taxAmounts: boolean;
   /** What the table calls the tax. */
   taxName: string;
-  /** The codes of the currencies that the table names. */
+  /** The currencies that the table names, by their codes. Without any, what stands beside its amounts, such as "€". */
   currencies: string[];
   /** Whether the headings said what is what. Otherwise the numbers had to. */
   told: boolean;
@@ -358,7 +358,10 @@ export function readTable(source: string, format: NumberFormat, day: (iso: strin
   if (!sorted.lines.length) return null;
 
   const { taxAmounts, lines, odd } = taxesOf(sorted.lines, columns.tax === undefined ? "" : (headings[columns.tax] ?? ""), columns.tax !== undefined && data.some((row) => /%/.test(cell(row, "tax"))));
-  const currencies = new Set([...(columns.currency === undefined ? [] : data.map((row) => cell(row, "currency"))), ...headings.flatMap((heading) => heading.match(/\b[A-Z]{3}\b/g) ?? [])].filter((code) => findCurrency(code)));
+  const codes = new Set([...(columns.currency === undefined ? [] : data.map((row) => cell(row, "currency"))), ...headings.flatMap((heading) => heading.match(/\b[A-Z]{3}\b/g) ?? [])].filter((code) => findCurrency(code)));
+  const pieces = (text: string) => text.split(/[\d\s.,'\u2019()[\]+\-\u2212/:]+/);
+  // Under a heading, "Ft" is a length.
+  const signs = [...headings.flatMap(pieces).filter((piece) => /\p{Sc}/u.test(piece)), ...data.flatMap((row) => [...pieces(cell(row, "price")), ...pieces(cell(row, "total"))])].filter((piece) => currencyBeside(piece));
   return {
     lines,
     sums: sorted.sums,
@@ -368,7 +371,7 @@ export function readTable(source: string, format: NumberFormat, day: (iso: strin
     gross: plan.gross,
     taxAmounts: taxAmounts || (columns.tax === undefined && columns.taxAmount !== undefined && data.some((row) => number(cell(row, "taxAmount"))?.isZero() === false)),
     taxName: columns.tax === undefined ? "" : (headings[columns.tax] ?? "").replace(/[([{].*?[)\]}]|%/g, " ").replace(/\b(rate|percent|in)\b/gi, " ").replace(/\s+/g, " ").trim(),
-    currencies: [...currencies],
+    currencies: [...(codes.size ? codes : new Set(signs))],
     told: first >= 0,
   };
 }

@@ -42,7 +42,8 @@ export const writtenPast = (page: Page): Promise<string[]> =>
     );
     const known = new RegExp(`${names}|\\b(?:${months.sort((a, b) => b.length - a.length).join("|")}|euros?|[Ff]rançais)(?!\\p{L})`, "gu");
     const left = new Set<string>();
-    const skip = "script, style, noscript, textarea, option, svg, [data-kit], .ld-lang, #ld-failure";
+    // The shared parts bring words of their own, in every language.
+    const skip = "script, style, noscript, textarea, option, svg, [data-kit], .ld-lang, [data-design], p[data-user-content], #ld-failure";
     const consider = (value: string | null) => {
       let text = value ?? "";
       // One text can be part of another: "⟦Quotation QUO-0007, stamped ⟦Accepted⟧⟧".

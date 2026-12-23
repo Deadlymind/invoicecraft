@@ -8,6 +8,7 @@ import { sayWhy } from "./files";
 /** A change outside of the editor, such as a deleted document, and the way back from exactly that change. */
 interface Step {
   message: string;
+  about?: string;
   back: () => void;
 }
 
@@ -34,6 +35,7 @@ interface Details {
 export function sayWithUndo(text: string, back: () => void, { description, about }: Details = {}): void {
   const step: Step = {
     message: "",
+    about,
     back: () => {
       toast.dismiss(step.message);
       try {
@@ -48,10 +50,15 @@ export function sayWithUndo(text: string, back: () => void, { description, about
   keep([...steps, step]);
 }
 
-/** After everything has been deleted on purpose, nothing of it may come back. */
-export function forgetUndo(): void {
-  for (const { message } of steps) toast.dismiss(message);
-  keep([]);
+/**
+ * After everything has been deleted on purpose, nothing of it may come back. And once somebody works on with a
+ * document, what was done to it before that stays.
+ */
+export function forgetUndo(about?: string): void {
+  const gone = steps.filter((step) => about === undefined || step.about === about);
+  if (!gone.length) return;
+  for (const { message } of gone) toast.dismiss(message);
+  keep(steps.filter((step) => !gone.includes(step)));
 }
 
 /** Takes back the newest change, or undefined when there is none. */

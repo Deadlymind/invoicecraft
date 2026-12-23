@@ -65,11 +65,11 @@ export function wordsAtHand(lang: string): Words | undefined {
   return !lang || lang === locale() ? appWords() : loaded.get(lang);
 }
 
-/** Fetches the words of a language once. */
+/** Fetches the words of a language once. The classic design has a file of the same name, so the address says whose is meant. */
 export async function loadWords(lang: string): Promise<Words> {
   const ready = wordsAtHand(lang);
   if (ready) return ready;
-  const response = await fetch(`/locales/${encodeURIComponent(lang)}.json`, { credentials: "omit" });
+  const response = await fetch(`/locales/${encodeURIComponent(lang)}.json?look=new`, { credentials: "omit" });
   if (!response.ok) throw new Error("The words of this language could not be loaded.");
   const words = wordsFrom(lang, (await response.json()) as Dictionary);
   loaded.set(lang, words);

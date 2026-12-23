@@ -8,6 +8,7 @@ import { newId } from "@/lib/ids";
 import { getDocument, numbersInUse, saveDocument, subscribe } from "@/lib/store";
 import type { InvoiceDocument, LineItem } from "@/lib/types";
 import { sayWhy } from "@/parts/files";
+import { forgetUndo } from "@/parts/undo";
 
 /** `untouched` is a new document or an example nobody has changed yet. It is not in the list of documents. */
 export type SaveState = "untouched" | "saving" | "saved" | "failed";
@@ -90,7 +91,10 @@ export function useDocument(initial: InvoiceDocument, stored: boolean) {
   );
 
   const edits = useMemo(() => {
-    const update = (next: (doc: InvoiceDocument) => InvoiceDocument, step?: string) => change(next, step);
+    const update = (next: (doc: InvoiceDocument) => InvoiceDocument, step?: string) => {
+      forgetUndo(initial.id);
+      change(next, step);
+    };
     const lines = (next: (items: LineItem[]) => LineItem[], step?: string) => update((doc) => ({ ...doc, items: next(doc.items) }), step);
     return {
       /** Changes sharing a step within a second are undone together, such as the letters of a word. */
@@ -124,7 +128,7 @@ export function useDocument(initial: InvoiceDocument, stored: boolean) {
         }),
       removeLine: (id: string) => lines((items) => items.filter((item) => item.id !== id)),
     };
-  }, [change]);
+  }, [change, initial.id]);
 
   const state: SaveState = failed ? "failed" : doc === kept ? "saved" : kept === null && doc === start ? "untouched" : "saving";
   return { doc, state, flush, undo, redo, canUndo, canRedo, ...edits };

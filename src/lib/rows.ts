@@ -1,5 +1,5 @@
 import { builtIn, isBuiltIn } from "./builtins";
-import { currencyStyle } from "./currencies";
+import { currencyBeside, currencyStyle } from "./currencies";
 import { newLineItem } from "./defaults";
 import { withCurrency } from "./documents";
 import { newId } from "./ids";
@@ -22,9 +22,13 @@ function linesKept({ items }: InvoiceDocument): LineItem[] {
  * stands for a table with several. Null when there is nothing to do.
  */
 export function currencyFrom(doc: InvoiceDocument, { currencies }: TableRows): { code: string; taken: boolean } | null {
-  if (!currencies.length || (currencies.length === 1 && currencies[0] === doc.currency.code)) return null;
-  if (currencies.length > 1) return { code: "", taken: false };
-  return { code: currencies[0], taken: linesKept(doc).every((item) => !item.unitPrice.trim()) };
+  const { code: own, symbol } = doc.currency;
+  // "$" alone is that of many countries. If the document has one of them, it means the same.
+  const codes = new Set(currencies.map((name) => (/^\p{Sc}$/u.test(name) && symbol.includes(name) ? own : (currencyBeside(name) ?? name))));
+  const [code] = codes;
+  if (!codes.size || (codes.size === 1 && code === own)) return null;
+  if (codes.size > 1) return { code: "", taken: false };
+  return { code, taken: linesKept(doc).every((item) => !item.unitPrice.trim()) };
 }
 
 /** `lang` is the language of the document. It decides how amounts are written in another currency. */

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { editFields } from "./builtins";
+import { currencySettingsFor } from "./currencies";
 import { createDocument, defaultProfile } from "./defaults";
 import { meaningOf } from "./headings";
 import { computeTotals, exactly } from "./money";
@@ -182,6 +183,13 @@ describe("what is left out, and what to look at", () => {
   test("prices that include tax, and more than one currency", () => {
     expect(read("Item,Price incl. VAT\nA,23.80\n").gross).toBe(true);
     expect(read("Item,Price,Currency\nA,1,EUR\nB,2,GBP\n").currencies).toEqual(["EUR", "GBP"]);
+    // Without a code, the signs beside the amounts say it. What stands beside a quantity is a unit.
+    expect(read("Artikel;Menge;Preis;Gesamt\nA;2 Ft;1.250,00 €;2.500,00 €\n").currencies).toEqual(["€"]);
+    expect(read("Item;Price\nA;$1.50/hr\nB;CHF 2.50\n").currencies).toEqual(["$", "CHF"]);
+    expect(read("Item,Price (€)\nA,1.50\n").currencies).toEqual(["€"]);
+    expect(read("Item,Price,Currency\nA,€1.50,EUR\n").currencies).toEqual(["EUR"]);
+    // Three countries of the list write "kr" beside their amounts.
+    expect(read("Item;Price\nA;12,00 kr\n").currencies).toEqual([]);
   });
   test.each([
     ["words only", "Name,City\nAnna,Berlin\n"],
@@ -242,5 +250,15 @@ describe("rows become lines", () => {
     expect(currencyFrom(openInvoice("2026-12-22"), table)).toEqual({ code: "USD", taken: true });
     expect(currencyFrom(written(), read("Item,Price,Currency\nA,1,EUR\n"))).toBeNull();
     expect(currencyFrom(empty(), read("Item,Price,Currency\nA,1,EUR\nB,1,USD\n"))).toEqual({ code: "", taken: false });
+  });
+  test("a sign beside the amounts is as good as a code, and a dollar may be that of the document", () => {
+    const signed = (sign: string) => read(`Item,Price\nA,${sign}1.50\n`);
+    const canadian = empty({ currency: currencySettingsFor("CAD") });
+    expect(currencyFrom(canadian, signed("€"))).toEqual({ code: "EUR", taken: true });
+    expect(currencyFrom(canadian, signed("$"))).toBeNull();
+    expect(currencyFrom(canadian, signed("US$"))).toEqual({ code: "USD", taken: true });
+    expect(currencyFrom(written(), signed("$"))).toEqual({ code: "USD", taken: false });
+    expect(currencyFrom(written(), signed("€"))).toBeNull();
+    expect(currencyFrom(empty(), read("Item,Price\nA,€1.50\nB,£2.50\n"))).toEqual({ code: "", taken: false });
   });
 });

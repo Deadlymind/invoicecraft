@@ -123,6 +123,13 @@ export function findCurrency(code: string): CurrencyDef | undefined {
   return CURRENCIES.find((c) => c.code === code.toUpperCase());
 }
 
+/** The code for what stands beside an amount: a code itself, or a sign that only one currency of the list has. */
+export function currencyBeside(sign: string): string | undefined {
+  const same = CURRENCIES.filter(({ symbol }) => symbol === sign);
+  if (same.length === 1) return same[0].code;
+  return /^[A-Z]{3}$/.test(sign) ? findCurrency(sign)?.code : /^(US\$|\$US)$/.test(sign) ? "USD" : undefined;
+}
+
 export function currencySettingsFor(code: string): CurrencySettings {
   const def = findCurrency(code) ?? CURRENCIES[0];
   return {
