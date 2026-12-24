@@ -70,7 +70,11 @@ export function useStillBelow(): [RefCallback<HTMLElement>, boolean] {
   const [below, setBelow] = useState(false);
   const watch = useCallback((element: HTMLElement | null) => {
     if (!element) return;
-    const observer = new IntersectionObserver(([entry]) => setBelow(!entry.isIntersecting && entry.boundingClientRect.top > 0));
+    const observer = new IntersectionObserver((entries) => {
+      // While a page starts, several reports can arrive at once, and only the last one is true.
+      const entry = entries[entries.length - 1];
+      setBelow(!entry.isIntersecting && entry.boundingClientRect.top > 0);
+    });
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
